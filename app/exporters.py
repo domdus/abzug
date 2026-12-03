@@ -90,7 +90,9 @@ def upload_paperless(pdf: Path, title: str) -> tuple[str, str]:
         ctype,
         {
             "Authorization": f"Token {_get('paperless_token', 'PAPERLESS_TOKEN')}",
-            "Accept": "application/json; version=10",
+            # Keine Versionsnummer im Accept-Header: Paperless 2.17 kennt
+            # "version=10" nicht und antwortet mit 406 Not Acceptable.
+            "Accept": "application/json",
         },
         timeout=120,
     )
@@ -166,7 +168,9 @@ def check(target: str) -> tuple[bool, str]:
         return False, "Konfiguration unvollständig"
     try:
         if target == "paperless":
-            req = urllib.request.Request(f"{cfg['url']}/api/", method="GET")
+            # /api/ leitet auf die Login-Seite um; /api/status/ antwortet
+            # direkt mit JSON und prueft dabei den Token.
+            req = urllib.request.Request(f"{cfg['url']}/api/status/", method="GET")
             req.add_header("Authorization", f"Token {_get('paperless_token', 'PAPERLESS_TOKEN')}")
         else:
             org = _get("papra_org_id", "PAPRA_ORG_ID")
