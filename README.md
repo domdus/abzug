@@ -7,6 +7,8 @@ Ablauf, der in bestehenden Web-Scannern fehlt: **Stapel einlegen → scannen →
 Läuft als ein systemd-Dienst in einem Debian-LXC. Kein Docker, keine Datenbankinstallation,
 kein JavaScript-Build, keine Python-Pakete außer dem, was Debian mitbringt.
 
+![Abzug Oberfläche](docs/screenshot.png)
+
 ## Warum
 
 Ein Stapel Papier ist selten ein Dokument. Wer zehn Rechnungen einlegt, will am Ende zehn
