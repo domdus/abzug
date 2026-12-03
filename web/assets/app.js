@@ -601,10 +601,21 @@ async function saveSettings() {
 async function testTarget(target, stateEl) {
   stateEl.dataset.state = "running";
   stateEl.textContent = "prüfe …";
+  // Die Formularwerte mitschicken: sonst wird ein noch nicht gespeicherter
+  // Token ignoriert und der Test meldet faelschlich "nicht konfiguriert".
+  const payload = { target };
+  if (target === "paperless") {
+    payload.paperless_url = $("#pl-url").value.trim();
+    payload.paperless_token = $("#pl-token").value.trim();
+  } else {
+    payload.papra_url = $("#pa-url").value.trim();
+    payload.papra_org_id = $("#pa-org").value.trim();
+    payload.papra_token = $("#pa-token").value.trim();
+  }
   try {
     const res = await api.call("/api/settings/test", {
       method: "POST",
-      body: JSON.stringify({ target }),
+      body: JSON.stringify(payload),
     });
     stateEl.dataset.state = res.ok ? "accepted" : "error";
     stateEl.textContent = res.ok ? `erreichbar (${res.info})` : `nicht erreichbar (${res.info})`;

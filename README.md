@@ -74,6 +74,31 @@ systemctl enable --now abzug
 
 Danach `http://<host>:8080/` öffnen und im Zahnrad oben rechts das Archiv eintragen.
 
+## Deployment
+
+Der Weg ist **Repo → LXC**. Ausgeliefert wird immer der letzte Commit, nie das
+Arbeitsverzeichnis:
+
+```bash
+git commit -am "…"
+./deploy/deploy.sh
+```
+
+Das Skript packt per `git archive` den Stand von `HEAD`, schiebt ihn über den
+Proxmox-Host in den Container, ruft dort `deploy/install.sh` auf und prüft
+anschließend `/api/health`. Anpassbar über Umgebungsvariablen:
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `CTID` | `127` | Container-ID |
+| `PVE` | – (Pflicht) | SSH-Ziel des Proxmox-Hosts, z. B. `root@pve.local` |
+| `KEY` | `~/.ssh/id_ed25519` | SSH-Schlüssel |
+| `URL` | – | Adresse für die Abschlussprüfung, leer = keine Prüfung |
+
+`deploy/install.sh` ist eigenständig und idempotent: es installiert die
+Debian-Pakete, kopiert `app/` und `web/` nach `/opt/abzug`, legt die
+Konfiguration nur an, wenn sie fehlt, und startet den Dienst neu.
+
 ## Scanner einrichten
 
 Gerät suchen und die **stabile** Kennung notieren:

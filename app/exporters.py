@@ -137,9 +137,33 @@ def upload(target: str, pdf: Path, title: str) -> tuple[str, str]:
 
 def check(target: str) -> tuple[bool, str]:
     """Read-only reachability probe for a target."""
+    if target == "paperless":
+        missing = [
+            name
+            for name, value in (
+                ("Adresse", _get("paperless_url", "PAPERLESS_URL")),
+                ("Token", _get("paperless_token", "PAPERLESS_TOKEN")),
+            )
+            if not value
+        ]
+    elif target == "papra":
+        missing = [
+            name
+            for name, value in (
+                ("Adresse", _get("papra_url", "PAPRA_URL")),
+                ("Organisation", _get("papra_org_id", "PAPRA_ORG_ID")),
+                ("Token", _get("papra_token", "PAPRA_TOKEN")),
+            )
+            if not value
+        ]
+    else:
+        return False, f"unbekanntes Ziel: {target or 'leer'}"
+    if missing:
+        return False, "es fehlt: " + ", ".join(missing)
+
     cfg = targets().get(target)
     if not cfg:
-        return False, "nicht konfiguriert"
+        return False, "Konfiguration unvollständig"
     try:
         if target == "paperless":
             req = urllib.request.Request(f"{cfg['url']}/api/", method="GET")

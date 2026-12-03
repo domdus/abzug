@@ -329,8 +329,24 @@ def put_settings(payload: dict = Body(...)) -> dict:
 
 @app.post("/api/settings/test")
 def test_settings(payload: dict = Body(...)) -> dict:
+    """Test a target with the values currently typed into the form.
+
+    Wer Adresse und Token eingibt und sofort "testen" drueckt, hat noch nicht
+    gespeichert. Deshalb ueberschreiben die Formularwerte die gespeicherten nur
+    fuer diesen einen Aufruf.
+    """
     target = str(payload.get("target", ""))
-    ok, info = exporters.check(target)
+    saved = store.all_settings()
+    override = {
+        key: str(payload.get(key) or "").strip()
+        for key in ("paperless_url", "paperless_token", "papra_url", "papra_token", "papra_org_id")
+        if payload.get(key)
+    }
+    exporters.configure({**saved, **override})
+    try:
+        ok, info = exporters.check(target)
+    finally:
+        exporters.configure(saved)
     return {"target": target, "ok": ok, "info": info}
 
 
