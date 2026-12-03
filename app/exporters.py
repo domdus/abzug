@@ -169,14 +169,19 @@ def check(target: str) -> tuple[bool, str]:
             req = urllib.request.Request(f"{cfg['url']}/api/", method="GET")
             req.add_header("Authorization", f"Token {_get('paperless_token', 'PAPERLESS_TOKEN')}")
         else:
+            org = _get("papra_org_id", "PAPRA_ORG_ID")
             req = urllib.request.Request(
-                f"{cfg['url']}/api/organizations/{os.environ['PAPRA_ORG_ID']}/documents?pageSize=1",
+                f"{cfg['url']}/api/organizations/{org}/documents?pageSize=1",
                 method="GET",
             )
-            {"Authorization": f"Bearer {_get('papra_token', 'PAPRA_TOKEN')}"},
+            req.add_header("Authorization", f"Bearer {_get('papra_token', 'PAPRA_TOKEN')}")
         with urllib.request.urlopen(req, timeout=15) as resp:
             return True, f"HTTP {resp.status}"
     except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            return False, f"HTTP {exc.code} – Token wird abgelehnt"
+        if exc.code == 404:
+            return False, "HTTP 404 – Adresse oder Organisation falsch"
         return False, f"HTTP {exc.code}"
     except Exception as exc:  # noqa: BLE001 - shown to the user verbatim
         return False, type(exc).__name__
