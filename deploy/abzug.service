@@ -1,0 +1,33 @@
+[Unit]
+Description=Abzug — web scanning for eSCL/AirScan devices
+Documentation=https://github.com/caspar/abzug
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=abzug
+Group=abzug
+WorkingDirectory=/opt/abzug/app
+EnvironmentFile=/etc/abzug/abzug.env
+ExecStart=/usr/bin/python3 -m uvicorn main:app --host 0.0.0.0 --port 8080 --workers 1 --no-access-log --proxy-headers
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=15
+
+# Hardening: the app needs its data dir and nothing else.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/abzug
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+# AF_NETLINK fehlt hier bewusst nicht: sane-airscan braucht es fuer
+# Zeroconf/eSCL. Ohne AF_NETLINK scheitert jeder Scan mit
+# "Error during device I/O" - aber nur im Dienst, nie auf der Kommandozeile.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

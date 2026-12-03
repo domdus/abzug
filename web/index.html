@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>abzug</title>
+<link rel="icon" type="image/png" sizes="64x64" href="/assets/logo-64.png">
+<link rel="apple-touch-icon" sizes="192x192" href="/assets/logo-192.png">
+<meta name="theme-color" content="#2563EB">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Fira+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-logo" src="/assets/logo-64.png" alt="" width="28" height="28">
+    <span class="brand-name">abzug</span>
+  </div>
+
+  <div class="topbar-mid">
+    <span id="scan-status" class="pill" data-state="idle" role="status" aria-live="polite">
+      <span class="dot"></span><span id="scan-status-text">Bereit</span>
+    </span>
+  </div>
+
+  <div class="topbar-actions">
+    <span id="device-chip" class="chip" title="Ausgewähltes Gerät">
+      <svg class="ico" aria-hidden="true"><use href="#i-printer"/></svg>
+      <span id="device-name">Gerät wird gesucht …</span>
+    </span>
+    <button id="btn-settings" class="icon-btn" title="Einstellungen" aria-label="Einstellungen">
+      <svg class="ico" aria-hidden="true"><use href="#i-settings-2"/></svg>
+    </button>
+    <button id="btn-shortcuts" class="icon-btn" title="Tastenkürzel (?)" aria-label="Tastenkürzel anzeigen">
+      <svg class="ico" aria-hidden="true"><use href="#i-circle-help"/></svg>
+    </button>
+    <button id="btn-theme" class="icon-btn" title="Design wechseln" aria-label="Design wechseln">
+      <svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ------------------------------------------------ Steuerung -->
+  <aside class="panel" aria-label="Scan starten">
+    <form id="scan-form" class="stack">
+      <fieldset class="field">
+        <legend class="label">Einzug</legend>
+        <div class="segmented" role="radiogroup" aria-label="Einzug">
+          <label class="seg">
+            <input type="radio" name="source" value="flatbed">
+            <span>Flachbett</span>
+          </label>
+          <label class="seg">
+            <input type="radio" name="source" value="adf">
+            <span title="Automatischer Einzug, nur Vorderseite">Einzug</span>
+          </label>
+          <label class="seg">
+            <input type="radio" name="source" value="adf-duplex" checked>
+            <span title="Automatischer Einzug, Vorder- und Rückseite">Duplex</span>
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="field-row">
+        <div class="field">
+          <label class="label" for="resolution">Auflösung</label>
+          <select id="resolution" name="resolution" class="control">
+            <option value="150">150 dpi · Entwurf</option>
+            <option value="200">200 dpi · schnell</option>
+            <option value="300" selected>300 dpi · Standard</option>
+            <option value="600">600 dpi · fein</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="label" for="mode">Farbe</label>
+          <select id="mode" name="mode" class="control">
+            <option value="Color" selected>Farbe</option>
+            <option value="Gray">Graustufen</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="label" for="max_pages">Seitenlimit</label>
+        <input id="max_pages" name="max_pages" class="control" type="number" min="1" max="100" value="30" inputmode="numeric">
+        <p class="hint">Mehr als eingelegte Blätter ergibt am Ende „Einzug leer“ – das ist normal.</p>
+      </div>
+
+      <button id="btn-scan" class="btn btn-primary btn-lg" type="submit">
+        <svg class="ico" aria-hidden="true"><use href="#i-scan-line"/></svg>
+        <span>Scannen</span>
+        <kbd>S</kbd>
+      </button>
+    </form>
+
+    <div class="divider"></div>
+
+    <div class="session-list">
+      <h2 class="label">Letzte Vorgänge</h2>
+      <ul id="history" class="history"></ul>
+    </div>
+  </aside>
+
+  <!-- ------------------------------------------------ Arbeitsfläche -->
+  <section class="workspace" aria-label="Seiten und Dokumente">
+    <div class="toolbar">
+      <div class="toolbar-info">
+        <strong id="page-count">Keine Seiten</strong>
+        <span id="selection-info" class="muted"></span>
+      </div>
+
+      <div class="toolbar-actions">
+        <div class="size-switch" role="group" aria-label="Größe der Seitenvorschau">
+          <button type="button" data-size="s" title="Kleine Vorschau" aria-label="Kleine Vorschau">S</button>
+          <button type="button" data-size="m" title="Standardgröße" aria-label="Standardgröße">M</button>
+          <button type="button" data-size="l" title="Große Vorschau" aria-label="Große Vorschau">L</button>
+          <button type="button" data-size="xl" title="Sehr große Vorschau" aria-label="Sehr große Vorschau">XL</button>
+        </div>
+        <button id="btn-rotate" class="btn btn-ghost" disabled>
+          <svg class="ico" aria-hidden="true"><use href="#i-rotate-cw"/></svg> Drehen
+        </button>
+        <button id="btn-delete" class="btn btn-ghost" disabled>
+          <svg class="ico" aria-hidden="true"><use href="#i-trash-2"/></svg> Löschen
+        </button>
+        <button id="btn-retry" class="btn" hidden>
+          <svg class="ico" aria-hidden="true"><use href="#i-refresh-cw"/></svg> Erneut versuchen
+        </button>
+        <select id="export-target" class="control control-inline" aria-label="Archivziel"></select>
+        <button id="btn-export" class="btn" disabled>
+          <svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg> Exportieren <kbd>E</kbd>
+        </button>
+        <button id="btn-split" class="btn btn-accent" disabled>
+          <svg class="ico" aria-hidden="true"><use href="#i-split"/></svg> In Dokumente aufteilen
+        </button>
+      </div>
+    </div>
+
+    <div id="empty" class="empty">
+      <div class="empty-graphic" aria-hidden="true">
+        <svg viewBox="0 0 120 120">
+          <rect x="26" y="14" width="52" height="66" rx="4" class="sheet-back"/>
+          <rect x="40" y="28" width="52" height="66" rx="4" class="sheet-front"/>
+          <path d="M52 46h28M52 56h28M52 66h18" class="sheet-lines"/>
+        </svg>
+      </div>
+      <h2>Stapel einlegen, Scannen drücken</h2>
+      <p>Beidseitiger Einzug ist voreingestellt. Zwischen zwei Seiten klickst du auf den Strich, um ein neues Dokument zu beginnen.</p>
+    </div>
+
+    <div id="pages" class="pages" data-size="m" hidden></div>
+
+    <section id="documents" class="documents" hidden aria-label="Dokumente">
+      <h2 class="section-title">Dokumente</h2>
+      <div id="document-list" class="document-list"></div>
+    </section>
+  </section>
+</main>
+
+<footer class="shortcut-bar" aria-label="Tastenkürzel">
+  <span><kbd>S</kbd> Scannen</span>
+  <span><kbd>T</kbd> Trenner setzen</span>
+  <span><kbd>R</kbd> Drehen</span>
+  <span><kbd>Entf</kbd> Löschen</span>
+  <span><kbd>A</kbd> Alle auswählen</span>
+  <span><kbd>Esc</kbd> Auswahl aufheben</span>
+  <button id="btn-shortcuts-2" class="link-btn" type="button">Alle anzeigen</button>
+</footer>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<dialog id="shortcuts" class="dialog">
+  <h2>Tastenkürzel</h2>
+  <dl class="keys">
+    <div><dt><kbd>S</kbd></dt><dd>Scan starten</dd></div>
+    <div><dt><kbd>Strg</kbd>+<kbd>⏎</kbd></dt><dd>Scan starten</dd></div>
+    <div><dt><kbd>T</kbd></dt><dd>Trenner vor der ersten ausgewählten Seite setzen</dd></div>
+    <div><dt><kbd>E</kbd></dt><dd>Ausgewählte Seiten ins Archiv exportieren</dd></div>
+    <div><dt><kbd>R</kbd></dt><dd>Auswahl um 90° drehen</dd></div>
+    <div><dt><kbd>Entf</kbd></dt><dd>Auswahl löschen</dd></div>
+    <div><dt><kbd>A</kbd></dt><dd>Alle Seiten auswählen</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>Auswahl aufheben</dd></div>
+  </dl>
+  <button class="btn btn-ghost" onclick="this.closest('dialog').close()">Schließen</button>
+</dialog>
+
+
+<dialog id="settings-dialog" class="dialog dialog-wide">
+  <h2>Einstellungen</h2>
+
+  <form id="settings-form" class="settings-grid">
+    <fieldset class="field archive-block">
+      <legend class="label">Paperless-ngx</legend>
+      <label class="label" for="pl-url">Adresse</label>
+      <input id="pl-url" class="control" type="url" placeholder="http://paperless.local:8000" autocomplete="off">
+      <label class="label" for="pl-token">Token</label>
+      <input id="pl-token" class="control" type="password" placeholder="wird nicht angezeigt" autocomplete="new-password">
+      <div class="settings-actions">
+        <button type="button" id="pl-test" class="btn btn-ghost btn-sm">Verbindung testen</button>
+        <label class="checkline"><input type="checkbox" id="pl-clear"> Token löschen</label>
+        <span id="pl-state" class="doc-state"></span>
+      </div>
+    </fieldset>
+
+    <fieldset class="field archive-block">
+      <legend class="label">Papra</legend>
+      <label class="label" for="pa-url">Adresse</label>
+      <input id="pa-url" class="control" type="url" placeholder="http://papra.local:1221" autocomplete="off">
+      <label class="label" for="pa-org">Organisation</label>
+      <input id="pa-org" class="control" type="text" placeholder="Organisations-ID" autocomplete="off">
+      <label class="label" for="pa-token">Token</label>
+      <input id="pa-token" class="control" type="password" placeholder="wird nicht angezeigt" autocomplete="new-password">
+      <div class="settings-actions">
+        <button type="button" id="pa-test" class="btn btn-ghost btn-sm">Verbindung testen</button>
+        <label class="checkline"><input type="checkbox" id="pa-clear"> Token löschen</label>
+        <span id="pa-state" class="doc-state"></span>
+      </div>
+    </fieldset>
+  </form>
+
+  <div class="dialog-actions">
+    <button class="btn btn-ghost" type="button" onclick="this.closest('dialog').close()">Abbrechen</button>
+    <button id="settings-save" class="btn btn-accent" type="button">Speichern</button>
+  </div>
+</dialog>
+
+<script src="/assets/icons.js"></script>
+<script src="/assets/app.js"></script>
+</body>
+</html>

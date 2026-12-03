@@ -1,0 +1,241 @@
+"""SQLite state for sessions, pages, documents and export attempts."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+import time
+import uuid
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS sessions (
+    id          TEXT PRIMARY KEY,
+    created     REAL NOT NULL,
+    source      TEXT NOT NULL,
+    resolution  INTEGER NOT NULL,
+    mode        TEXT NOT NULL,
+    device      TEXT,
+    status      TEXT NOT NULL,
+    message     TEXT
+);
+CREATE TABLE IF NOT EXISTS pages (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id  TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    position    INTEGER NOT NULL,
+    file        TEXT NOT NULL,
+    rotation    INTEGER NOT NULL DEFAULT 0,
+    deleted     INTEGER NOT NULL DEFAULT 0,
+    created     REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS documents (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id  TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    name        TEXT NOT NULL,
+    page_ids    TEXT NOT NULL,
+    created     REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS settings (
+    key         TEXT PRIMARY KEY,
+    value       TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS exports (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    document_id  INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    target       TEXT NOT NULL,
+    status       TEXT NOT NULL,
+    message      TEXT,
+    created      REAL NOT NULL
+);
+"""
+
+
+class Store:
+    def __init__(self, db_path: Path, data_dir: Path):
+        self.db_path = db_path
+        self.data_dir = data_dir
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        data_dir.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+        with self._conn() as con:
+            con.executescript(SCHEMA)
+
+    def _conn(self) -> sqlite3.Connection:
+        con = sqlite3.connect(self.db_path, timeout=15)
+        con.row_factory = sqlite3.Row
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("PRAGMA foreign_keys=ON")
+        return con
+
+    # -- sessions ---------------------------------------------------------
+    def create_session(self, source: str, resolution: int, mode: str) -> str:
+        sid = uuid.uuid4().hex[:12]
+        with self._lock, self._conn() as con:
+            con.execute(
+                "INSERT INTO sessions (id, created, source, resolution, mode, status, message)"
+                " VALUES (?,?,?,?,?,?,?)",
+                (sid, time.time(), source, resolution, mode, "running", None),
+            )
+        (self.data_dir / sid).mkdir(parents=True, exist_ok=True)
+        return sid
+
+    def session_dir(self, sid: str) -> Path:
+        return self.data_dir / sid
+
+    def set_session(self, sid: str, status: str, message: str | None = None) -> None:
+        with self._lock, self._conn() as con:
+            con.execute(
+                "UPDATE sessions SET status=?, message=? WHERE id=?",
+                (status, message, sid),
+            )
+
+    def get_session(self, sid: str) -> dict | None:
+        with self._conn() as con:
+            row = con.execute("SELECT * FROM sessions WHERE id=?", (sid,)).fetchone()
+            if not row:
+                return None
+            sess = dict(row)
+            sess["pages"] = [
+                dict(p)
+                for p in con.execute(
+                    "SELECT * FROM pages WHERE session_id=? AND deleted=0"
+                    " ORDER BY position",
+                    (sid,),
+                )
+            ]
+            docs = []
+            for d in con.execute(
+                "SELECT * FROM documents WHERE session_id=? ORDER BY id", (sid,)
+            ):
+                item = dict(d)
+                item["page_ids"] = json.loads(item["page_ids"])
+                item["exports"] = [
+                    dict(e)
+                    for e in con.execute(
+                        "SELECT * FROM exports WHERE document_id=? ORDER BY id",
+                        (d["id"],),
+                    )
+                ]
+                docs.append(item)
+            sess["documents"] = docs
+            return sess
+
+    def list_sessions(self, limit: int = 20) -> list[dict]:
+        with self._conn() as con:
+            return [
+                dict(r)
+                for r in con.execute(
+                    "SELECT s.*, (SELECT COUNT(*) FROM pages p WHERE p.session_id=s.id"
+                    " AND p.deleted=0) AS page_count FROM sessions s"
+                    " ORDER BY s.created DESC LIMIT ?",
+                    (limit,),
+                )
+            ]
+
+    # -- pages ------------------------------------------------------------
+    def add_page(self, sid: str, path: Path) -> int:
+        with self._lock, self._conn() as con:
+            nxt = con.execute(
+                "SELECT COALESCE(MAX(position),0)+1 FROM pages WHERE session_id=?",
+                (sid,),
+            ).fetchone()[0]
+            cur = con.execute(
+                "INSERT INTO pages (session_id, position, file, created)"
+                " VALUES (?,?,?,?)",
+                (sid, nxt, path.name, time.time()),
+            )
+            return int(cur.lastrowid)
+
+    def get_page(self, pid: int) -> dict | None:
+        with self._conn() as con:
+            row = con.execute("SELECT * FROM pages WHERE id=?", (pid,)).fetchone()
+            return dict(row) if row else None
+
+    def update_page(self, pid: int, rotation: int | None = None, position: int | None = None) -> None:
+        sets, args = [], []
+        if rotation is not None:
+            sets.append("rotation=?")
+            args.append(rotation % 360)
+        if position is not None:
+            sets.append("position=?")
+            args.append(position)
+        if not sets:
+            return
+        args.append(pid)
+        with self._lock, self._conn() as con:
+            con.execute(f"UPDATE pages SET {', '.join(sets)} WHERE id=?", args)
+
+    def delete_page(self, pid: int) -> None:
+        """Soft delete: the file stays on disk until the session is purged."""
+        with self._lock, self._conn() as con:
+            con.execute("UPDATE pages SET deleted=1 WHERE id=?", (pid,))
+
+    def reorder(self, sid: str, ordered_ids: list[int]) -> None:
+        with self._lock, self._conn() as con:
+            for idx, pid in enumerate(ordered_ids, start=1):
+                con.execute(
+                    "UPDATE pages SET position=? WHERE id=? AND session_id=?",
+                    (idx, pid, sid),
+                )
+
+    # -- documents --------------------------------------------------------
+    def create_documents(self, sid: str, groups: list[list[int]], names: list[str]) -> list[dict]:
+        created = []
+        now = time.time()
+        with self._lock, self._conn() as con:
+            con.execute("DELETE FROM documents WHERE session_id=?", (sid,))
+            for idx, group in enumerate(groups):
+                name = names[idx] if idx < len(names) and names[idx].strip() else (
+                    f"Dokument {idx + 1}"
+                )
+                cur = con.execute(
+                    "INSERT INTO documents (session_id, name, page_ids, created)"
+                    " VALUES (?,?,?,?)",
+                    (sid, name.strip(), json.dumps(group), now),
+                )
+                created.append({"id": int(cur.lastrowid), "name": name, "page_ids": group})
+        return created
+
+    def get_document(self, did: int) -> dict | None:
+        with self._conn() as con:
+            row = con.execute("SELECT * FROM documents WHERE id=?", (did,)).fetchone()
+            if not row:
+                return None
+            doc = dict(row)
+            doc["page_ids"] = json.loads(doc["page_ids"])
+            return doc
+
+    # -- settings ---------------------------------------------------------
+    def all_settings(self) -> dict[str, str]:
+        with self._conn() as con:
+            return {r["key"]: r["value"] for r in con.execute("SELECT key, value FROM settings")}
+
+    def set_settings(self, values: dict[str, str]) -> None:
+        with self._lock, self._conn() as con:
+            for key, value in values.items():
+                if value is None or value == "":
+                    con.execute("DELETE FROM settings WHERE key=?", (key,))
+                else:
+                    con.execute(
+                        "INSERT INTO settings (key, value) VALUES (?,?) "
+                        "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                        (key, str(value)),
+                    )
+
+    # -- exports ----------------------------------------------------------
+    def add_export(self, did: int, target: str, status: str, message: str | None = None) -> int:
+        with self._lock, self._conn() as con:
+            cur = con.execute(
+                "INSERT INTO exports (document_id, target, status, message, created)"
+                " VALUES (?,?,?,?,?)",
+                (did, target, status, message, time.time()),
+            )
+            return int(cur.lastrowid)
+
+    def update_export(self, eid: int, status: str, message: str | None) -> None:
+        with self._lock, self._conn() as con:
+            con.execute(
+                "UPDATE exports SET status=?, message=? WHERE id=?",
+                (status, message, eid),
+            )

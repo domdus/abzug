@@ -1,0 +1,374 @@
+"""SANE / eSCL scanner control.
+
+Everything goes through `scanimage`, which is the stable, well-tested path on
+Linux. Pages are written straight to disk as JPEG; nothing is buffered in RAM.
+
+Two behaviours are deliberate:
+
+* Only the ``airscan`` backend is used for batches. The ``escl`` backend of the
+  same printer returns the first page and then claims the feeder is empty, so a
+  multi-page job silently degrades to a single page.
+* A sleeping printer is woken and retried. The ET-3950 also misreports an empty
+  ADF when it was woken by the network request itself; a minimal flatbed scan
+  initialises the scanner and fixes that.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import socket
+import ssl
+import subprocess
+import threading
+import time
+import urllib.request
+from pathlib import Path
+from typing import Callable
+
+SOURCES = {
+    "flatbed": "Flatbed",
+    "adf": "ADF",
+    "adf-duplex": "ADF Duplex",
+}
+
+DEFAULT_DEVICE = os.environ.get("ABZUG_DEVICE") or "airscan:e0:ET-3950"
+# eSCL endpoint of the printer, e.g. https://192.168.1.50/eSCL/
+SCANNER_URL = os.environ.get("ABZUG_SCANNER_URL", "")
+WOL_MAC = os.environ.get("ABZUG_WOL_MAC", "").strip()
+
+_line_re = re.compile(r"Scanned page (\d+)", re.IGNORECASE)
+_dev_re = re.compile(r"device `([^'\n]+)' is a ([^\n]+)$", re.MULTILINE)
+
+
+def scanimage() -> str:
+    exe = shutil.which("scanimage")
+    if not exe:
+        raise RuntimeError("scanimage fehlt (sane-utils nicht installiert)")
+    return exe
+
+
+def list_devices(timeout: int = 25) -> list[dict]:
+    """Return the scanners SANE knows about.
+
+    `scanimage -L` is parsed instead of `-f`, because some eSCL printers emit
+    HTML chatter on the formatted listing that would corrupt the device id.
+    """
+    try:
+        out = subprocess.run(
+            [scanimage(), "-L"], capture_output=True, text=True, timeout=timeout
+        ).stdout
+    except (subprocess.SubprocessError, OSError):
+        return []
+    devices = []
+    for dev_id, description in _dev_re.findall(out):
+        dev_id, description = dev_id.strip(), description.strip()
+        if not dev_id or "<" in dev_id:
+            continue
+        model = description.split(" scanner")[0].strip()
+        devices.append(
+            {
+                "id": dev_id,
+                "vendor": "Epson" if "EPSON" in model.upper() else "",
+                "model": model,
+                "batch_safe": not dev_id.startswith("escl:"),
+            }
+        )
+    return devices
+
+
+def pick_device(preferred: str | None = None) -> str:
+    """Prefer the pinned device, then any airscan device, never a bare escl one.
+
+    A pinned id is used without asking SANE first: `scanimage -L` costs about
+    12 s on this device (mDNS timeout) and occasionally returns nothing at all
+    while the printer is waking up.
+    """
+    wanted = (preferred or DEFAULT_DEVICE).strip()
+    if wanted:
+        return wanted
+    ids = [d["id"] for d in list_devices()]
+    for dev in ids:
+        if dev.startswith("airscan:"):
+            return dev
+    if ids:
+        return ids[0]
+    raise RuntimeError("Kein Scanner gefunden (airscan.conf prüfen)")
+
+
+# --------------------------------------------------------------------------
+# wake-up handling
+# --------------------------------------------------------------------------
+def _status_xml(timeout: float = 6.0) -> str | None:
+    if not SCANNER_URL:
+        return None
+    try:
+        ctx = ssl._create_unverified_context()  # noqa: S323 - LAN device, self-signed
+        with urllib.request.urlopen(
+            SCANNER_URL + "ScannerStatus", timeout=timeout, context=ctx
+        ) as resp:
+            return resp.read().decode("utf8", "replace")
+    except Exception:  # noqa: BLE001 - unreachable is a normal state here
+        return None
+
+
+def state() -> dict:
+    xml = _status_xml()
+    if xml is None:
+        return {"reachable": False, "state": None, "adf": None, "jobs": 0}
+    return {
+        "reachable": True,
+        "state": (re.search(r"<pwg:State>([^<]*)", xml) or [None, None])[1],
+        "adf": (re.search(r"<scan:AdfState>([^<]*)", xml) or [None, None])[1],
+        "jobs": len(re.findall(r"<pwg:JobUri>", xml)),
+    }
+
+
+def wake_on_lan() -> bool:
+    """Send a magic packet if a MAC address is configured."""
+    if not WOL_MAC:
+        return False
+    mac = re.sub(r"[^0-9a-fA-F]", "", WOL_MAC)
+    if len(mac) != 12:
+        return False
+    packet = bytes.fromhex("ff" * 6 + mac * 16)
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            sock.sendto(packet, ("255.255.255.255", 9))
+        return True
+    except OSError:
+        return False
+
+
+def clear_stale_jobs() -> int:
+    """Delete job records the device still holds; zombies block the next open."""
+    xml = _status_xml()
+    if not xml:
+        return 0
+    removed = 0
+    ctx = ssl._create_unverified_context()  # noqa: S323 - LAN device
+    for uri in re.findall(r"<pwg:JobUri>([^<]+)", xml):
+        try:
+            req = urllib.request.Request(SCANNER_URL.rstrip("/") + uri, method="DELETE")
+            with urllib.request.urlopen(req, timeout=8, context=ctx):
+                removed += 1
+        except Exception:  # noqa: BLE001 - 404 means already gone
+            continue
+    return removed
+
+
+def _dummy_flatbed_scan(device: str) -> None:
+    """One tiny flatbed scan: initialises the scanner so the ADF state is correct."""
+    cmd = [
+        scanimage(),
+        "-d", device,
+        "--source", "Flatbed",
+        "--resolution", "75",
+        "--mode", "Gray",
+        "--format=jpeg",
+        "-x", "10",
+        "-y", "10",
+        "-o", "/dev/null",
+    ]
+    try:
+        subprocess.run(cmd, capture_output=True, timeout=60)
+    except (subprocess.SubprocessError, OSError):
+        pass
+
+
+def ensure_ready(device: str, source: str, log: Callable[[str], None] | None = None) -> None:
+    """Block until the device answers, and prime the ADF if needed."""
+
+    def say(msg: str) -> None:
+        if log:
+            log(msg)
+
+    info = state()
+    if not info["reachable"]:
+        say("Scanner antwortet nicht – Aufwachversuch läuft")
+        if wake_on_lan():
+            say("Magic Packet gesendet")
+        for _ in range(12):  # up to ~60 s
+            time.sleep(5)
+            info = state()
+            if info["reachable"]:
+                break
+        if not info["reachable"]:
+            raise RuntimeError(
+                "Scanner ist nicht erreichbar. Am Gerät einschalten oder Netzwerk prüfen."
+            )
+        say("Scanner ist wieder erreichbar")
+
+    # A printer that just aborted a job stays "Processing" for a while and
+    # answers the next open with "Error during device I/O". Wait it out.
+    for _ in range(15):
+        info = state()
+        if info.get("state") in ("Idle", None):
+            break
+        say(f"Gerät arbeitet noch ({info.get('state')}) - warte")
+        time.sleep(2.0)
+    # "Idle" heisst bei diesem Geraet nicht, dass die Engine schon bereit ist:
+    # ein direkt folgender Auftrag wird sonst mit "Error during device I/O"
+    # abgewiesen. Kurz sacken lassen.
+    time.sleep(3.0)
+    clear_stale_jobs()
+
+    if source != "flatbed":
+        # The ET-3950 keeps a stale ADF sensor state after being woken over the
+        # network: it reports "Document feeder out of documents" although paper
+        # is loaded, and then hands out a single page. A minimal flatbed pass
+        # initialises the scanner and corrects the state.
+        for _ in range(3):
+            info = state()
+            if info.get("adf") == "ScannerAdfLoaded":
+                break
+            say("Einzug meldet leer - Scanner wird initialisiert")
+            _dummy_flatbed_scan(device)
+            time.sleep(2.0)
+        info = state()
+        if info.get("adf") != "ScannerAdfLoaded":
+            say(
+                "Einzug meldet weiterhin leer. Am Drucker einmal 'Kopieren' "
+                "wählen oder das Gerät kurz aus- und einschalten."
+            )
+        else:
+            say(f"Scanner bereit (ADF: {info['adf']})")
+
+
+# --------------------------------------------------------------------------
+# scan
+# --------------------------------------------------------------------------
+def _scan_once(
+    target_dir: Path,
+    source: str,
+    resolution: int,
+    mode: str,
+    max_pages: int,
+    dev: str,
+    on_page: Callable[[Path], None] | None,
+    stop: threading.Event | None,
+) -> dict:
+    cmd = [
+        scanimage(),
+        "-d", dev,
+        "--source", SOURCES.get(source, "Flatbed"),
+        "--resolution", str(resolution),
+        "--mode", "Gray" if mode.lower().startswith("gray") else "Color",
+        "--format=jpeg",
+        f"--batch={target_dir}/p-%04d.jpg",
+        f"--batch-count={max_pages}",
+    ]
+
+    log_path = os.environ.get("ABZUG_DEBUG_LOG", "/var/lib/abzug/last-scan.log")
+    dbg = open(log_path, "a", buffering=1)  # noqa: SIM115 - closed in finally below
+    dbg.write("\n=== " + time.strftime("%Y-%m-%d %H:%M:%S") + " ===\n" + " ".join(cmd) + "\n")
+
+    seen: set[str] = set()
+    proc = subprocess.Popen(
+        cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, bufsize=1
+    )
+
+    def report_new() -> None:
+        for path in sorted(target_dir.glob("p-*.jpg")):
+            if path.name in seen or path.stat().st_size == 0:
+                continue
+            seen.add(path.name)
+            if on_page:
+                on_page(path)
+
+    lines: list[str] = []
+    assert proc.stderr is not None
+    for line in proc.stderr:
+        line = line.rstrip()
+        if not line:
+            continue
+        dbg.write(line + "\n")
+        lines.append(line)
+        if _line_re.search(line):
+            report_new()
+        if stop is not None and stop.is_set():
+            proc.terminate()
+            break
+    proc.wait(timeout=180)
+    report_new()
+    dbg.write(f"--- exit={proc.returncode} pages={len(list(target_dir.glob('p-*.jpg')))}\n")
+    dbg.close()
+
+    # Der letzte stderr-Block ist bei diesem Backend oft nur zeroconf-Rauschen.
+    # Für die Auswertung zählt der ganze Verlauf, für die Anzeige die
+    # eigentliche scanimage-Zeile.
+    full = " ".join(lines)
+    interesting = [l for l in lines if "zeroconf" not in l.lower()]
+    tail = " ".join(interesting[-2:]) or " ".join(lines[-2:])
+    pages = len(list(target_dir.glob("p-*.jpg")))
+    empty = "out of documents" in full.lower() or proc.returncode == 7
+    return {
+        "device": dev,
+        "pages": pages,
+        "returncode": proc.returncode,
+        "error": None if (proc.returncode == 0 or empty) else (tail or "Scanfehler"),
+        "empty_feeder": empty and pages == 0,
+        "log": full[-1500:],
+    }
+
+
+def scan(
+    target_dir: Path,
+    source: str = "flatbed",
+    resolution: int = 300,
+    mode: str = "Color",
+    max_pages: int = 30,
+    device: str | None = None,
+    on_page: Callable[[Path], None] | None = None,
+    stop: threading.Event | None = None,
+    log: Callable[[str], None] | None = None,
+    attempts: int = 5,
+) -> dict:
+    """Run one scan job, waking and re-trying when nothing came through.
+
+    Pages land as p-0001.jpg ... in target_dir and are reported as they arrive.
+    """
+    target_dir.mkdir(parents=True, exist_ok=True)
+    dev = pick_device(device)
+    if dev.startswith("escl:") and log:
+        log("Warnung: escl-Backend liefert nur eine Seite – airscan wird empfohlen")
+
+    last: dict = {"pages": 0}
+    for attempt in range(1, attempts + 1):
+        if attempt == 1:
+            ensure_ready(dev, source, log)
+        elif log:
+            log(f"Versuch {attempt}: Scanner erneut aufwecken")
+
+        last = _scan_once(target_dir, source, resolution, mode, max_pages, dev, on_page, stop)
+        if last["pages"] > 0:
+            last["attempts"] = attempt
+            return last
+        if stop is not None and stop.is_set():
+            break
+
+        cleared = clear_stale_jobs()
+        info = state()
+        # Nur ein Geraet, das wirklich nicht mehr Idle wird, ist blockiert.
+        # Alte "Canceled"-Eintraege sind harmlos und loesen keinen Abbruch aus.
+        if info.get("state") not in (None, "Idle") and attempt >= 2:
+            last["error"] = (
+                f"Der Drucker haengt im Zustand {info.get('state')} und nimmt keine "
+                "neuen Auftraege an. Geraet einmal aus- und wieder einschalten."
+            )
+            if log:
+                log(last["error"])
+            return last
+
+        wait = 5 * attempt
+        if log:
+            log(
+                f"Versuch {attempt} fehlgeschlagen ({cleared} Job(s) aufgeraeumt) - "
+                f"warte {wait} s"
+            )
+        time.sleep(wait)
+
+    last["attempts"] = attempts
+    return last
