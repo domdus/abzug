@@ -945,7 +945,7 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
 .page-exported .ico { width: 11px; height: 11px; }
 
 /* Statuspille: nur Geraetezustand */
-.pill[data-state="idle"] .dot { background: #94a3b8; }
+.pill[data-state="idle"] .dot { background: #16a34a; }
 .pill[data-state="running"] .dot { background: #f59e0b; animation: pulse 1.4s infinite; }
 .pill[data-state="done"] .dot { background: #16a34a; }
 .pill[data-state="error"] .dot { background: #dc2626; }
