@@ -149,6 +149,22 @@ def add_device(payload: dict = Body(...)) -> dict:
     return {"devices": _devices(), "active": _active_id(), "warn": err}
 
 
+@app.put("/api/devices/{dev_id}")
+def update_device(dev_id: str, payload: dict = Body(...)) -> dict:
+    name = str(payload.get("name") or "").strip()
+    url = str(payload.get("url") or "").strip().rstrip("/")
+    if not name or not url:
+        raise HTTPException(400, "Name und Adresse sind erforderlich")
+    items = _devices()
+    if not any(d["id"] == dev_id for d in items):
+        raise HTTPException(404, "Gerät nicht gefunden")
+    for dev in items:
+        if dev["id"] == dev_id:
+            dev["name"], dev["url"] = name, url
+    err = _save_devices(items)
+    return {"devices": _devices(), "active": _active_id(), "warn": err}
+
+
 @app.delete("/api/devices/{dev_id}")
 def remove_device(dev_id: str) -> dict:
     items = [d for d in _devices() if d["id"] != dev_id]

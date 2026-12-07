@@ -129,13 +129,20 @@
           <button type="button" data-size="l" title="Zwei Seiten je Zeile (mobil)" aria-label="Große Vorschau">L</button>
           <button type="button" data-size="xl" title="Eine Seite je Zeile (mobil)" aria-label="Sehr große Vorschau">XL</button>
         </div>
-        <div class="select-switch">
-          <button id="btn-select-all" class="btn btn-ghost btn-sm" type="button" title="Alle Seiten markieren">
-            <svg class="ico" aria-hidden="true"><use href="#i-check-check"/></svg> Alle
+        <div class="mark-menu" id="mark-menu">
+          <button id="btn-mark" class="btn btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false">
+            <svg class="ico" aria-hidden="true"><use href="#i-square-check"/></svg>
+            <span>Markieren</span>
+            <svg class="ico chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
           </button>
-          <button id="btn-select-none" class="btn btn-ghost btn-sm" type="button" title="Auswahl aufheben">
-            <svg class="ico" aria-hidden="true"><use href="#i-x"/></svg> Keine
-          </button>
+          <div id="mark-menu-list" class="device-menu" role="menu" hidden>
+            <button class="menu-item" type="button" data-mark="all">
+              <svg class="ico" aria-hidden="true"><use href="#i-check-check"/></svg><span>Alle markieren</span>
+            </button>
+            <button class="menu-item" type="button" data-mark="none">
+              <svg class="ico" aria-hidden="true"><use href="#i-x"/></svg><span>Keine markieren</span>
+            </button>
+          </div>
         </div>
         <button id="btn-download" class="btn btn-ghost" disabled>
           <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>
@@ -243,8 +250,10 @@
     <div class="settings-actions">
       <button type="button" id="dev-discover" class="btn btn-ghost btn-sm">Geräte im Netz suchen</button>
       <button type="button" id="dev-test" class="btn btn-ghost btn-sm">Verbindung testen</button>
-      <button type="button" id="dev-add" class="btn btn-accent btn-sm">Hinzufügen</button>
       <span id="dev-state" class="doc-state"></span>
+      <span class="spacer"></span>
+      <button type="button" id="dev-cancel" class="btn btn-ghost btn-sm" hidden>Abbrechen</button>
+      <button type="button" id="dev-add" class="btn btn-accent btn-sm">Hinzufügen</button>
     </div>
   </form>
 

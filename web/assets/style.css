@@ -708,6 +708,9 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
 
 
 
+/* [hidden] muss jedes display-Regel schlagen (sonst bleibt der Mülleimer stehen) */
+[hidden] { display: none !important; }
+
 /* ============================================================ Gerätepille */
 .device-pill {
   position: relative;
@@ -804,13 +807,12 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
 /* ============================================================ Vorgangsliste */
 .list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .list-head-actions { display: flex; gap: 2px; }
-.icon-btn.danger { color: var(--color-destructive); }
-.icon-btn.danger:hover { background: color-mix(in srgb, var(--color-destructive) 12%, transparent); }
+.icon-btn.danger { color: var(--color-muted-foreground); }
+.icon-btn.danger:hover { color: var(--color-destructive); background: color-mix(in srgb, var(--color-destructive) 10%, transparent); }
 .icon-btn[aria-pressed="true"] { color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 14%, transparent); }
 
 .history-item {
-  display: grid;
-  grid-template-columns: 0 auto 1fr auto;
+  display: flex;
   align-items: center;
   gap: 8px;
   padding: 9px 10px;
@@ -819,15 +821,18 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
   transition: background var(--speed) ease, opacity .18s ease, transform .18s ease;
 }
 .history-item .check {
+  flex: 0 0 auto;
   width: 0; opacity: 0; overflow: hidden;
   display: flex; align-items: center;
-  transition: width .2s ease, opacity .16s ease;
+  transition: width .22s ease, opacity .16s ease;
 }
-#history.mark-mode .history-item .check { width: 20px; opacity: 1; }
-.history-item[data-marked="true"] .check { width: 20px; opacity: 1; }
+#history.mark-mode .history-item .check { width: 18px; opacity: 1; }
+.history-item[data-marked="true"] .check { width: 18px; opacity: 1; }
+.history-item .when { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-item .count { flex: 0 0 auto; margin-left: auto; }
 .history-item[data-marked="true"] { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
 .history-item:hover { background: var(--color-muted); }
-.history-item[data-current="true"] { box-shadow: inset 2px 0 0 var(--color-accent); }
+.history-item[data-current="true"] { background: var(--color-muted); }
 .history-item .when { font-size: .84rem; font-family: var(--mono); }
 .history-item .count { font-size: .74rem; color: var(--color-muted-foreground); font-family: var(--mono); }
 .history-item.leaving { opacity: 0; transform: translateX(-14px) scale(.98); }
@@ -859,10 +864,7 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
 /* ============================================================ Seitenraster */
 .pages { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
 .pages .page { transition: opacity .18s ease, transform .18s ease; }
-.pages .page[data-ghost="true"] .page-thumb {
-  outline: 1px dashed color-mix(in srgb, var(--color-accent) 55%, transparent);
-  outline-offset: 2px; opacity: .78;
-}
+.pages .page[data-ghost="true"]:not([aria-selected="true"]) { border-color: var(--color-muted-foreground); }
 .pages .page.leaving { opacity: 0; transform: scale(.94); }
 
 .split-marker {
@@ -900,3 +902,20 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
   .split-marker { flex: 0 0 26px; min-height: 60px; }
   .pages .page-thumb img { width: 100%; height: auto; }
 }
+
+/* Markieren-Menü in der Werkzeugleiste */
+.mark-menu { position: relative; }
+.mark-menu .btn { display: inline-flex; align-items: center; gap: 6px; }
+.mark-menu .chevron { opacity: .55; }
+.mark-menu .device-menu { min-width: 210px; }
+.mark-menu .menu-item .ico { opacity: 1; color: var(--color-muted-foreground); }
+
+.device-pick[disabled] { cursor: default; opacity: .65; }
+.device-pick .already {
+  margin-left: auto;
+  color: var(--color-muted-foreground);
+  font-size: .7rem;
+  white-space: nowrap;
+}
+.settings-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.settings-actions .spacer { flex: 1 1 auto; }

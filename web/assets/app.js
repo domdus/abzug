@@ -131,7 +131,8 @@ applySize(localStorage.getItem("abzug-size") || "m");
 /* Strg + Mausrad ändert die Vorschaugröße statt den Browser-Zoom */
 document.addEventListener("wheel", (ev) => {
   if (!(ev.ctrlKey || ev.metaKey)) return;
-  if (!ev.target.closest(".pages")) return;
+  // Der ganze Inhaltsbereich zählt, nicht nur die Vorschau selbst.
+  if (!ev.target.closest(".workspace")) return;
   ev.preventDefault();
   const cur = SIZES.indexOf($("#pages").dataset.size);
   const dir = ev.deltaY > 0 ? -1 : 1;
@@ -382,16 +383,34 @@ function updateToolbar() {
   $("#btn-retry").hidden = state.session?.status !== "error" || state.session?.busy;
 }
 
-$("#btn-select-all").addEventListener("click", () => {
-  state.selected = new Set(state.pages.map((p) => p.id));
-  state.pageMark = true;
-  renderPages();
+$("#btn-mark").addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  const menu = $("#mark-menu-list");
+  menu.hidden = !menu.hidden;
+  $("#btn-mark").setAttribute("aria-expanded", String(!menu.hidden));
 });
-$("#btn-select-none").addEventListener("click", () => {
-  state.selected.clear();
-  state.pageAnchor = null;
-  state.pageMark = false;
-  renderPages();
+
+$$("#mark-menu-list .menu-item").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (btn.dataset.mark === "all") {
+      state.selected = new Set(state.pages.map((p) => p.id));
+      state.pageMark = true;
+    } else {
+      state.selected.clear();
+      state.pageAnchor = null;
+      state.pageMark = false;
+    }
+    $("#mark-menu-list").hidden = true;
+    $("#btn-mark").setAttribute("aria-expanded", "false");
+    renderPages();
+  });
+});
+
+document.addEventListener("click", (ev) => {
+  if (!ev.target.closest("#mark-menu")) {
+    $("#mark-menu-list").hidden = true;
+    $("#btn-mark").setAttribute("aria-expanded", "false");
+  }
 });
 
 $("#btn-download").addEventListener("click", () => {
@@ -672,7 +691,9 @@ function renderDevicePill() {
   const dev = activeDevice();
   $("#device-name").textContent = dev ? dev.name : "Kein Gerät gewählt";
   $("#device-pill").dataset.offline = String(!dev);
-  $("#device-chevron").hidden = state.devices.length < 2;
+  // SVG-Elemente kennen die .hidden-Eigenschaft nicht -> Attribut setzen
+  if (state.devices.length < 2) $("#device-chevron").setAttribute("hidden", "");
+  else $("#device-chevron").removeAttribute("hidden");
   renderDeviceMenu();
 }
 
@@ -723,14 +744,18 @@ function renderDeviceList() {
         <svg class="ico" aria-hidden="true"><use href="${dev.id === state.activeDevice ? "#i-check" : "#i-printer"}"/></svg>
         <span class="device-text"><strong>${dev.name}</strong><small>${dev.url}</small></span>
       </button>
-      <button class="icon-btn danger" type="button" title="Scanner entfernen" aria-label="Scanner entfernen">
+      <button class="icon-btn" type="button" title="Scanner bearbeiten" aria-label="Scanner bearbeiten">
+        <svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg>
+      </button>
+      <button class="icon-btn" type="button" title="Scanner entfernen" aria-label="Scanner entfernen">
         <svg class="ico" aria-hidden="true"><use href="#i-trash-2"/></svg>
       </button>`;
     row.querySelector(".device-pick").addEventListener("click", async () => {
       await selectDevice(dev.id);
       renderDeviceList();
     });
-    row.querySelector(".icon-btn").addEventListener("click", async () => {
+    row.querySelectorAll(".icon-btn")[0].addEventListener("click", () => startEditDevice(dev));
+    row.querySelectorAll(".icon-btn")[1].addEventListener("click", async () => {
       const ok = await confirmDialog(
         "Scanner entfernen?",
         `„${dev.name}“ wird aus der Liste entfernt. Gescannte Seiten bleiben erhalten.`,
@@ -762,7 +787,7 @@ document.addEventListener("click", (ev) => {
 
 function openDeviceDialog() {
   renderDeviceList();
-  $("#dev-state").textContent = "";
+  stopEditDevice();
   $("#device-dialog").showModal();
 }
 
@@ -773,6 +798,7 @@ $("#dev-discover").addEventListener("click", async () => {
   try {
     const { discovered } = await api.call("/api/devices?discover=1");
     const seen = new Set();
+    const known = new Set(state.devices.map((d) => (d.url.match(/\/\/([^/:]+)/) || [])[1]));
     const rows = (discovered || []).filter((d) => {
       if (!d.id.startsWith("airscan:")) return false;
       const ip = (d.model.match(/ip=([0-9a-f.:]+)/i) || [])[1];
@@ -788,17 +814,23 @@ $("#dev-discover").addEventListener("click", async () => {
     rows.forEach((d) => {
       const ip = d.model.match(/ip=([0-9a-f.:]+)/i)[1];
       const name = d.model.replace(/\s*ip=.*/i, "").replace(/^eSCL\s*/i, "").trim();
+      const already = known.has(ip);
       const row = document.createElement("div");
       row.className = "device-row";
-      row.innerHTML = `<button class="device-pick" type="button">
+      row.dataset.active = String(already);
+      row.innerHTML = `<button class="device-pick" type="button" ${already ? "disabled" : ""}>
         <svg class="ico" aria-hidden="true"><use href="#i-printer"/></svg>
-        <span class="device-text"><strong>${name || ip}</strong><small>${ip}</small></span></button>`;
-      row.querySelector("button").addEventListener("click", () => {
-        $("#dev-name").value = name || ip;
-        $("#dev-url").value = `https://${ip}/eSCL/`;
-        out.hidden = true;
-        $("#dev-state").textContent = "gefunden – jetzt hinzufügen";
-      });
+        <span class="device-text"><strong>${name || ip}</strong><small>${ip}</small></span>
+        ${already ? '<small class="already">bereits hinzugefügt</small>' : ""}
+      </button>`;
+      if (!already) {
+        row.querySelector("button").addEventListener("click", async () => {
+          $("#dev-name").value = name || ip;
+          $("#dev-url").value = `https://${ip}/eSCL/`;
+          out.hidden = true;
+          $("#dev-add").click();
+        });
+      }
       out.append(row);
     });
   } catch (err) {
@@ -821,6 +853,29 @@ $("#dev-test").addEventListener("click", async () => {
   }
 });
 
+let editingDevice = null;
+
+function startEditDevice(dev) {
+  editingDevice = dev;
+  $("#dev-name").value = dev.name;
+  $("#dev-url").value = dev.url;
+  $("#dev-add").textContent = "Speichern";
+  $("#dev-cancel").hidden = false;
+  $("#dev-state").textContent = `„${dev.name}“ wird bearbeitet`;
+  $("#dev-name").focus();
+}
+
+function stopEditDevice() {
+  editingDevice = null;
+  $("#dev-name").value = "";
+  $("#dev-url").value = "";
+  $("#dev-add").textContent = "Hinzufügen";
+  $("#dev-cancel").hidden = true;
+  $("#dev-state").textContent = "";
+}
+
+$("#dev-cancel").addEventListener("click", stopEditDevice);
+
 $("#dev-add").addEventListener("click", async () => {
   const name = $("#dev-name").value.trim();
   const url = $("#dev-url").value.trim();
@@ -829,14 +884,14 @@ $("#dev-add").addEventListener("click", async () => {
     return;
   }
   try {
-    const res = await api.call("/api/devices", { method: "POST", body: JSON.stringify({ name, url }) });
+    const res = editingDevice
+      ? await api.call(`/api/devices/${editingDevice.id}`, { method: "PUT", body: JSON.stringify({ name, url }) })
+      : await api.call("/api/devices", { method: "POST", body: JSON.stringify({ name, url }) });
     state.devices = res.devices;
     state.activeDevice = res.active;
     renderDevicePill();
     renderDeviceList();
-    $("#dev-name").value = "";
-    $("#dev-url").value = "";
-    $("#dev-state").textContent = "";
+    stopEditDevice();
     toast(`Scanner „${name}“ gespeichert`, "ok");
     if (res.warn) toast(`Hinweis: ${res.warn}`, "error", 8000);
   } catch (err) {
