@@ -29,6 +29,12 @@ if [ ! -f "$CONF/abzug.env" ]; then
 fi
 
 install -o root -g root -m 0644 "$SRC/deploy/abzug.service" /etc/systemd/system/abzug.service
+# airscan.conf gehoert dem Dienstbenutzer, damit die Oberflaeche Geraete
+# hinzufuegen kann, ohne dass der Dienst als root laeuft.
+touch /etc/sane.d/airscan.conf
+chown abzug:abzug /etc/sane.d/airscan.conf
+chmod 0644 /etc/sane.d/airscan.conf
+
 systemctl daemon-reload
 systemctl enable abzug.service >/dev/null
 # restart, nicht "enable --now": bei laufendem Dienst laedt --now keinen neuen Code

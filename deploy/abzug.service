@@ -20,7 +20,9 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
-ReadWritePaths=/var/lib/abzug
+# airscan.conf darf der Dienst selbst schreiben, damit Geraete ohne root
+# hinzugefuegt werden koennen - sonst muesste die App als root laufen.
+ReadWritePaths=/var/lib/abzug /etc/sane.d/airscan.conf
 ProtectKernelTunables=yes
 ProtectControlGroups=yes
 # AF_NETLINK fehlt hier bewusst nicht: sane-airscan braucht es fuer

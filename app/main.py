@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import ssl
+import urllib.request
 import shutil
 import threading
 import time
@@ -17,6 +19,7 @@ from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse, Response
+from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 
 import exporters
@@ -38,6 +41,17 @@ _scan_state = {"running": False, "session": None}
 # --------------------------------------------------------------------------
 # scan job
 # --------------------------------------------------------------------------
+def _device_arg() -> str | None:
+    """Vollstaendige SANE-Adresse des aktiven Geraets (z. B. airscan:e0:ET-3950)."""
+    act = _active_id()
+    if not act:
+        return None
+    dev = next((d for d in _devices() if d["id"] == act), None)
+    if not dev:
+        return None
+    return scanner.resolve_sane_id(dev["name"]) or None
+
+
 def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int) -> None:
     def progress(msg: str) -> None:
         store.set_session(sid, "running", msg)
@@ -60,7 +74,7 @@ def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int)
             resolution=resolution,
             mode=mode,
             max_pages=max_pages,
-            device=os.environ.get("ABZUG_DEVICE") or None,
+            device=_device_arg(),
             on_page=on_page,
             log=progress,
         )
@@ -94,9 +108,95 @@ def health() -> dict:
     return {"ok": ok, "scanimage": ok, "data": str(DATA_DIR), "version": app.version}
 
 
+def _devices() -> list[dict]:
+    try:
+        return json.loads(store.all_settings().get("devices") or "[]")
+    except json.JSONDecodeError:
+        return []
+
+
+def _save_devices(items: list[dict]) -> str | None:
+    store.set_settings({"devices": json.dumps(items, ensure_ascii=False)})
+    return scanner.write_airscan_conf(items)
+
+
+def _active_id() -> str:
+    return store.all_settings().get("active_device") or ""
+
+
 @app.get("/api/devices")
-def devices() -> dict:
-    return {"devices": scanner.list_devices()}
+def devices(discover: int = 0) -> dict:
+    """Konfigurierte Geraete plus, was SANE gerade zusaetzlich sieht."""
+    return {
+        "devices": _devices(),
+        "active": _active_id(),
+        "discovered": scanner.list_devices() if discover else [],
+    }
+
+
+@app.post("/api/devices")
+def add_device(payload: dict = Body(...)) -> dict:
+    name = str(payload.get("name") or "").strip()
+    url = str(payload.get("url") or "").strip().rstrip("/")
+    if not name or not url:
+        raise HTTPException(400, "Name und Adresse sind erforderlich")
+    dev_id = re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-") or "scanner"
+    items = [d for d in _devices() if d["id"] != dev_id]
+    items.append({"id": dev_id, "name": name, "url": url})
+    err = _save_devices(items)
+    if not _active_id():
+        store.set_settings({"active_device": dev_id})
+    return {"devices": _devices(), "active": _active_id(), "warn": err}
+
+
+@app.delete("/api/devices/{dev_id}")
+def remove_device(dev_id: str) -> dict:
+    items = [d for d in _devices() if d["id"] != dev_id]
+    err = _save_devices(items)
+    if _active_id() == dev_id:
+        store.set_settings({"active_device": items[0]["id"] if items else ""})
+    return {"devices": _devices(), "active": _active_id(), "warn": err}
+
+
+@app.put("/api/devices/active")
+def set_active(payload: dict = Body(...)) -> dict:
+    dev_id = str(payload.get("id") or "")
+    if dev_id and not any(d["id"] == dev_id for d in _devices()):
+        raise HTTPException(404, "Geraet nicht gefunden")
+    store.set_settings({"active_device": dev_id})
+    return {"active": dev_id}
+
+
+@app.post("/api/devices/test")
+def test_device(payload: dict = Body(...)) -> dict:
+    """Read-only: antwortet der eSCL-Dienst an dieser Adresse?"""
+    url = str(payload.get("url") or "").strip().rstrip("/")
+    if not url:
+        return {"ok": False, "info": "keine Adresse"}
+    ctx = ssl._create_unverified_context()  # noqa: S323 - LAN-Geraet, selbstsigniert
+    base = url.rstrip("/")
+    # Epson antwortet nur auf https; manche anderen Geraete nur auf http.
+    candidates = [base] if base.startswith("https://") else [base.replace("http://", "https://", 1), base]
+    body, last = "", ""
+    try:
+        for cand in candidates:
+            try:
+                req = urllib.request.Request(cand + "/ScannerStatus", headers={"User-Agent": "abzug"})
+                with urllib.request.urlopen(req, timeout=8, context=ctx) as resp:
+                    body = resp.read(600).decode("utf8", "replace")
+                break
+            except Exception as exc:  # noqa: BLE001 - naechste Variante
+                last = f"{type(exc).__name__}: {exc}"
+        if not body:
+            raise RuntimeError(last or "keine Antwort")
+        model = re.search(r"<pwg:MakeAndModel>([^<]+)", body)
+        state = re.search(r"<pwg:State>([^<]+)", body)
+        return {
+            "ok": True,
+            "info": " · ".join(x for x in [model.group(1) if model else "", state.group(1) if state else ""] if x) or "erreichbar",
+        }
+    except Exception as exc:  # noqa: BLE001 - direkt an die Oberflaeche
+        return {"ok": False, "info": f"{type(exc).__name__}: {exc}"}
 
 
 @app.get("/api/status")
@@ -107,7 +207,8 @@ def scanner_status() -> dict:
     discovery takes about twelve seconds and would leave the header empty.
     """
     state = scanner.state()
-    state["device"] = os.environ.get("ABZUG_DEVICE") or scanner.DEFAULT_DEVICE
+    dev = next((d for d in _devices() if d["id"] == _active_id()), None)
+    state["device"] = dev["name"] if dev else ""
     return {"scanner": state, "busy": _scan_state["running"]}
 
 
@@ -142,7 +243,9 @@ def start_scan(payload: dict = Body(...)) -> dict:
         if resolution not in (150, 200, 300, 600):
             raise HTTPException(400, "Auflösung muss 100/200/300/600 sein")
         mode = str(payload.get("mode", "Color"))
-        max_pages = max(1, min(int(payload.get("max_pages", 30)), 100))
+        # Kein Seitenlimit mehr in der Oberflaeche: gescannt wird, bis der
+        # Einzug leer meldet. Die Obergrenze ist nur ein Schutz.
+        max_pages = 200
         sid = store.create_session(source, resolution, mode)
         _scan_state = {"running": True, "session": sid}
     threading.Thread(
@@ -154,6 +257,47 @@ def start_scan(payload: dict = Body(...)) -> dict:
 @app.get("/api/sessions")
 def sessions(limit: int = 20) -> dict:
     return {"sessions": store.list_sessions(limit)}
+
+
+@app.delete("/api/sessions")
+def delete_sessions(payload: dict = Body(...)) -> dict:
+    ids = [str(x) for x in payload.get("ids", [])]
+    if not ids:
+        raise HTTPException(400, "Keine Vorgänge ausgewählt")
+    busy = _scan_state["session"]
+    if busy in ids:
+        raise HTTPException(409, "Ein laufender Scan kann nicht gelöscht werden")
+    return {"deleted": store.delete_sessions(ids)}
+
+
+@app.get("/api/pages/pdf")
+def pages_pdf(ids: str, download: int = 1) -> FileResponse:
+    """Ausgewaehlte Seiten als ein PDF - derselbe Bauweg wie der Export."""
+    try:
+        page_ids = [int(x) for x in ids.split(",") if x.strip()]
+    except ValueError:
+        raise HTTPException(400, "Ungültige Seitenliste") from None
+    if not page_ids:
+        raise HTTPException(400, "Keine Seiten ausgewählt")
+    pages = []
+    for pid in page_ids:
+        page = store.get_page(pid)
+        if page and not page["deleted"]:
+            pages.append(
+                (store.session_dir(page["session_id"]) / page["file"], page["rotation"])
+            )
+    if not pages:
+        raise HTTPException(400, "Keine gültigen Seiten")
+    target = DATA_DIR / f"auswahl-{uuid.uuid4().hex[:8]}.pdf"
+    target.write_bytes(build_pdf(pages))
+    name = time.strftime("Scan %Y-%m-%d %H.%M")
+    disp = "attachment" if download else "inline"
+    return FileResponse(
+        target,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'{disp}; filename="{name}.pdf"'},
+        background=BackgroundTask(target.unlink, missing_ok=True),
+    )
 
 
 @app.get("/api/sessions/{sid}")

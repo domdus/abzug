@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import sqlite3
 import threading
 import time
@@ -121,7 +122,20 @@ class Store:
             sess["documents"] = docs
             return sess
 
-    def list_sessions(self, limit: int = 20) -> list[dict]:
+    def delete_sessions(self, ids: list[str]) -> int:
+        """Sitzungen samt Bilddateien entfernen (nur auf ausdrückliche Auswahl)."""
+        removed = 0
+        for sid in ids:
+            with self._conn() as con:
+                if not con.execute("SELECT 1 FROM sessions WHERE id=?", (sid,)).fetchone():
+                    continue
+            with self._lock, self._conn() as con:
+                con.execute("DELETE FROM sessions WHERE id=?", (sid,))
+            shutil.rmtree(self.data_dir / sid, ignore_errors=True)
+            removed += 1
+        return removed
+
+    def list_sessions(self, limit: int = 200) -> list[dict]:
         with self._conn() as con:
             return [
                 dict(r)

@@ -14,8 +14,13 @@ from pathlib import Path
 _SOF = {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
 
 
-def jpeg_info(data: bytes) -> tuple[int, int, int, int]:
-    """Return (width, height, xdpi, ydpi) of a baseline/progressive JPEG."""
+def jpeg_info(data: bytes) -> tuple[int, int, int, int, int]:
+    """Return (width, height, xdpi, ydpi, components) of a JPEG.
+
+    `components` (1 = grau, 3 = RGB, 4 = CMYK) muss zum /ColorSpace des
+    eingebetteten Bildes passen. Ein Farbscan, der als DeviceGray deklariert
+    wird, erscheint im Betrachter beschnitten und verzerrt.
+    """
     if data[:2] != b"\xff\xd8":
         raise ValueError("not a JPEG")
     width = height = 0
@@ -40,8 +45,9 @@ def jpeg_info(data: bytes) -> tuple[int, int, int, int]:
                 xdpi, ydpi = int(xd * 2.54), int(yd * 2.54)
         elif marker in _SOF:
             height, width = struct.unpack(">HH", data[i + 5 : i + 9])
+            comps = data[i + 9] if i + 9 < n else 3
             if width and height:
-                return width, height, xdpi or 200, ydpi or 200
+                return width, height, xdpi or 200, ydpi or 200, comps or 3
         i += 2 + seg_len
     raise ValueError("no SOF marker found")
 
@@ -61,19 +67,19 @@ def build_pdf(pages: list[tuple[Path, int]]) -> bytes:
 
     for path, rotation in pages:
         data = path.read_bytes()
-        width, height, xdpi, ydpi = jpeg_info(data)
+        width, height, xdpi, ydpi, comps = jpeg_info(data)
+        space = {1: b"/DeviceGray", 3: b"/DeviceRGB", 4: b"/DeviceCMYK"}.get(comps, b"/DeviceRGB")
         w_pt = width * 72.0 / xdpi
         h_pt = height * 72.0 / ydpi
         rot = rotation % 360
         if rot in (90, 270):
             w_pt, h_pt = h_pt, w_pt
-        img_id = add(
-            b"<< /Type /XObject /Subtype /Image /Width %d /Height %d "
-            b"/ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /DCTDecode "
-            b"/Length %d >>\nstream\n" % (width, height, len(data))
-            + data
-            + b"\nendstream"
+        head = (
+            b"<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace "
+            + space
+            + b" /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n"
         )
+        img_id = add(head % (width, height, len(data)) + data + b"\nendstream")
         content = b"q %.4f 0 0 %.4f 0 0 cm /Im0 Do Q" % (w_pt, h_pt)
         content_id = add(
             b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream"

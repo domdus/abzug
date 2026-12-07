@@ -33,13 +33,33 @@ SOURCES = {
     "adf-duplex": "ADF Duplex",
 }
 
-DEFAULT_DEVICE = os.environ.get("ABZUG_DEVICE") or "airscan:e0:ET-3950"
+# Kein Geraet fest verdrahtet: die Oberflaeche legt Scanner an (SQLite).
+DEFAULT_DEVICE = os.environ.get("ABZUG_DEVICE") or ""
 # eSCL endpoint of the printer, e.g. https://192.168.1.50/eSCL/
 SCANNER_URL = os.environ.get("ABZUG_SCANNER_URL", "")
 WOL_MAC = os.environ.get("ABZUG_WOL_MAC", "").strip()
 
 _line_re = re.compile(r"Scanned page (\d+)", re.IGNORECASE)
 _dev_re = re.compile(r"device `([^'\n]+)' is a ([^\n]+)$", re.MULTILINE)
+
+
+def write_airscan_conf(devices: list[dict]) -> str | None:
+    """Schreibt die geraeteeigene airscan.conf aus der Geraeteliste.
+
+    Rueckgabe: Fehlertext oder None. Die Datei muss fuer den Dienstbenutzer
+    schreibbar sein (install.sh setzt die Rechte).
+    """
+    lines = ["[devices]"]
+    for dev in devices:
+        name = str(dev.get("id", "")).strip()
+        url = str(dev.get("url", "")).strip()
+        if name and url:
+            lines.append(f'"{name}" = {url}')
+    try:
+        Path("/etc/sane.d/airscan.conf").write_text("\n".join(lines) + "\n")
+        return None
+    except OSError as exc:
+        return f"{type(exc).__name__}: {exc}"
 
 
 def scanimage() -> str:
@@ -49,7 +69,20 @@ def scanimage() -> str:
     return exe
 
 
-def list_devices(timeout: int = 25) -> list[dict]:
+_DEV_CACHE: tuple[float, list[dict]] = (0.0, [])
+
+
+def list_devices(timeout: int = 25, max_age: float = 60.0) -> list[dict]:
+    """Wie unten, aber 60 s zwischengespeichert (Discovery kostet ~12 s)."""
+    age, cached = _DEV_CACHE
+    if cached and time.time() - age < max_age:
+        return cached
+    devices = _list_devices(timeout)
+    globals()["_DEV_CACHE"] = (time.time(), devices)
+    return devices
+
+
+def _list_devices(timeout: int = 25) -> list[dict]:
     """Return the scanners SANE knows about.
 
     `scanimage -L` is parsed instead of `-f`, because some eSCL printers emit
@@ -78,6 +111,31 @@ def list_devices(timeout: int = 25) -> list[dict]:
     return devices
 
 
+_SANE_CACHE: dict[str, tuple[str, float]] = {}
+
+
+def resolve_sane_id(name: str) -> str:
+    """SANE-Adresse zu einem konfigurierten Geraetenamen ermitteln.
+
+    sane-airscan haengt an jeden konfigurierten Namen einen Index an, aus
+    "ET-3950" wird also "airscan:e0:ET-3950". Die Zuordnung wird 10 Minuten
+    zwischengespeichert, weil `scanimage -L` hier rund 12 s braucht.
+    """
+    name = (name or "").strip()
+    if not name:
+        return ""
+    if name.count(":") >= 2:
+        return name
+    hit = _SANE_CACHE.get(name)
+    if hit and time.time() - hit[1] < 600:
+        return hit[0]
+    for dev in list_devices():
+        if dev["id"].endswith(":" + name) or dev["id"] == name:
+            _SANE_CACHE[name] = (dev["id"], time.time())
+            return dev["id"]
+    return ""
+
+
 def pick_device(preferred: str | None = None) -> str:
     """Prefer the pinned device, then any airscan device, never a bare escl one.
 
@@ -88,6 +146,7 @@ def pick_device(preferred: str | None = None) -> str:
     wanted = (preferred or DEFAULT_DEVICE).strip()
     if wanted:
         return wanted
+    raise RuntimeError("Kein Scanner ausgewählt")
     ids = [d["id"] for d in list_devices()]
     for dev in ids:
         if dev.startswith("airscan:"):

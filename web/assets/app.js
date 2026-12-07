@@ -1,32 +1,42 @@
-/* Abzug frontend — no framework, no build step. */
+/* abzug — Oberfläche ohne Framework.
+   Auswahl verhält sich wie im Datei-Explorer: Klick, Strg, Shift, Strg+Shift. */
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
+const SIZES = ["s", "m", "l", "xl"];
+
 const state = {
   session: null,
+  sessions: [],
+  pages: [],
   selected: new Set(),
-  splits: new Set(), // page ids where a new document starts
+  pageAnchor: null,
+  pageHover: new Set(),
+  sessionsSelected: new Set(),
+  sessionAnchor: null,
+  sessionMark: false,
+  pageMark: false,
+  splits: new Set(),
   targets: [],
+  devices: [],
+  activeDevice: "",
   polling: null,
 };
 
 const api = {
   async call(path, options = {}) {
-    const res = await fetch(path, {
-      headers: { "Content-Type": "application/json" },
-      ...options,
-    });
+    const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
     if (!res.ok) {
       let detail = res.statusText;
-      try { detail = (await res.json()).detail || detail; } catch { /* keep status */ }
+      try { detail = (await res.json()).detail || detail; } catch { /* Status reicht */ }
       throw new Error(detail);
     }
     return res.status === 204 ? null : res.json();
   },
 };
 
-/* ------------------------------------------------------------------ toasts */
+/* ------------------------------------------------------------------ Feedback */
 function toast(message, kind = "info", ms = 4200) {
   const el = document.createElement("div");
   el.className = "toast";
@@ -36,7 +46,36 @@ function toast(message, kind = "info", ms = 4200) {
   setTimeout(() => el.remove(), ms);
 }
 
-/* ------------------------------------------------------------------ theme */
+function setStatus(kind, text) {
+  const pill = $("#scan-status");
+  pill.dataset.state = kind;
+  $("#scan-status-text").textContent = text;
+}
+
+/* ------------------------------------------------------------------ Dialog */
+function confirmDialog(title, text, okLabel = "Löschen") {
+  return new Promise((resolve) => {
+    const dlg = $("#confirm-dialog");
+    $("#confirm-title").textContent = title;
+    $("#confirm-text").textContent = text;
+    $("#confirm-ok").textContent = okLabel;
+    const done = (value) => {
+      dlg.close();
+      $("#confirm-ok").removeEventListener("click", onOk);
+      $("#confirm-cancel").removeEventListener("click", onCancel);
+      dlg.removeEventListener("close", onCancel);
+      resolve(value);
+    };
+    const onOk = () => done(true);
+    const onCancel = () => done(false);
+    $("#confirm-ok").addEventListener("click", onOk);
+    $("#confirm-cancel").addEventListener("click", onCancel);
+    dlg.addEventListener("close", onCancel);
+    dlg.showModal();
+  });
+}
+
+/* ------------------------------------------------------------------ Theme */
 const THEMES = ["auto", "light", "dark"];
 function applyTheme(name) {
   document.documentElement.dataset.theme = name;
@@ -48,48 +87,180 @@ $("#btn-theme").addEventListener("click", () => {
   applyTheme(THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
 });
 
-$("#btn-shortcuts").addEventListener("click", () => $("#shortcuts").showModal());
-$("#btn-shortcuts-2").addEventListener("click", () => $("#shortcuts").showModal());
+const openShortcuts = () => $("#shortcuts").showModal();
+$("#btn-shortcuts").addEventListener("click", openShortcuts);
+$("#btn-shortcuts-2").addEventListener("click", openShortcuts);
 
-/* ------------------------------------------------------------------ status */
-function setStatus(kind, text) {
-  const pill = $("#scan-status");
-  pill.dataset.state = kind;
-  $("#scan-status-text").textContent = text;
-}
+/* ------------------------------------------------------------------ Auswahl-Logik */
+function applySelection(set, anchor, ids, index, mods, modeOn) {
+  const id = ids[index];
+  const next = new Set(set);
 
-/* ------------------------------------------------------------------ load */
-async function loadTargets() {
-  try {
-    state.targets = (await api.call("/api/targets")).targets;
-  } catch {
-    state.targets = [];
-  }
-}
-
-async function loadHistory() {
-  try {
-    const { sessions } = await api.call("/api/sessions?limit=12");
-    const list = $("#history");
-    list.innerHTML = "";
-    for (const s of sessions) {
-      const li = document.createElement("li");
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.innerHTML = `<span>${new Date(s.created * 1000).toLocaleString("de-DE", {
-        day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
-      })}</span><span class="count">${s.page_count} S.</span>`;
-      if (state.session && state.session.id === s.id) btn.setAttribute("aria-current", "true");
-      btn.addEventListener("click", () => openSession(s.id));
-      li.append(btn);
-      list.append(li);
+  if (mods.shift && anchor != null) {
+    const from = ids.indexOf(anchor);
+    if (from >= 0) {
+      const [a, b] = from < index ? [from, index] : [index, from];
+      if (!mods.ctrl) next.clear();
+      for (let i = a; i <= b; i += 1) next.add(ids[i]);
+      return { set: next, anchor };
     }
+  }
+  if (mods.ctrl) {
+    next.has(id) ? next.delete(id) : next.add(id);
+    return { set: next, anchor: id };
+  }
+  if (modeOn) {
+    next.has(id) ? next.delete(id) : next.add(id);
+    return { set: next, anchor: id };
+  }
+  return { set: new Set([id]), anchor: id };
+}
+
+/* ------------------------------------------------------------------ Vorschaugröße */
+function applySize(size) {
+  const value = SIZES.includes(size) ? size : "m";
+  $("#pages").dataset.size = value;
+  $$(".size-switch button").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.size === value)),
+  );
+  localStorage.setItem("abzug-size", value);
+}
+$$(".size-switch button").forEach((btn) => btn.addEventListener("click", () => applySize(btn.dataset.size)));
+applySize(localStorage.getItem("abzug-size") || "m");
+
+/* Strg + Mausrad ändert die Vorschaugröße statt den Browser-Zoom */
+document.addEventListener("wheel", (ev) => {
+  if (!(ev.ctrlKey || ev.metaKey)) return;
+  if (!ev.target.closest(".pages")) return;
+  ev.preventDefault();
+  const cur = SIZES.indexOf($("#pages").dataset.size);
+  const dir = ev.deltaY > 0 ? -1 : 1;
+  const next = Math.min(SIZES.length - 1, Math.max(0, cur + dir));
+  if (next !== cur) applySize(SIZES[next]);
+}, { passive: false });
+
+/* ------------------------------------------------------------------ Vorgänge */
+async function loadSessions() {
+  try {
+    const { sessions } = await api.call("/api/sessions?limit=200");
+    state.sessions = sessions;
+    renderSessions();
   } catch (err) {
     console.warn(err);
   }
 }
 
-/* ------------------------------------------------------------------ render */
+function sessionLabel(s) {
+  return new Date(s.created * 1000).toLocaleString("de-DE", {
+    day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+  });
+}
+
+function renderSessions() {
+  const list = $("#history");
+  list.innerHTML = "";
+  list.classList.toggle("mark-mode", state.sessionMark);
+  state.sessions.forEach((s, index) => {
+    const li = document.createElement("li");
+    li.dataset.sid = s.id;
+    li.className = "history-item";
+    li.dataset.marked = String(state.sessionsSelected.has(s.id));
+    if (state.session && state.session.id === s.id) li.dataset.current = "true";
+    li.innerHTML = `
+      <label class="check" aria-hidden="true"><input type="checkbox" tabindex="-1"
+        ${state.sessionsSelected.has(s.id) ? "checked" : ""}></label>
+      <span class="when">${sessionLabel(s)}</span>
+      <span class="count">${s.page_count} S.</span>`;
+
+    li.addEventListener("click", (ev) => {
+      if (ev.target.closest(".check input")) ev.preventDefault();
+      const mods = { ctrl: ev.ctrlKey || ev.metaKey, shift: ev.shiftKey };
+      const ids = state.sessions.map((x) => x.id);
+      const wantSelect = mods.ctrl || mods.shift || state.sessionMark;
+      if (wantSelect) {
+        const res = applySelection(state.sessionsSelected, state.sessionAnchor, ids, index, mods, state.sessionMark);
+        state.sessionsSelected = res.set;
+        state.sessionAnchor = res.anchor;
+        state.sessionMark = true;
+        $("#btn-session-mark").setAttribute("aria-pressed", "true");
+        renderSessions();
+        return;
+      }
+      openSession(s.id);
+    });
+
+    li.addEventListener("pointerdown", (ev) => {
+      if (ev.pointerType === "touch") startLongPress(ev, () => {
+        state.sessionMark = true;
+        $("#btn-session-mark").setAttribute("aria-pressed", "true");
+        state.sessionsSelected = new Set([s.id]);
+        state.sessionAnchor = s.id;
+        renderSessions();
+      });
+    });
+
+    list.append(li);
+  });
+  updateSessionActions();
+}
+
+function startLongPress(ev, action) {
+  const timer = setTimeout(() => {
+    action();
+    if (navigator.vibrate) navigator.vibrate(12);
+  }, 420);
+  const cancel = () => clearTimeout(timer);
+  ev.target.addEventListener("pointerup", cancel, { once: true });
+  ev.target.addEventListener("pointercancel", cancel, { once: true });
+  ev.target.addEventListener("pointermove", cancel, { once: true });
+}
+
+function updateSessionActions() {
+  const n = state.sessionsSelected.size;
+  $("#btn-session-trash").hidden = n === 0;
+  $("#btn-session-mark").setAttribute("aria-pressed", String(state.sessionMark));
+}
+
+$("#btn-session-mark").addEventListener("click", () => {
+  state.sessionMark = !state.sessionMark;
+  if (!state.sessionMark) {
+    state.sessionsSelected.clear();
+    state.sessionAnchor = null;
+  }
+  renderSessions();
+});
+
+$("#btn-session-trash").addEventListener("click", async () => {
+  const ids = [...state.sessionsSelected];
+  if (!ids.length) return;
+  const ok = await confirmDialog(
+    "Vorgänge löschen?",
+    `${ids.length} Vorgang${ids.length === 1 ? "" : "e"} und alle zugehörigen Scans werden dauerhaft entfernt.`,
+  );
+  if (!ok) return;
+  ids.forEach((sid) => {
+    const li = $(`#history li[data-sid="${sid}"]`);
+    if (li) li.classList.add("leaving");
+  });
+  await new Promise((r) => setTimeout(r, 220));
+  try {
+    await api.call("/api/sessions", { method: "DELETE", body: JSON.stringify({ ids }) });
+    if (state.session && ids.includes(state.session.id)) {
+      state.session = null;
+      state.selected.clear();
+      renderPages();
+    }
+    state.sessionsSelected.clear();
+    state.sessionAnchor = null;
+    await loadSessions();
+    toast(`${ids.length} Vorgang${ids.length === 1 ? "" : "e"} gelöscht`, "ok");
+  } catch (err) {
+    toast(`Löschen fehlgeschlagen: ${err.message}`, "error");
+    await loadSessions();
+  }
+});
+
+/* ------------------------------------------------------------------ Seiten */
 function pageUrl(pid) {
   return `/api/sessions/${state.session.id}/pages/${pid}/image`;
 }
@@ -97,24 +268,27 @@ function pageUrl(pid) {
 function renderPages() {
   const wrap = $("#pages");
   const pages = state.session?.pages || [];
-  $("#page-count").textContent = pages.length ? `${pages.length} Seite${pages.length === 1 ? "" : "n"}` : "Keine Seiten";
-  $("#empty").hidden = pages.length > 0;
+  state.pages = pages;
+  $("#page-count").textContent = pages.length
+    ? `${pages.length} Seite${pages.length === 1 ? "" : "n"}`
+    : "Keine Seiten";
+  const empty = $("#empty");
+  empty.hidden = pages.length > 0;
   wrap.hidden = pages.length === 0;
   wrap.innerHTML = "";
 
   pages.forEach((page, index) => {
-    // split marker before this page (and after the last one handled below)
     if (index > 0 || state.splits.has(page.id)) {
       const marker = document.createElement("button");
       marker.type = "button";
       marker.className = "split-marker";
       marker.dataset.active = String(state.splits.has(page.id));
       marker.title = state.splits.has(page.id) ? "Trenner entfernen" : "Hier neues Dokument beginnen";
-      marker.setAttribute("aria-label", marker.title);
       marker.innerHTML = state.splits.has(page.id) ? '<span class="split-label">Trenner</span>' : "";
       marker.addEventListener("click", (ev) => {
         ev.stopPropagation();
-        toggleSplit(page.id);
+        state.splits.has(page.id) ? state.splits.delete(page.id) : state.splits.add(page.id);
+        renderPages();
       });
       wrap.append(marker);
     }
@@ -125,6 +299,7 @@ function renderPages() {
     el.dataset.pid = String(page.id);
     el.setAttribute("role", "option");
     el.setAttribute("aria-selected", String(state.selected.has(page.id)));
+    el.dataset.ghost = String(state.pageHover.has(page.id));
     el.innerHTML = `
       <div class="page-thumb">
         <img src="${pageUrl(page.id)}" alt="Seite ${index + 1}" loading="lazy"
@@ -144,54 +319,91 @@ function renderPages() {
 
     el.addEventListener("click", (ev) => {
       if (ev.target.closest("[data-act]")) return;
-      toggleSelect(page.id, ev);
+      const mods = { ctrl: ev.ctrlKey || ev.metaKey, shift: ev.shiftKey };
+      const ids = state.pages.map((p) => p.id);
+      const res = applySelection(state.selected, state.pageAnchor, ids, index, mods, state.pageMark);
+      state.selected = res.set;
+      state.pageAnchor = res.anchor;
+      state.pageMark = true;
+      state.pageHover.clear();
+      renderPages();
     });
-    el.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter" || ev.key === " ") {
-        ev.preventDefault();
-        toggleSelect(page.id, ev);
-      }
+
+    el.addEventListener("pointerdown", (ev) => {
+      if (ev.pointerType === "touch") startLongPress(ev, () => {
+        state.pageMark = true;
+        state.selected = new Set([page.id]);
+        state.pageAnchor = page.id;
+        renderPages();
+      });
     });
+
+    el.addEventListener("mouseenter", () => {
+      if (!shiftHeld() || state.pageAnchor == null) return;
+      const from = ids.indexOf(state.pageAnchor);
+      if (from < 0) return;
+      const [a, b] = from < index ? [from, index] : [index, from];
+      state.pageHover = new Set(ids.slice(a, b + 1));
+      $$(".page", wrap).forEach((node) => {
+        node.dataset.ghost = String(state.pageHover.has(Number(node.dataset.pid)));
+      });
+    });
+    el.addEventListener("mouseleave", () => {
+      state.pageHover.clear();
+      $$(".page", wrap).forEach((node) => { node.dataset.ghost = "false"; });
+    });
+
     el.querySelector('[data-act="rotate"]').addEventListener("click", () => rotatePage(page.id));
-    el.querySelector('[data-act="delete"]').addEventListener("click", () => deletePage(page.id));
+    el.querySelector('[data-act="delete"]').addEventListener("click", () => deletePages([page.id]));
     wrap.append(el);
   });
 
+  const ids = pages.map((p) => p.id);
   updateToolbar();
   renderDocuments();
+  return ids;
 }
 
+function shiftHeld() { return state.shift; }
+
+window.addEventListener("keydown", (ev) => { if (ev.key === "Shift") state.shift = true; });
+window.addEventListener("keyup", (ev) => { if (ev.key === "Shift") { state.shift = false; state.pageHover.clear(); } });
+
 function updateToolbar() {
-  const count = state.selected.size;
-  $("#btn-rotate").disabled = count === 0;
-  $("#btn-delete").disabled = count === 0;
-  $("#btn-split").disabled = (state.session?.pages?.length || 0) === 0;
-  $("#btn-export").disabled = count === 0 || !$("#export-target").value;
-  $("#selection-info").textContent = count ? `${count} ausgewählt` : "";
+  const n = state.selected.size;
+  const total = state.pages.length;
+  $("#btn-rotate").disabled = n === 0;
+  $("#btn-delete").disabled = n === 0;
+  $("#btn-download").disabled = n === 0;
+  $("#btn-export").disabled = n === 0 || !$("#export-target").value;
+  $("#btn-split").disabled = total === 0;
+  $("#selection-info").textContent = n ? `${n} ausgewählt` : "";
+  $("#btn-download span").textContent = n ? `Download (${n})` : "Download";
   $("#btn-retry").hidden = state.session?.status !== "error" || state.session?.busy;
 }
 
-/* ------------------------------------------------------------------ actions */
-function toggleSelect(pid, ev) {
-  if (ev && (ev.metaKey || ev.ctrlKey || ev.shiftKey)) {
-    state.selected.has(pid) ? state.selected.delete(pid) : state.selected.add(pid);
-  } else if (state.selected.size === 1 && state.selected.has(pid)) {
-    state.selected.clear();
-  } else {
-    state.selected = new Set([pid]);
-  }
+$("#btn-select-all").addEventListener("click", () => {
+  state.selected = new Set(state.pages.map((p) => p.id));
+  state.pageMark = true;
   renderPages();
-}
+});
+$("#btn-select-none").addEventListener("click", () => {
+  state.selected.clear();
+  state.pageAnchor = null;
+  state.pageMark = false;
+  renderPages();
+});
 
-function toggleSplit(pid) {
-  state.splits.has(pid) ? state.splits.delete(pid) : state.splits.add(pid);
-  renderPages();
-}
+$("#btn-download").addEventListener("click", () => {
+  const ids = [...state.selected];
+  if (!ids.length) return;
+  window.location.href = `/api/pages/pdf?ids=${ids.join(",")}`;
+});
 
 async function rotatePage(pid) {
   try {
     await api.call(`/api/pages/${pid}/rotate`, { method: "POST", body: JSON.stringify({ delta: 90 }) });
-    const page = state.session.pages.find((p) => p.id === pid);
+    const page = state.pages.find((p) => p.id === pid);
     if (page) page.rotation = (page.rotation + 90) % 360;
     renderPages();
   } catch (err) {
@@ -199,58 +411,35 @@ async function rotatePage(pid) {
   }
 }
 
-async function deletePage(pid) {
+async function deletePages(ids) {
+  if (!ids.length) return;
+  const ok = await confirmDialog(
+    "Seiten löschen?",
+    `${ids.length} Seite${ids.length === 1 ? "" : "n"} werden aus diesem Vorgang entfernt.`,
+  );
+  if (!ok) return;
+  ids.forEach((pid) => {
+    const el = $(`.page[data-pid="${pid}"]`);
+    if (el) el.classList.add("leaving");
+  });
+  await new Promise((r) => setTimeout(r, 200));
   try {
-    await api.call(`/api/pages/${pid}`, { method: "DELETE" });
-    state.session.pages = state.session.pages.filter((p) => p.id !== pid);
-    state.selected.delete(pid);
-    state.splits.delete(pid);
+    for (const pid of ids) await api.call(`/api/pages/${pid}`, { method: "DELETE" });
+    state.session.pages = state.session.pages.filter((p) => !ids.includes(p.id));
+    ids.forEach((pid) => { state.selected.delete(pid); state.splits.delete(pid); });
     renderPages();
   } catch (err) {
     toast(`Löschen fehlgeschlagen: ${err.message}`, "error");
   }
 }
 
-function groupsFromSplits(pages, splits) {
-  const groups = [];
-  let current = [];
-  pages.forEach((page, index) => {
-    if (index > 0 && splits.has(page.id)) {
-      if (current.length) groups.push(current);
-      current = [];
-    }
-    current.push(page.id);
-  });
-  if (current.length) groups.push(current);
-  return groups;
-}
+$("#btn-delete").addEventListener("click", () => deletePages([...state.selected]));
+$("#btn-rotate").addEventListener("click", () => [...state.selected].forEach((pid) => rotatePage(pid)));
 
-async function splitDocuments() {
-  const pages = state.session?.pages || [];
-  if (!pages.length) return;
-  const groups = groupsFromSplits(pages, state.splits);
-  const payload = {
-    groups: groups.map((ids, i) => ({ name: `Dokument ${i + 1}`, pages: ids })),
-  };
-  try {
-    const { documents } = await api.call(`/api/sessions/${state.session.id}/split`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    state.session.documents = documents;
-    renderDocuments();
-    toast(`${documents.length} Dokument${documents.length === 1 ? "" : "e"} vorbereitet`, "ok");
-    $("#documents").scrollIntoView({ behavior: "smooth", block: "start" });
-  } catch (err) {
-    toast(`Aufteilen fehlgeschlagen: ${err.message}`, "error");
-  }
-}
-
-/* ------------------------------------------------------------------ documents */
+/* ------------------------------------------------------------------ Dokumente + Export */
 function renderDocuments() {
   const docs = state.session?.documents || [];
-  const section = $("#documents");
-  section.hidden = docs.length === 0;
+  $("#documents").hidden = docs.length === 0;
   const list = $("#document-list");
   list.innerHTML = "";
 
@@ -274,73 +463,114 @@ function renderDocuments() {
     nameInput.addEventListener("change", async () => {
       const name = nameInput.value.trim() || doc.name;
       try {
-        await api.call(`/api/documents/${doc.id}`, {
-          method: "PATCH",
-          body: JSON.stringify({ name }),
-        });
+        await api.call(`/api/documents/${doc.id}`, { method: "PATCH", body: JSON.stringify({ name }) });
         doc.name = name;
       } catch (err) {
         toast(`Name nicht gespeichert: ${err.message}`, "error");
       }
     });
-
-    card.querySelectorAll("[data-export]").forEach((btn) => {
-      btn.addEventListener("click", () => exportDocument(doc, btn.dataset.export, card));
-    });
-
+    card.querySelectorAll("[data-export]").forEach((b) =>
+      b.addEventListener("click", () => exportDocument(doc, b.dataset.export, card)));
     const last = doc.exports?.[doc.exports.length - 1];
     if (last) showExportState(card, last.status, `${last.target}: ${last.message || last.status}`);
-
     list.append(card);
   });
 }
 
 function showExportState(card, status, text) {
   const el = card.querySelector(".doc-state");
+  if (!el) return;
   el.dataset.state = status;
   el.textContent = text;
 }
 
 async function exportDocument(doc, target, card) {
-  const targetInfo = state.targets.find((t) => t.id === target);
-  showExportState(card, "running", `Übertragung nach ${targetInfo?.label || target} läuft …`);
+  const label = state.targets.find((t) => t.id === target)?.label || target;
+  showExportState(card, "running", `Übertragung nach ${label} läuft …`);
   try {
     const res = await api.call(`/api/documents/${doc.id}/export`, {
-      method: "POST",
-      body: JSON.stringify({ target }),
+      method: "POST", body: JSON.stringify({ target }),
     });
-    const label = targetInfo?.label || target;
-    const text = `${label}: ${res.message || res.status}`;
-    showExportState(card, res.status, text);
-    const kind = res.status === "accepted" ? "ok" : res.status === "error" ? "error" : "info";
-    toast(text, kind, 6000);
+    showExportState(card, res.status, `${label}: ${res.message || res.status}`);
+    toast(`${label}: ${res.message || res.status}`, res.status === "accepted" ? "ok" : "error", 6000);
   } catch (err) {
-    showExportState(card, "error", `${target}: ${err.message}`);
+    showExportState(card, "error", `${label}: ${err.message}`);
     toast(`Übertragung fehlgeschlagen: ${err.message}`, "error");
   }
 }
 
-/* ------------------------------------------------------------------ session */
+async function exportSelection() {
+  const ids = [...state.selected];
+  if (!ids.length) { toast("Erst Seiten auswählen", "info"); return; }
+  const target = $("#export-target").value;
+  if (!target) { toast("Kein Archiv eingerichtet – Zahnrad oben rechts", "info", 6000); return; }
+  const btn = $("#btn-export");
+  btn.disabled = true;
+  const label = $("#export-target").selectedOptions[0]?.textContent || target;
+  setStatus("running", `${ids.length} Seite(n) → ${label}`);
+  try {
+    const res = await api.call("/api/export/pages", {
+      method: "POST", body: JSON.stringify({ page_ids: ids, target }),
+    });
+    const text = `${label}: ${res.message || res.status}`;
+    toast(text, res.status === "accepted" ? "ok" : res.status === "error" ? "error" : "info", 7000);
+    setStatus(res.status === "accepted" ? "done" : "error", text.slice(0, 60));
+  } catch (err) {
+    toast(`Export fehlgeschlagen: ${err.message}`, "error");
+    setStatus("error", "Export fehlgeschlagen");
+  } finally {
+    btn.disabled = false;
+    updateToolbar();
+  }
+}
+$("#btn-export").addEventListener("click", exportSelection);
+
+async function splitDocuments() {
+  const pages = state.pages;
+  if (!pages.length) return;
+  const groups = [];
+  let current = [];
+  pages.forEach((page, index) => {
+    if (index > 0 && state.splits.has(page.id)) {
+      if (current.length) groups.push(current);
+      current = [];
+    }
+    current.push(page.id);
+  });
+  if (current.length) groups.push(current);
+  try {
+    const { documents } = await api.call(`/api/sessions/${state.session.id}/split`, {
+      method: "POST",
+      body: JSON.stringify({ groups: groups.map((ids, i) => ({ name: `Dokument ${i + 1}`, pages: ids })) }),
+    });
+    state.session.documents = documents;
+    renderDocuments();
+    toast(`${documents.length} Dokument${documents.length === 1 ? "" : "e"} vorbereitet`, "ok");
+    $("#documents").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (err) {
+    toast(`Aufteilen fehlgeschlagen: ${err.message}`, "error");
+  }
+}
+$("#btn-split").addEventListener("click", splitDocuments);
+
+/* ------------------------------------------------------------------ Sitzung laden */
 async function openSession(sid) {
   stopPolling();
   try {
     const data = await api.call(`/api/sessions/${sid}`);
     state.session = data;
     state.selected.clear();
+    state.pageAnchor = null;
     state.splits.clear();
+    renderSessions();
     renderPages();
-    loadHistory();
     if (data.busy) {
       setStatus("running", "Scan läuft …");
       startPolling(sid);
     } else if (data.status === "error") {
-      // Alte Fehlermeldung nicht als aktuellen Zustand zeigen: erst prüfen,
-      // ob das Gerät inzwischen wieder frei ist.
       const live = await api.call("/api/status").catch(() => null);
-      const free = live?.scanner?.reachable && live?.scanner?.state === "Idle";
-      if (free) {
+      if (live?.scanner?.reachable && live?.scanner?.state === "Idle") {
         setStatus("idle", "Bereit – Gerät frei");
-        if (data.message) toast("Letzter Lauf fehlgeschlagen: " + data.message, "info", 8000);
       } else {
         setStatus("error", "Gerät blockiert");
         if (data.message) toast(data.message, "error", 9000);
@@ -349,7 +579,7 @@ async function openSession(sid) {
       setStatus("idle", "Bereit");
     }
   } catch (err) {
-    toast(`Sitzung nicht ladbar: ${err.message}`, "error");
+    toast(`Vorgang nicht ladbar: ${err.message}`, "error");
   }
 }
 
@@ -361,36 +591,27 @@ function stopPolling() {
 function startPolling(sid) {
   stopPolling();
   let lastCount = state.session?.pages?.length ?? 0;
-  let lastDocCount = state.session?.documents?.length ?? 0;
   state.polling = setInterval(async () => {
     try {
       const data = await api.call(`/api/sessions/${sid}`);
-      const pagesChanged = data.pages.length !== lastCount;
-      const docsChanged = data.documents.length !== lastDocCount;
+      const changed = data.pages.length !== lastCount;
       state.session = data;
-      if (data.busy && data.message) {
-        // Live-Meldung der Scansteuerung ("warte 10 s", "Einzug meldet leer" …)
-        setStatus("running", data.message.length > 60 ? `${data.message.slice(0, 57)}…` : data.message);
-      } else if (pagesChanged) {
-        setStatus("running", `${data.pages.length} Seite${data.pages.length === 1 ? "" : "n"} …`);
-      }
-      if (pagesChanged) {
+      if (changed) {
         lastCount = data.pages.length;
-      }
-      if (pagesChanged || docsChanged) {
-        lastDocCount = data.documents.length;
         renderPages();
       }
+      if (data.busy && data.message) setStatus("running", data.message.slice(0, 60));
+      else if (changed) setStatus("running", `${data.pages.length} Seite(n) …`);
       if (!data.busy) {
         stopPolling();
-        refreshDeviceChip();
+        refreshDevicePill();
         if (data.status === "error") {
           setStatus("error", "Scan fehlgeschlagen");
           toast(data.message || "Scan fehlgeschlagen", "error", 9000);
         } else {
-          setStatus("done", `${data.pages.length} Seite${data.pages.length === 1 ? "" : "n"} gescannt`);
+          setStatus("done", `${data.pages.length} Seite(n) gescannt`);
         }
-        loadHistory();
+        loadSessions();
       }
     } catch {
       stopPolling();
@@ -399,9 +620,14 @@ function startPolling(sid) {
   }, 700);
 }
 
-/* ------------------------------------------------------------------ scan */
+/* ------------------------------------------------------------------ Scan starten */
 $("#scan-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
+  if (!state.activeDevice) {
+    toast("Zuerst einen Scanner auswählen", "info", 6000);
+    openDeviceDialog();
+    return;
+  }
   const form = new FormData(ev.currentTarget);
   const btn = $("#btn-scan");
   btn.disabled = true;
@@ -413,9 +639,9 @@ $("#scan-form").addEventListener("submit", async (ev) => {
         source: form.get("source"),
         resolution: Number(form.get("resolution")),
         mode: form.get("mode"),
-        max_pages: Number(form.get("max_pages")),
       }),
     });
+    await loadSessions();
     await openSession(sid);
   } catch (err) {
     setStatus("error", "Start fehlgeschlagen");
@@ -425,112 +651,198 @@ $("#scan-form").addEventListener("submit", async (ev) => {
   }
 });
 
-/* ------------------------------------------------------------------ keyboard */
-document.addEventListener("keydown", (ev) => {
-  const typing = /^(input|select|textarea)$/i.test(ev.target.tagName);
-  if (typing) return;
-  if (ev.key === "Escape") { state.selected.clear(); renderPages(); return; }
-  if (ev.key === "?") { $("#shortcuts").showModal(); return; }
-
-  const key = ev.key.toLowerCase();
-  if (key === "s") { ev.preventDefault(); $("#scan-form").requestSubmit(); }
-  else if (key === "a") {
-    ev.preventDefault();
-    (state.session?.pages || []).forEach((p) => state.selected.add(p.id));
-    renderPages();
-  } else if (key === "t") {
-    if (!state.selected.size) return;
-    const first = (state.session?.pages || []).find((p) => state.selected.has(p.id));
-    if (first) toggleSplit(first.id);
-  } else if (key === "e") {
-    ev.preventDefault();
-    exportSelection();
-  } else if (key === "r") {
-    [...state.selected].forEach((pid) => rotatePage(pid));
-  } else if (ev.key === "Delete") {
-    if (!state.selected.size) return;
-    if (confirm(`${state.selected.size} Seite(n) löschen?`)) {
-      [...state.selected].forEach((pid) => deletePage(pid));
-    }
-  }
-});
-
-$("#btn-rotate").addEventListener("click", () => [...state.selected].forEach((pid) => rotatePage(pid)));
-$("#btn-delete").addEventListener("click", () => {
-  if (!state.selected.size) return;
-  if (confirm(`${state.selected.size} Seite(n) löschen?`)) {
-    [...state.selected].forEach((pid) => deletePage(pid));
-  }
-});
-$("#btn-split").addEventListener("click", splitDocuments);
-
-// Ein fehlgeschlagener Lauf lässt sich mit denselben Einstellungen wiederholen.
-$("#btn-retry").addEventListener("click", async () => {
-  const s = state.session;
-  if (!s) return;
-  setStatus("running", "Scan wird erneut gestartet …");
+/* ------------------------------------------------------------------ Geräte */
+async function loadDevices() {
   try {
-    const { session: sid } = await api.call("/api/scan", {
-      method: "POST",
-      body: JSON.stringify({ source: s.source, resolution: s.resolution, mode: s.mode, max_pages: 30 }),
-    });
-    await openSession(sid);
+    const data = await api.call("/api/devices");
+    state.devices = data.devices || [];
+    state.activeDevice = data.active || "";
+    renderDevicePill();
+    renderDeviceList();
   } catch (err) {
-    setStatus("error", "Start fehlgeschlagen");
-    toast(err.message, "error");
+    console.warn(err);
+  }
+}
+
+function activeDevice() {
+  return state.devices.find((d) => d.id === state.activeDevice) || null;
+}
+
+function renderDevicePill() {
+  const dev = activeDevice();
+  $("#device-name").textContent = dev ? dev.name : "Kein Gerät gewählt";
+  $("#device-pill").dataset.offline = String(!dev);
+  $("#device-chevron").hidden = state.devices.length < 2;
+  renderDeviceMenu();
+}
+
+function renderDeviceMenu() {
+  const menu = $("#device-menu");
+  menu.innerHTML = "";
+  if (!state.devices.length) {
+    menu.innerHTML = '<p class="menu-empty">Noch kein Scanner eingerichtet</p>';
+    return;
+  }
+  state.devices.forEach((dev) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "menu-item";
+    b.dataset.active = String(dev.id === state.activeDevice);
+    b.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>${dev.name}</span>`;
+    b.addEventListener("click", () => selectDevice(dev.id));
+    menu.append(b);
+  });
+}
+
+async function selectDevice(id) {
+  try {
+    await api.call("/api/devices/active", { method: "PUT", body: JSON.stringify({ id }) });
+    state.activeDevice = id;
+    renderDevicePill();
+    $("#device-menu").hidden = true;
+    $("#btn-device-menu").setAttribute("aria-expanded", "false");
+    toast(`Scanner: ${activeDevice()?.name || id}`, "ok", 2500);
+  } catch (err) {
+    toast(`Auswahl fehlgeschlagen: ${err.message}`, "error");
+  }
+}
+
+function renderDeviceList() {
+  const list = $("#device-list");
+  list.innerHTML = "";
+  if (!state.devices.length) {
+    list.innerHTML = '<p class="muted">Noch kein Scanner hinterlegt.</p>';
+    return;
+  }
+  state.devices.forEach((dev) => {
+    const row = document.createElement("div");
+    row.className = "device-row";
+    row.dataset.active = String(dev.id === state.activeDevice);
+    row.innerHTML = `
+      <button class="device-pick" type="button">
+        <svg class="ico" aria-hidden="true"><use href="${dev.id === state.activeDevice ? "#i-check" : "#i-printer"}"/></svg>
+        <span class="device-text"><strong>${dev.name}</strong><small>${dev.url}</small></span>
+      </button>
+      <button class="icon-btn danger" type="button" title="Scanner entfernen" aria-label="Scanner entfernen">
+        <svg class="ico" aria-hidden="true"><use href="#i-trash-2"/></svg>
+      </button>`;
+    row.querySelector(".device-pick").addEventListener("click", async () => {
+      await selectDevice(dev.id);
+      renderDeviceList();
+    });
+    row.querySelector(".icon-btn").addEventListener("click", async () => {
+      const ok = await confirmDialog(
+        "Scanner entfernen?",
+        `„${dev.name}“ wird aus der Liste entfernt. Gescannte Seiten bleiben erhalten.`,
+        "Entfernen",
+      );
+      if (!ok) return;
+      await api.call(`/api/devices/${dev.id}`, { method: "DELETE" });
+      await loadDevices();
+    });
+    list.append(row);
+  });
+}
+
+$("#btn-device-menu").addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  if (state.devices.length < 2) { openDeviceDialog(); return; }
+  const menu = $("#device-menu");
+  menu.hidden = !menu.hidden;
+  $("#btn-device-menu").setAttribute("aria-expanded", String(!menu.hidden));
+});
+$("#btn-device-edit").addEventListener("click", openDeviceDialog);
+
+document.addEventListener("click", (ev) => {
+  if (!ev.target.closest(".device-pill")) {
+    $("#device-menu").hidden = true;
+    $("#btn-device-menu").setAttribute("aria-expanded", "false");
   }
 });
 
-/* ------------------------------------------------------------------ Vorschaugroesse */
-const SIZES = ["s", "m", "l", "xl"];
-
-function applySize(size) {
-  const value = SIZES.includes(size) ? size : "m";
-  $("#pages").dataset.size = value;
-  $$(".size-switch button").forEach((btn) => {
-    btn.setAttribute("aria-pressed", String(btn.dataset.size === value));
-  });
-  localStorage.setItem("abzug-size", value);
+function openDeviceDialog() {
+  renderDeviceList();
+  $("#dev-state").textContent = "";
+  $("#device-dialog").showModal();
 }
 
-$$(".size-switch button").forEach((btn) => {
-  btn.addEventListener("click", () => applySize(btn.dataset.size));
-});
-applySize(localStorage.getItem("abzug-size") || "m");
-
-/* ------------------------------------------------------------------ Geraete-Chip */
-function deviceLabel(device) {
-  if (!device) return "Kein Gerät gefunden";
-  const ip = (device.id.match(/(\d{1,3}(?:\.\d{1,3}){3})/) || [])[1];
-  const model = (device.model || "").replace(/\s*scanner$/i, "").trim() || device.id;
-  return ip ? `${model} · ${ip}` : model;
-}
-
-async function refreshDeviceChip() {
-  const chip = $("#device-chip");
+$("#dev-discover").addEventListener("click", async () => {
+  const out = $("#dev-found");
+  out.hidden = false;
+  out.innerHTML = '<p class="muted">Suche läuft … das dauert ein paar Sekunden.</p>';
   try {
-    // /api/status kennt das konfigurierte Gerät sofort; /api/devices (Discovery)
-    // braucht ~12 s und wird nur als Zusatzinfo genutzt.
-    const status = await api.call("/api/status").catch(() => null);
-    const id = status?.scanner?.device || "";
-    const dev = id ? { id, model: id.split(":").pop().replace(/-/g, " ") } : null;
-    if (!dev) {
-      $("#device-name").textContent = "Kein Gerät gefunden";
-      chip.dataset.offline = "true";
+    const { discovered } = await api.call("/api/devices?discover=1");
+    const seen = new Set();
+    const rows = (discovered || []).filter((d) => {
+      if (!d.id.startsWith("airscan:")) return false;
+      const ip = (d.model.match(/ip=([0-9a-f.:]+)/i) || [])[1];
+      if (!ip || seen.has(ip)) return false;
+      seen.add(ip);
+      return true;
+    });
+    if (!rows.length) {
+      out.innerHTML = '<p class="muted">Kein Gerät gefunden. Adresse von Hand eintragen.</p>';
       return;
     }
-    $("#device-name").textContent = deviceLabel(dev);
-    const reachable = status?.scanner?.reachable !== false;
-    chip.dataset.offline = String(!reachable);
-    chip.title = reachable
-      ? `Gerät: ${dev.id} (${status?.scanner?.adf === "ScannerAdfLoaded" ? "Papier im Einzug" : "Einzug leer"})`
-      : `Gerät antwortet nicht: ${dev.id}`;
-  } catch {
-    $("#device-name").textContent = "Gerät unbekannt";
-    chip.dataset.offline = "true";
+    out.innerHTML = "";
+    rows.forEach((d) => {
+      const ip = d.model.match(/ip=([0-9a-f.:]+)/i)[1];
+      const name = d.model.replace(/\s*ip=.*/i, "").replace(/^eSCL\s*/i, "").trim();
+      const row = document.createElement("div");
+      row.className = "device-row";
+      row.innerHTML = `<button class="device-pick" type="button">
+        <svg class="ico" aria-hidden="true"><use href="#i-printer"/></svg>
+        <span class="device-text"><strong>${name || ip}</strong><small>${ip}</small></span></button>`;
+      row.querySelector("button").addEventListener("click", () => {
+        $("#dev-name").value = name || ip;
+        $("#dev-url").value = `https://${ip}/eSCL/`;
+        out.hidden = true;
+        $("#dev-state").textContent = "gefunden – jetzt hinzufügen";
+      });
+      out.append(row);
+    });
+  } catch (err) {
+    out.innerHTML = `<p class="muted">Suche fehlgeschlagen: ${err.message}</p>`;
   }
-}
+});
 
+$("#dev-test").addEventListener("click", async () => {
+  const url = $("#dev-url").value.trim();
+  const out = $("#dev-state");
+  out.dataset.state = "running";
+  out.textContent = "prüfe …";
+  try {
+    const res = await api.call("/api/devices/test", { method: "POST", body: JSON.stringify({ url }) });
+    out.dataset.state = res.ok ? "accepted" : "error";
+    out.textContent = res.info;
+  } catch (err) {
+    out.dataset.state = "error";
+    out.textContent = err.message;
+  }
+});
+
+$("#dev-add").addEventListener("click", async () => {
+  const name = $("#dev-name").value.trim();
+  const url = $("#dev-url").value.trim();
+  if (!name || !url) {
+    toast("Name und Adresse eintragen", "info");
+    return;
+  }
+  try {
+    const res = await api.call("/api/devices", { method: "POST", body: JSON.stringify({ name, url }) });
+    state.devices = res.devices;
+    state.activeDevice = res.active;
+    renderDevicePill();
+    renderDeviceList();
+    $("#dev-name").value = "";
+    $("#dev-url").value = "";
+    $("#dev-state").textContent = "";
+    toast(`Scanner „${name}“ gespeichert`, "ok");
+    if (res.warn) toast(`Hinweis: ${res.warn}`, "error", 8000);
+  } catch (err) {
+    toast(`Speichern fehlgeschlagen: ${err.message}`, "error");
+  }
+});
 
 /* ------------------------------------------------------------------ Archiv-Einstellungen */
 let settingsState = { targets: [] };
@@ -601,8 +913,6 @@ async function saveSettings() {
 async function testTarget(target, stateEl) {
   stateEl.dataset.state = "running";
   stateEl.textContent = "prüfe …";
-  // Die Formularwerte mitschicken: sonst wird ein noch nicht gespeicherter
-  // Token ignoriert und der Test meldet faelschlich "nicht konfiguriert".
   const payload = { target };
   if (target === "paperless") {
     payload.paperless_url = $("#pl-url").value.trim();
@@ -613,15 +923,20 @@ async function testTarget(target, stateEl) {
     payload.papra_token = $("#pa-token").value.trim();
   }
   try {
-    const res = await api.call("/api/settings/test", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
+    const res = await api.call("/api/settings/test", { method: "POST", body: JSON.stringify(payload) });
     stateEl.dataset.state = res.ok ? "accepted" : "error";
-    stateEl.textContent = res.ok ? `erreichbar (${res.info})` : `nicht erreichbar (${res.info})`;
+    stateEl.textContent = res.ok ? `erreichbar (${res.info})` : `nicht erreichbar – ${res.info}`;
   } catch (err) {
     stateEl.dataset.state = "error";
     stateEl.textContent = err.message;
+  }
+}
+
+async function loadTargets() {
+  try {
+    state.targets = (await api.call("/api/targets")).targets;
+  } catch {
+    state.targets = [];
   }
 }
 
@@ -633,48 +948,53 @@ $("#settings-save").addEventListener("click", saveSettings);
 $("#pl-test").addEventListener("click", () => testTarget("paperless", $("#pl-state")));
 $("#pa-test").addEventListener("click", () => testTarget("papra", $("#pa-state")));
 
-/* ------------------------------------------------------------------ Export */
-async function exportSelection() {
-  const ids = [...state.selected];
-  if (!ids.length) {
-    toast("Erst Seiten auswählen", "info");
-    return;
-  }
-  const target = $("#export-target").value;
-  if (!target) {
-    toast("Kein Archiv eingerichtet – Zahnrad oben rechts", "info", 6000);
-    return;
-  }
-  const btn = $("#btn-export");
-  btn.disabled = true;
-  const label = $("#export-target").selectedOptions[0]?.textContent || target;
-  setStatus("running", `${ids.length} Seite(n) → ${label}`);
+async function refreshDevicePill() {
   try {
-    const res = await api.call("/api/export/pages", {
-      method: "POST",
-      body: JSON.stringify({ page_ids: ids, target }),
-    });
-    const text = `${label}: ${res.message || res.status}`;
-    toast(text, res.status === "accepted" ? "ok" : res.status === "error" ? "error" : "info", 7000);
-    setStatus(res.status === "accepted" ? "done" : "error", text.slice(0, 60));
-  } catch (err) {
-    toast(`Export fehlgeschlagen: ${err.message}`, "error");
-    setStatus("error", "Export fehlgeschlagen");
-  } finally {
-    btn.disabled = false;
-    updateToolbar();
+    const data = await api.call("/api/status");
+    const reachable = data?.scanner?.reachable !== false;
+    $("#device-pill").dataset.offline = String(!activeDevice() || !reachable);
+  } catch {
+    $("#device-pill").dataset.offline = "true";
   }
 }
 
-$("#btn-export").addEventListener("click", exportSelection);
+/* ------------------------------------------------------------------ Tastatur */
+document.addEventListener("keydown", (ev) => {
+  const typing = /^(input|select|textarea)$/i.test(ev.target.tagName);
+  if (typing) return;
+  if (ev.key === "Escape") {
+    state.selected.clear();
+    state.sessionsSelected.clear();
+    state.pageMark = false;
+    state.sessionMark = false;
+    renderPages();
+    renderSessions();
+    return;
+  }
+  if (ev.key === "?") { openShortcuts(); return; }
+  const key = ev.key.toLowerCase();
+  if (key === "s") { ev.preventDefault(); $("#scan-form").requestSubmit(); }
+  else if (key === "e") { ev.preventDefault(); exportSelection(); }
+  else if (key === "d") { ev.preventDefault(); $("#btn-download").click(); }
+  else if (key === "r") { [...state.selected].forEach((pid) => rotatePage(pid)); }
+  else if (key === "a") {
+    ev.preventDefault();
+    state.selected = new Set(state.pages.map((p) => p.id));
+    state.pageMark = true;
+    renderPages();
+  } else if (ev.key === "Delete") {
+    if (state.selected.size) deletePages([...state.selected]);
+  }
+});
 
-/* ------------------------------------------------------------------ boot */
+/* ------------------------------------------------------------------ Start */
 (async function boot() {
   await loadTargets();
-  await loadHistory();
   await loadSettings();
-  refreshDeviceChip();
-  const { sessions } = await api.call("/api/sessions?limit=1").catch(() => ({ sessions: [] }));
-  if (sessions.length) await openSession(sessions[0].id);
+  await loadDevices();
+  await loadSessions();
+  const latest = state.sessions[0];
+  if (latest) await openSession(latest.id);
   renderPages();
+  refreshDevicePill();
 })();

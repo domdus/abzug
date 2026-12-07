@@ -27,10 +27,17 @@
   </div>
 
   <div class="topbar-actions">
-    <span id="device-chip" class="chip" title="Ausgewähltes Gerät">
-      <svg class="ico" aria-hidden="true"><use href="#i-printer"/></svg>
-      <span id="device-name">Gerät wird gesucht …</span>
-    </span>
+    <div class="device-pill" id="device-pill">
+      <button id="btn-device-menu" class="device-main" aria-haspopup="menu" aria-expanded="false">
+        <svg class="ico" aria-hidden="true"><use href="#i-printer"/></svg>
+        <span id="device-name">Kein Gerät gewählt</span>
+        <svg class="ico chevron" id="device-chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+      </button>
+      <button id="btn-device-edit" class="device-edit" title="Scanner verwalten" aria-label="Scanner verwalten">
+        <svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg>
+      </button>
+      <div id="device-menu" class="device-menu" role="menu" hidden></div>
+    </div>
     <button id="btn-settings" class="icon-btn" title="Einstellungen" aria-label="Einstellungen">
       <svg class="ico" aria-hidden="true"><use href="#i-settings-2"/></svg>
     </button>
@@ -44,10 +51,9 @@
 </header>
 
 <main class="layout">
-  <!-- ------------------------------------------------ Steuerung -->
   <aside class="panel" aria-label="Scan starten">
     <form id="scan-form" class="stack">
-      <fieldset class="field">
+      <fieldset class="field source-field">
         <legend class="label">Einzug</legend>
         <div class="segmented" role="radiogroup" aria-label="Einzug">
           <label class="seg">
@@ -84,12 +90,6 @@
         </div>
       </div>
 
-      <div class="field">
-        <label class="label" for="max_pages">Seitenlimit</label>
-        <input id="max_pages" name="max_pages" class="control" type="number" min="1" max="100" value="30" inputmode="numeric">
-        <p class="hint">Mehr als eingelegte Blätter ergibt am Ende „Einzug leer“ – das ist normal.</p>
-      </div>
-
       <button id="btn-scan" class="btn btn-primary btn-lg" type="submit">
         <svg class="ico" aria-hidden="true"><use href="#i-scan-line"/></svg>
         <span>Scannen</span>
@@ -100,12 +100,21 @@
     <div class="divider"></div>
 
     <div class="session-list">
-      <h2 class="label">Letzte Vorgänge</h2>
+      <div class="list-head">
+        <h2 class="label">Vorgänge</h2>
+        <div class="list-head-actions">
+          <button id="btn-session-trash" class="icon-btn danger" title="Markierte Vorgänge löschen" aria-label="Markierte Vorgänge löschen" hidden>
+            <svg class="ico" aria-hidden="true"><use href="#i-trash-2"/></svg>
+          </button>
+          <button id="btn-session-mark" class="icon-btn" title="Markiermodus" aria-label="Markiermodus umschalten" aria-pressed="false">
+            <svg class="ico" aria-hidden="true"><use href="#i-square-check"/></svg>
+          </button>
+        </div>
+      </div>
       <ul id="history" class="history"></ul>
     </div>
   </aside>
 
-  <!-- ------------------------------------------------ Arbeitsfläche -->
   <section class="workspace" aria-label="Seiten und Dokumente">
     <div class="toolbar">
       <div class="toolbar-info">
@@ -115,11 +124,23 @@
 
       <div class="toolbar-actions">
         <div class="size-switch" role="group" aria-label="Größe der Seitenvorschau">
-          <button type="button" data-size="s" title="Kleine Vorschau" aria-label="Kleine Vorschau">S</button>
-          <button type="button" data-size="m" title="Standardgröße" aria-label="Standardgröße">M</button>
-          <button type="button" data-size="l" title="Große Vorschau" aria-label="Große Vorschau">L</button>
-          <button type="button" data-size="xl" title="Sehr große Vorschau" aria-label="Sehr große Vorschau">XL</button>
+          <button type="button" data-size="s" title="Vier Seiten je Zeile (mobil)" aria-label="Kleine Vorschau">S</button>
+          <button type="button" data-size="m" title="Drei Seiten je Zeile (mobil)" aria-label="Standardgröße">M</button>
+          <button type="button" data-size="l" title="Zwei Seiten je Zeile (mobil)" aria-label="Große Vorschau">L</button>
+          <button type="button" data-size="xl" title="Eine Seite je Zeile (mobil)" aria-label="Sehr große Vorschau">XL</button>
         </div>
+        <div class="select-switch">
+          <button id="btn-select-all" class="btn btn-ghost btn-sm" type="button" title="Alle Seiten markieren">
+            <svg class="ico" aria-hidden="true"><use href="#i-check-check"/></svg> Alle
+          </button>
+          <button id="btn-select-none" class="btn btn-ghost btn-sm" type="button" title="Auswahl aufheben">
+            <svg class="ico" aria-hidden="true"><use href="#i-x"/></svg> Keine
+          </button>
+        </div>
+        <button id="btn-download" class="btn btn-ghost" disabled>
+          <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>
+          <span>Download</span>
+        </button>
         <button id="btn-rotate" class="btn btn-ghost" disabled>
           <svg class="ico" aria-hidden="true"><use href="#i-rotate-cw"/></svg> Drehen
         </button>
@@ -162,11 +183,13 @@
 
 <footer class="shortcut-bar" aria-label="Tastenkürzel">
   <span><kbd>S</kbd> Scannen</span>
-  <span><kbd>T</kbd> Trenner setzen</span>
+  <span><kbd>E</kbd> Exportieren</span>
+  <span><kbd>D</kbd> Download</span>
   <span><kbd>R</kbd> Drehen</span>
   <span><kbd>Entf</kbd> Löschen</span>
   <span><kbd>A</kbd> Alle auswählen</span>
   <span><kbd>Esc</kbd> Auswahl aufheben</span>
+  <span class="muted">Strg + Mausrad: Vorschaugröße</span>
   <button id="btn-shortcuts-2" class="link-btn" type="button">Alle anzeigen</button>
 </footer>
 
@@ -176,17 +199,61 @@
   <h2>Tastenkürzel</h2>
   <dl class="keys">
     <div><dt><kbd>S</kbd></dt><dd>Scan starten</dd></div>
-    <div><dt><kbd>Strg</kbd>+<kbd>⏎</kbd></dt><dd>Scan starten</dd></div>
-    <div><dt><kbd>T</kbd></dt><dd>Trenner vor der ersten ausgewählten Seite setzen</dd></div>
     <div><dt><kbd>E</kbd></dt><dd>Ausgewählte Seiten ins Archiv exportieren</dd></div>
+    <div><dt><kbd>D</kbd></dt><dd>Ausgewählte Seiten als PDF herunterladen</dd></div>
     <div><dt><kbd>R</kbd></dt><dd>Auswahl um 90° drehen</dd></div>
     <div><dt><kbd>Entf</kbd></dt><dd>Auswahl löschen</dd></div>
     <div><dt><kbd>A</kbd></dt><dd>Alle Seiten auswählen</dd></div>
     <div><dt><kbd>Esc</kbd></dt><dd>Auswahl aufheben</dd></div>
+    <div><dt><kbd>Strg</kbd>+Klick</dt><dd>Einzeln hinzufügen oder entfernen</dd></div>
+    <div><dt><kbd>Shift</kbd>+Klick</dt><dd>Bereich ab der letzten Auswahl</dd></div>
+    <div><dt><kbd>Strg</kbd>+Rad</dt><dd>Vorschaugröße statt Browser-Zoom</dd></div>
   </dl>
   <button class="btn btn-ghost" onclick="this.closest('dialog').close()">Schließen</button>
 </dialog>
 
+<dialog id="confirm-dialog" class="dialog dialog-narrow">
+  <h2 id="confirm-title">Wirklich löschen?</h2>
+  <p id="confirm-text" class="muted"></p>
+  <div class="dialog-actions">
+    <button id="confirm-cancel" class="btn btn-ghost" type="button">Abbrechen</button>
+    <button id="confirm-ok" class="btn btn-danger" type="button">Löschen</button>
+  </div>
+</dialog>
+
+<dialog id="device-dialog" class="dialog dialog-wide">
+  <h2>Scanner</h2>
+  <p class="muted dialog-intro">Ein Scanner wird über seine eSCL-Adresse angesprochen, meist
+    <code>http://IP/eSCL/</code> oder <code>https://IP/eSCL/</code>. Die Adresse steht in der
+    Netzwerkübersicht des Druckers.</p>
+
+  <div id="device-list" class="device-list"></div>
+
+  <form id="device-form" class="device-form">
+    <div class="field-row">
+      <div class="field">
+        <label class="label" for="dev-name">Name</label>
+        <input id="dev-name" class="control" type="text" placeholder="z. B. Drucker Büro" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="label" for="dev-url">Adresse</label>
+        <input id="dev-url" class="control" type="text" placeholder="http://192.168.1.50/eSCL/" autocomplete="off">
+      </div>
+    </div>
+    <div class="settings-actions">
+      <button type="button" id="dev-discover" class="btn btn-ghost btn-sm">Geräte im Netz suchen</button>
+      <button type="button" id="dev-test" class="btn btn-ghost btn-sm">Verbindung testen</button>
+      <button type="button" id="dev-add" class="btn btn-accent btn-sm">Hinzufügen</button>
+      <span id="dev-state" class="doc-state"></span>
+    </div>
+  </form>
+
+  <div id="dev-found" class="device-list" hidden></div>
+
+  <div class="dialog-actions">
+    <button class="btn btn-ghost" type="button" onclick="this.closest('dialog').close()">Schließen</button>
+  </div>
+</dialog>
 
 <dialog id="settings-dialog" class="dialog dialog-wide">
   <h2>Einstellungen</h2>
