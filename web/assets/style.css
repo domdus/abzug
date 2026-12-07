@@ -1101,3 +1101,68 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
   /* Größen bleiben neben Markieren sichtbar */
   .size-switch { order: -1; }
 }
+
+/* ============================================================ Mobil, zweite Runde */
+@media (max-width: 820px) {
+  /* --- Rolllade: nur Höhe animieren, kein Ausblenden --- */
+  .scan-fields {
+    opacity: 1 !important;
+    margin: 0 !important;
+    transform: none !important;
+    transition: max-height .3s cubic-bezier(.4, 0, .2, 1) !important;
+  }
+  .panel[data-expanded="true"] .scan-fields {
+    max-height: 460px;
+    margin-bottom: 8px !important;
+  }
+  .panel { padding: 8px 12px 0; flex: 0 0 auto; }
+  .scan-toggle { margin-top: 2px; }
+
+  /* Der Inhaltsbereich darf nicht durch ein gestrecktes Grid-Feld
+     nach unten rutschen: Spalte statt Raster. */
+  .layout {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .workspace { flex: 1 1 auto; overflow-y: auto; }
+
+  /* Aufgeklappt legt sich die Rolllade über den Inhalt, statt ihn
+     nach unten zu schieben. */
+  .layout { position: relative; }
+  .panel { z-index: 30; }
+  .panel[data-expanded="true"] {
+    position: absolute;
+    inset: 0 0 auto 0;
+    padding-bottom: 8px;
+    background: var(--color-background);
+    border-bottom: 1px solid var(--color-border);
+    box-shadow: 0 12px 28px rgb(0 0 0 / .18);
+  }
+
+  /* Inhalt beginnt direkt unter dem Pfeil */
+  .workspace { padding: 0 12px 90px !important; }
+  .toolbar { position: static; padding-top: 8px; }
+
+  /* --- Schublade schiebt die Seite nach rechts --- */
+  .drawer {
+    width: 78vw;
+    max-width: 320px;
+    box-shadow: none;
+    z-index: 20;
+  }
+  .drawer-backdrop { display: none !important; }
+
+  .topbar, .layout {
+    transition: transform .26s cubic-bezier(.4, 0, .2, 1);
+    will-change: transform;
+  }
+  body.drawer-open .topbar,
+  body.drawer-open .layout {
+    transform: translateX(min(78vw, 320px));
+  }
+  body.drawer-open { overflow-x: hidden; }
+
+  /* Drei-Punkte-Menue braucht Platz für sein Panel */
+  #more-menu .device-menu { right: 0; left: auto; }
+}

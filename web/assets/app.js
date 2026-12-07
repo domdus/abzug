@@ -1157,7 +1157,7 @@ function openDrawer() {
     $("#drawer-backdrop").dataset.open = "true";
   });
   $("#btn-burger").setAttribute("aria-expanded", "true");
-  document.body.style.overflow = "hidden";
+  document.body.classList.add("drawer-open");
 }
 
 function closeDrawer() {
@@ -1165,7 +1165,7 @@ function closeDrawer() {
   drawer.dataset.open = "false";
   $("#drawer-backdrop").dataset.open = "false";
   $("#btn-burger").setAttribute("aria-expanded", "false");
-  document.body.style.overflow = "";
+  document.body.classList.remove("drawer-open");
   setTimeout(() => {
     if (drawer.dataset.open !== "true") {
       drawer.hidden = true;

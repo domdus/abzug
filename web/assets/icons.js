@@ -3,7 +3,9 @@
 (function () {
   // Versionsparameter: der Browser soll das Sprite nach dem Hinzufuegen
   // neuer Symbole neu laden, nicht die alte Kopie aus dem Cache zeigen.
-  fetch("/assets/icons.svg?v=3", { cache: "force-cache" })
+  // no-store: das Sprite ist klein, ein veralteter Cache kostet dagegen
+  // jedes Mal ein Symbol, das unsichtbar bleibt.
+  fetch("/assets/icons.svg?v=4", { cache: "no-store" })
     .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
     .then((svg) => {
       const host = document.createElement("div");
