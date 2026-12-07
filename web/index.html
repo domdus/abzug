@@ -17,7 +17,8 @@
 <header class="topbar">
   <div class="brand">
     <button id="btn-burger" class="icon-btn burger" type="button" aria-label="Menü öffnen" aria-expanded="false" aria-controls="drawer">
-      <svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg>
+      <svg class="ico burger-open" aria-hidden="true"><use href="#i-menu"/></svg>
+      <svg class="ico burger-close" aria-hidden="true"><use href="#i-arrow-left"/></svg>
     </button>
     <img class="brand-logo" src="/assets/logo-64.png" alt="" width="28" height="28">
     <span class="brand-name">abzug</span>
@@ -59,9 +60,7 @@
 <aside id="drawer" class="drawer" aria-label="Menü" hidden>
   <div class="drawer-head">
     <span class="drawer-title">Menü</span>
-    <button id="btn-drawer-close" class="icon-btn" type="button" aria-label="Menü schließen">
-      <svg class="ico" aria-hidden="true"><use href="#i-x"/></svg>
-    </button>
+
   </div>
   <div id="drawer-top" class="drawer-top"></div>
   <div id="drawer-tools" class="drawer-tools"></div>
@@ -115,11 +114,12 @@
         <kbd>S</kbd>
       </button>
 
-      <button id="btn-scan-toggle" class="scan-toggle" type="button"
-              aria-expanded="false" aria-controls="scan-fields" aria-label="Einstellungen für den Scan einblenden">
-        <svg class="ico chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
-      </button>
     </form>
+
+    <button id="btn-scan-toggle" class="scan-toggle" type="button"
+            aria-expanded="false" aria-controls="scan-fields" aria-label="Einstellungen für den Scan einblenden">
+      <svg class="ico chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+    </button>
 
     <div class="divider"></div>
 

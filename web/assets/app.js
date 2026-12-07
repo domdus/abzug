@@ -1174,8 +1174,61 @@ function closeDrawer() {
   }, 260);
 }
 
-$("#btn-burger").addEventListener("click", openDrawer);
-$("#btn-drawer-close").addEventListener("click", closeDrawer);
+const drawerWidth = () => Math.min(window.innerWidth * 0.78, 320);
+let drag = null;
+
+document.addEventListener("touchstart", (ev) => {
+  if (!mqMobile.matches) return;
+  const open = $("#drawer").dataset.open === "true";
+  const x = ev.touches[0].clientX;
+  if (!open && x > 28) return;              // nur vom linken Rand aus
+  drag = { x0: x, dy: 0, open, moved: false };
+}, { passive: true });
+
+document.addEventListener("touchmove", (ev) => {
+  if (!drag) return;
+  const dx = ev.touches[0].clientX - drag.x0;
+  const dy = Math.abs(ev.touches[0].clientY - (ev.touches[0].clientY));
+  if (Math.abs(dx) < 6) return;
+  drag.moved = true;
+  const width = drawerWidth();
+  const base = drag.open ? width : 0;
+  const offset = Math.max(0, Math.min(width, base + dx));
+  drag.offset = offset;
+  const drawer = $("#drawer");
+  drawer.hidden = false;
+  drawer.style.transition = "none";
+  $(".topbar").style.transition = "none";
+  $(".layout").style.transition = "none";
+  drawer.style.transform = `translateX(${offset - width}px)`;
+  $(".topbar").style.transform = `translateX(${offset}px)`;
+  $(".layout").style.transform = `translateX(${offset}px)`;
+  ev.preventDefault();
+}, { passive: false });
+
+document.addEventListener("touchend", () => {
+  if (!drag) return;
+  const drawer = $("#drawer");
+  const offset = drag.offset ?? (drag.open ? drawerWidth() : 0);
+  drawer.style.transition = "";
+  drawer.style.transform = "";
+  $(".topbar").style.transition = "";
+  $(".topbar").style.transform = "";
+  $(".layout").style.transition = "";
+  $(".layout").style.transform = "";
+  const shouldOpen = offset > drawerWidth() * 0.35;
+  if (drag.moved) {
+    if (shouldOpen) openDrawer(); else closeDrawer();
+  }
+  drag = null;
+}, { passive: true });
+
+$("#btn-burger").addEventListener("click", () => {
+  const open = $("#drawer").dataset.open === "true";
+  if (open) closeDrawer(); else openDrawer();
+});
+const drawerCloseBtn = $("#btn-drawer-close");
+if (drawerCloseBtn) drawerCloseBtn.addEventListener("click", closeDrawer);
 $("#drawer-backdrop").addEventListener("click", closeDrawer);
 mqMobile.addEventListener("change", applyLayout);
 
@@ -1184,11 +1237,36 @@ document.addEventListener("keydown", (ev) => {
 });
 
 /* Scan-Bereich aufklappen (nur mobil sichtbar) */
+function scanBlindHeight(open) {
+  const form = $("#scan-form");
+  if (!mqMobile.matches) { form.style.maxHeight = ""; return; }
+  const btn = $("#btn-scan");
+  // Erst ohne Begrenzung messen: ein beschnittenes Flex-Element meldet sich
+  // selbst als scrollHeight und wuerde nie aufklappen.
+  const prev = form.style.maxHeight;
+  form.style.maxHeight = "none";
+  const full = form.offsetHeight;
+  form.style.maxHeight = prev || `${btn.offsetHeight}px`;
+  void form.offsetHeight;
+  requestAnimationFrame(() => {
+    form.style.maxHeight = open ? `${full}px` : `${btn.offsetHeight}px`;
+  });
+}
+
 $("#btn-scan-toggle").addEventListener("click", () => {
   const panel = $(".panel");
-  const open = panel.dataset.expanded === "true";
-  panel.dataset.expanded = String(!open);
-  $("#btn-scan-toggle").setAttribute("aria-expanded", String(!open));
+  const open = panel.dataset.expanded !== "true";
+  panel.dataset.expanded = String(open);
+  $("#btn-scan-toggle").setAttribute("aria-expanded", String(open));
+  scanBlindHeight(open);
+});
+
+/* Startzustand: zugeklappt, nur der Scannen-Knopf ist sichtbar */
+window.addEventListener("load", () => scanBlindHeight(false));
+mqMobile.addEventListener("change", () => {
+  const form = $("#scan-form");
+  if (!mqMobile.matches) form.style.maxHeight = "";
+  else scanBlindHeight($(".panel").dataset.expanded === "true");
 });
 
 /* Drei-Punkte-Menue der Werkzeugleiste */
