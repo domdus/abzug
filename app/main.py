@@ -538,6 +538,8 @@ def export_pages(payload: dict = Body(...)) -> dict:
         status, message = "unknown", f"{type(exc).__name__}: {exc}"
     finally:
         tmp.unlink(missing_ok=True)
+    if status in ("accepted", "ok", "success"):
+        store.mark_pages_exported(ids)
     return {"status": status, "message": message, "pages": len(pages), "target": target}
 
 

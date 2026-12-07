@@ -157,7 +157,14 @@
         <button id="btn-retry" class="btn" hidden>
           <svg class="ico" aria-hidden="true"><use href="#i-refresh-cw"/></svg> Erneut versuchen
         </button>
-        <select id="export-target" class="control control-inline" aria-label="Archivziel"></select>
+        <div class="mark-menu" id="target-menu">
+          <button id="btn-target" class="btn btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false">
+            <svg class="ico" aria-hidden="true"><use href="#i-file-text"/></svg>
+            <span id="target-label">Ziel wählen</span>
+            <svg class="ico chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+          </button>
+          <div id="target-menu-list" class="device-menu" role="menu" hidden></div>
+        </div>
         <button id="btn-export" class="btn" disabled>
           <svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg> Exportieren <kbd>E</kbd>
         </button>

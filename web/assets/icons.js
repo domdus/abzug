@@ -1,7 +1,9 @@
 /* Lädt das Lucide-Sprite (MIT) einmalig in die Seite, damit <use href="#i-…">
    ohne Build-Schritt funktioniert. Keine externen Schriften, kein CDN. */
 (function () {
-  fetch("/assets/icons.svg", { cache: "force-cache" })
+  // Versionsparameter: der Browser soll das Sprite nach dem Hinzufuegen
+  // neuer Symbole neu laden, nicht die alte Kopie aus dem Cache zeigen.
+  fetch("/assets/icons.svg?v=3", { cache: "force-cache" })
     .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
     .then((svg) => {
       const host = document.createElement("div");

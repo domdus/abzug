@@ -19,6 +19,7 @@ const state = {
   pageMark: false,
   splits: new Set(),
   targets: [],
+  exportTarget: "",
   devices: [],
   activeDevice: "",
   polling: null,
@@ -41,7 +42,9 @@ function toast(message, kind = "info", ms = 4200) {
   const el = document.createElement("div");
   el.className = "toast";
   el.dataset.kind = kind;
-  el.textContent = message;
+  const icon = { ok: "i-check", error: "i-triangle-alert", info: "i-circle-help" }[kind] || "i-circle-help";
+  el.innerHTML = `<svg class="ico toast-ico" aria-hidden="true"><use href="#${icon}"/></svg><span></span>`;
+  el.querySelector("span").textContent = message;
   $("#toasts").append(el);
   setTimeout(() => el.remove(), ms);
 }
@@ -174,20 +177,40 @@ function renderSessions() {
       <span class="count">${s.page_count} S.</span>`;
 
     li.addEventListener("click", (ev) => {
-      if (ev.target.closest(".check input")) ev.preventDefault();
       const mods = { ctrl: ev.ctrlKey || ev.metaKey, shift: ev.shiftKey };
       const ids = state.sessions.map((x) => x.id);
+      if (mods.shift && !state.sessionAnchor) {
+        state.sessionAnchor = state.session ? state.session.id : ids[0];
+      }
       const wantSelect = mods.ctrl || mods.shift || state.sessionMark;
       if (wantSelect) {
         const res = applySelection(state.sessionsSelected, state.sessionAnchor, ids, index, mods, state.sessionMark);
         state.sessionsSelected = res.set;
         state.sessionAnchor = res.anchor;
         state.sessionMark = true;
-        $("#btn-session-mark").setAttribute("aria-pressed", "true");
         renderSessions();
         return;
       }
+      // Einfacher Klick: oeffnen, aber Anker und Auswahl mitfuehren,
+      // damit Shift danach einen Bereich ab hier aufzieht.
+      state.sessionsSelected = new Set([s.id]);
+      state.sessionAnchor = s.id;
       openSession(s.id);
+    });
+
+    li.addEventListener("mouseenter", () => {
+      if (!shiftHeld() || !state.sessionAnchor) return;
+      const ids = state.sessions.map((x) => x.id);
+      const from = ids.indexOf(state.sessionAnchor);
+      if (from < 0) return;
+      const [a, b] = from < index ? [from, index] : [index, from];
+      const range = new Set(ids.slice(a, b + 1));
+      $$("#history li").forEach((node) => {
+        node.dataset.ghost = String(range.has(node.dataset.sid));
+      });
+    });
+    li.addEventListener("mouseleave", () => {
+      $$("#history li").forEach((node) => { node.dataset.ghost = "false"; });
     });
 
     li.addEventListener("pointerdown", (ev) => {
@@ -218,6 +241,11 @@ function startLongPress(ev, action) {
 
 function updateSessionActions() {
   const n = state.sessionsSelected.size;
+  if (n === 0 && state.sessionMark) {
+    state.sessionMark = false;
+    state.sessionAnchor = null;
+    $("#history").classList.remove("mark-mode");
+  }
   $("#btn-session-trash").hidden = n === 0;
   $("#btn-session-mark").setAttribute("aria-pressed", String(state.sessionMark));
 }
@@ -308,6 +336,7 @@ function renderPages() {
       </div>
       <div class="page-foot">
         <span>${String(index + 1).padStart(2, "0")}</span>
+        ${page.exported ? '<span class="page-exported" title="Bereits exportiert"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>' : ""}
         <span class="page-tools">
           <button type="button" data-act="rotate" title="90° drehen" aria-label="Seite drehen">
             <svg class="ico" aria-hidden="true"><use href="#i-rotate-cw"/></svg>
@@ -372,11 +401,15 @@ window.addEventListener("keyup", (ev) => { if (ev.key === "Shift") { state.shift
 
 function updateToolbar() {
   const n = state.selected.size;
+  if (n === 0 && state.pageMark) {
+    state.pageMark = false;
+    state.pageAnchor = null;
+  }
   const total = state.pages.length;
   $("#btn-rotate").disabled = n === 0;
   $("#btn-delete").disabled = n === 0;
   $("#btn-download").disabled = n === 0;
-  $("#btn-export").disabled = n === 0 || !$("#export-target").value;
+  $("#btn-export").disabled = n === 0 || !state.exportTarget;
   $("#btn-split").disabled = total === 0;
   $("#selection-info").textContent = n ? `${n} ausgewählt` : "";
   $("#btn-download span").textContent = n ? `Download (${n})` : "Download";
@@ -521,22 +554,27 @@ async function exportDocument(doc, target, card) {
 async function exportSelection() {
   const ids = [...state.selected];
   if (!ids.length) { toast("Erst Seiten auswählen", "info"); return; }
-  const target = $("#export-target").value;
+  const target = state.exportTarget;
   if (!target) { toast("Kein Archiv eingerichtet – Zahnrad oben rechts", "info", 6000); return; }
   const btn = $("#btn-export");
   btn.disabled = true;
-  const label = $("#export-target").selectedOptions[0]?.textContent || target;
-  setStatus("running", `${ids.length} Seite(n) → ${label}`);
+  const label = state.targets.find((t) => t.id === target)?.label || target;
   try {
     const res = await api.call("/api/export/pages", {
       method: "POST", body: JSON.stringify({ page_ids: ids, target }),
     });
-    const text = `${label}: ${res.message || res.status}`;
-    toast(text, res.status === "accepted" ? "ok" : res.status === "error" ? "error" : "info", 7000);
-    setStatus(res.status === "accepted" ? "done" : "error", text.slice(0, 60));
+    if (res.status === "accepted") {
+      toast(`${res.pages} Seite${res.pages === 1 ? "" : "n"} nach ${label} übertragen`, "ok", 6000);
+      ids.forEach((pid) => {
+        const page = state.pages.find((p) => p.id === pid);
+        if (page) page.exported = 1;
+      });
+      renderPages();
+    } else {
+      toast(`${label}: ${res.message || res.status}`, "error", 8000);
+    }
   } catch (err) {
     toast(`Export fehlgeschlagen: ${err.message}`, "error");
-    setStatus("error", "Export fehlgeschlagen");
   } finally {
     btn.disabled = false;
     updateToolbar();
@@ -917,24 +955,60 @@ function fillSettings(data) {
 }
 
 function renderExportTargets() {
-  const select = $("#export-target");
   const targets = settingsState.targets || [];
-  select.innerHTML = "";
+  const menu = $("#target-menu-list");
+  const btn = $("#btn-target");
+  menu.innerHTML = "";
+
   if (!targets.length) {
-    select.append(new Option("kein Archiv eingerichtet", ""));
-    select.disabled = true;
-  } else {
-    select.disabled = false;
-    targets.forEach((t) => select.append(new Option(t.label, t.id)));
-    const saved = localStorage.getItem("abzug-target");
-    if (saved && targets.some((t) => t.id === saved)) select.value = saved;
+    btn.disabled = true;
+    state.exportTarget = "";
+    $("#target-label").textContent = "kein Archiv";
+    updateToolbar();
+    return;
   }
+
+  btn.disabled = false;
+  const saved = localStorage.getItem("abzug-target");
+  const valid = targets.some((t) => t.id === saved);
+  state.exportTarget = valid ? saved : targets[0].id;
+  $("#target-label").textContent = targets.find((t) => t.id === state.exportTarget).label;
+
+  targets.forEach((t) => {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "menu-item";
+    item.dataset.active = String(t.id === state.exportTarget);
+    item.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>${t.label}</span>`;
+    item.addEventListener("click", () => {
+      state.exportTarget = t.id;
+      localStorage.setItem("abzug-target", t.id);
+      $("#target-label").textContent = t.label;
+      menu.hidden = true;
+      btn.setAttribute("aria-expanded", "false");
+      $$("#target-menu-list .menu-item").forEach((m) => {
+        m.dataset.active = String(m === item);
+      });
+      updateToolbar();
+    });
+    menu.append(item);
+  });
   updateToolbar();
 }
 
-$("#export-target").addEventListener("change", (ev) => {
-  localStorage.setItem("abzug-target", ev.target.value);
-  updateToolbar();
+$("#btn-target").addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  if ($("#btn-target").disabled) return;
+  const menu = $("#target-menu-list");
+  menu.hidden = !menu.hidden;
+  $("#btn-target").setAttribute("aria-expanded", String(!menu.hidden));
+});
+
+document.addEventListener("click", (ev) => {
+  if (!ev.target.closest("#target-menu")) {
+    $("#target-menu-list").hidden = true;
+    $("#btn-target").setAttribute("aria-expanded", "false");
+  }
 });
 
 async function loadSettings() {
@@ -1008,8 +1082,10 @@ async function refreshDevicePill() {
     const data = await api.call("/api/status");
     const reachable = data?.scanner?.reachable !== false;
     $("#device-pill").dataset.offline = String(!activeDevice() || !reachable);
+    $("#device-pill").dataset.state = reachable ? "ready" : "offline";
   } catch {
     $("#device-pill").dataset.offline = "true";
+    $("#device-pill").dataset.state = "offline";
   }
 }
 

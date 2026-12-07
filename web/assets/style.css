@@ -920,3 +920,55 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
 .settings-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; }
 .settings-actions .spacer { flex: 1 1 auto; min-width: 12px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ---------------------------------------------------------------- Politur 4 */
+/* Kein Text-Markieren beim Shift-Klicken */
+.history, .pages, .toolbar, .list-head { user-select: none; -webkit-user-select: none; }
+
+/* Quadratische Checkbox */
+.check input[type="checkbox"] { width: 18px; height: 18px; flex: 0 0 18px; }
+.check { width: 20px; }
+.history-item .check { transition: width .24s cubic-bezier(.4, 0, .2, 1), opacity .18s ease; }
+#history.mark-mode .history-item .check,
+.history-item[data-marked="true"] .check { width: 20px; }
+
+/* Vorschau beim Ziehen mit Shift */
+.history-item[data-ghost="true"] { background: var(--color-muted); }
+
+/* Bereits exportierte Seite */
+.page-exported {
+  display: inline-grid; place-items: center;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: color-mix(in srgb, #16a34a 18%, transparent);
+  color: #16a34a;
+}
+.page-exported .ico { width: 11px; height: 11px; }
+
+/* Statuspille: nur Geraetezustand */
+.pill[data-state="idle"] .dot { background: #94a3b8; }
+.pill[data-state="running"] .dot { background: #f59e0b; animation: pulse 1.4s infinite; }
+.pill[data-state="done"] .dot { background: #16a34a; }
+.pill[data-state="error"] .dot { background: #dc2626; }
+
+/* Statuspunkt in der Geraetepille */
+.device-pill::after {
+  content: ""; position: absolute; left: 12px; top: 50%;
+  width: 6px; height: 6px; border-radius: 50%;
+  transform: translateY(-50%);
+  background: #94a3b8; pointer-events: none;
+}
+.device-pill[data-state="ready"]::after { background: #16a34a; }
+.device-pill[data-state="offline"]::after { background: #dc2626; }
+.device-pill .device-main { padding-left: 24px; }
+
+/* Benachrichtigung mit Symbol */
+.toast { display: flex; align-items: flex-start; gap: 8px; }
+.toast .toast-ico { flex: 0 0 16px; width: 16px; height: 16px; margin-top: 1px; }
+.toast[data-kind="ok"] .toast-ico { color: #16a34a; }
+.toast[data-kind="error"] .toast-ico { color: var(--color-destructive); }
+.toast[data-kind="info"] .toast-ico { color: var(--color-muted-foreground); }
+
+/* Menueeintraege mit Haken wie im Markieren-Menue */
+.device-menu .menu-item[data-active="true"] .ico { opacity: 1; color: var(--color-accent); }
+.device-menu .menu-item .ico { opacity: 0; }
+#target-menu .btn, .mark-menu .btn { border: 1px solid var(--color-border); border-radius: var(--radius); }
