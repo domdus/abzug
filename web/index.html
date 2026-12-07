@@ -16,6 +16,9 @@
 
 <header class="topbar">
   <div class="brand">
+    <button id="btn-burger" class="icon-btn burger" type="button" aria-label="Menü öffnen" aria-expanded="false" aria-controls="drawer">
+      <svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg>
+    </button>
     <img class="brand-logo" src="/assets/logo-64.png" alt="" width="28" height="28">
     <span class="brand-name">abzug</span>
   </div>
@@ -40,19 +43,34 @@
     </div>
     <button id="btn-settings" class="icon-btn" title="Einstellungen" aria-label="Einstellungen">
       <svg class="ico" aria-hidden="true"><use href="#i-settings-2"/></svg>
+      <span class="btn-label">Einstellungen</span>
     </button>
     <button id="btn-shortcuts" class="icon-btn" title="Tastenkürzel (?)" aria-label="Tastenkürzel anzeigen">
       <svg class="ico" aria-hidden="true"><use href="#i-circle-help"/></svg>
     </button>
     <button id="btn-theme" class="icon-btn" title="Design wechseln" aria-label="Design wechseln">
       <svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg>
+      <span class="btn-label">Design wechseln</span>
     </button>
   </div>
 </header>
 
+<div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
+<aside id="drawer" class="drawer" aria-label="Menü" hidden>
+  <div class="drawer-head">
+    <span class="drawer-title">Menü</span>
+    <button id="btn-drawer-close" class="icon-btn" type="button" aria-label="Menü schließen">
+      <svg class="ico" aria-hidden="true"><use href="#i-x"/></svg>
+    </button>
+  </div>
+  <div id="drawer-top" class="drawer-top"></div>
+  <div id="drawer-tools" class="drawer-tools"></div>
+</aside>
+
 <main class="layout">
   <aside class="panel" aria-label="Scan starten">
     <form id="scan-form" class="stack">
+      <div id="scan-fields" class="scan-fields">
       <fieldset class="field source-field">
         <legend class="label">Einzug</legend>
         <div class="segmented" role="radiogroup" aria-label="Einzug">
@@ -89,11 +107,17 @@
           </select>
         </div>
       </div>
+      </div>
 
       <button id="btn-scan" class="btn btn-primary btn-lg" type="submit">
         <svg class="ico" aria-hidden="true"><use href="#i-scan-line"/></svg>
         <span>Scannen</span>
         <kbd>S</kbd>
+      </button>
+
+      <button id="btn-scan-toggle" class="scan-toggle" type="button"
+              aria-expanded="false" aria-controls="scan-fields" aria-label="Einstellungen für den Scan einblenden">
+        <svg class="ico chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
       </button>
     </form>
 
@@ -171,6 +195,22 @@
         <button id="btn-split" class="btn btn-accent" disabled>
           <svg class="ico" aria-hidden="true"><use href="#i-split"/></svg> In Dokumente aufteilen
         </button>
+        <div class="mark-menu" id="more-menu">
+          <button id="btn-more" class="btn btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Weitere Werkzeuge">
+            <svg class="ico" aria-hidden="true"><use href="#i-more-horizontal"/></svg>
+          </button>
+          <div id="more-menu-list" class="device-menu" role="menu" hidden>
+            <button class="menu-item" type="button" data-more="rotate">
+              <svg class="ico" aria-hidden="true"><use href="#i-rotate-cw"/></svg><span>Drehen</span>
+            </button>
+            <button class="menu-item" type="button" data-more="delete">
+              <svg class="ico" aria-hidden="true"><use href="#i-trash-2"/></svg><span>Löschen</span>
+            </button>
+            <button class="menu-item" type="button" data-more="split">
+              <svg class="ico" aria-hidden="true"><use href="#i-split"/></svg><span>In Dokumente aufteilen</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 

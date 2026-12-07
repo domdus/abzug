@@ -196,6 +196,7 @@ function renderSessions() {
       state.sessionsSelected = new Set([s.id]);
       state.sessionAnchor = s.id;
       openSession(s.id);
+      if (mqMobile.matches) closeDrawer();
     });
 
     li.addEventListener("mouseenter", () => {
@@ -1118,8 +1119,107 @@ document.addEventListener("keydown", (ev) => {
   }
 });
 
+/* ------------------------------------------------------------------ Mobil */
+const mqMobile = window.matchMedia("(max-width: 820px)");
+const NODES = {
+  pill: { el: $("#device-pill"), home: null, before: null },
+  settings: { el: $("#btn-settings"), home: null, before: null },
+  theme: { el: $("#btn-theme"), home: null, before: null },
+  list: { el: $(".session-list"), home: null, before: null },
+};
+Object.values(NODES).forEach((n) => {
+  n.home = n.el.parentElement;
+  n.before = n.el.nextElementSibling;
+});
+
+function applyLayout() {
+  const mobile = mqMobile.matches;
+  const tools = $("#drawer-tools");
+  const top = $("#drawer-top");
+  if (mobile) {
+    tools.append(NODES.pill.el, NODES.settings.el, NODES.theme.el);
+    top.append(NODES.list.el);
+  } else {
+    Object.values(NODES).forEach((n) => {
+      if (n.before && n.before.parentElement === n.home) n.home.insertBefore(n.el, n.before);
+      else n.home.append(n.el);
+    });
+    closeDrawer();
+  }
+}
+
+function openDrawer() {
+  if (!mqMobile.matches) return;
+  $("#drawer").hidden = false;
+  $("#drawer-backdrop").hidden = false;
+  requestAnimationFrame(() => {
+    $("#drawer").dataset.open = "true";
+    $("#drawer-backdrop").dataset.open = "true";
+  });
+  $("#btn-burger").setAttribute("aria-expanded", "true");
+  document.body.style.overflow = "hidden";
+}
+
+function closeDrawer() {
+  const drawer = $("#drawer");
+  drawer.dataset.open = "false";
+  $("#drawer-backdrop").dataset.open = "false";
+  $("#btn-burger").setAttribute("aria-expanded", "false");
+  document.body.style.overflow = "";
+  setTimeout(() => {
+    if (drawer.dataset.open !== "true") {
+      drawer.hidden = true;
+      $("#drawer-backdrop").hidden = true;
+    }
+  }, 260);
+}
+
+$("#btn-burger").addEventListener("click", openDrawer);
+$("#btn-drawer-close").addEventListener("click", closeDrawer);
+$("#drawer-backdrop").addEventListener("click", closeDrawer);
+mqMobile.addEventListener("change", applyLayout);
+
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && $("#drawer").dataset.open === "true") closeDrawer();
+});
+
+/* Scan-Bereich aufklappen (nur mobil sichtbar) */
+$("#btn-scan-toggle").addEventListener("click", () => {
+  const panel = $(".panel");
+  const open = panel.dataset.expanded === "true";
+  panel.dataset.expanded = String(!open);
+  $("#btn-scan-toggle").setAttribute("aria-expanded", String(!open));
+});
+
+/* Drei-Punkte-Menue der Werkzeugleiste */
+$("#btn-more").addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  const menu = $("#more-menu-list");
+  menu.hidden = !menu.hidden;
+  $("#btn-more").setAttribute("aria-expanded", String(!menu.hidden));
+});
+
+$$("#more-menu-list .menu-item").forEach((item) => {
+  item.addEventListener("click", () => {
+    $("#more-menu-list").hidden = true;
+    $("#btn-more").setAttribute("aria-expanded", "false");
+    const action = item.dataset.more;
+    if (action === "rotate") $("#btn-rotate").click();
+    else if (action === "delete") $("#btn-delete").click();
+    else if (action === "split") $("#btn-split").click();
+  });
+});
+
+document.addEventListener("click", (ev) => {
+  if (!ev.target.closest("#more-menu")) {
+    $("#more-menu-list").hidden = true;
+    $("#btn-more").setAttribute("aria-expanded", "false");
+  }
+});
+
 /* ------------------------------------------------------------------ Start */
 (async function boot() {
+  applyLayout();
   await loadTargets();
   await loadSettings();
   await loadDevices();
