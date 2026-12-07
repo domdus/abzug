@@ -917,5 +917,6 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
   font-size: .7rem;
   white-space: nowrap;
 }
-.settings-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.settings-actions .spacer { flex: 1 1 auto; }
+.settings-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; width: 100%; }
+.settings-actions .spacer { flex: 1 1 auto; min-width: 12px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
