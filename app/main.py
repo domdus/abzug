@@ -395,11 +395,16 @@ def pages_pdf(ids: str, download: int = 1) -> FileResponse:
         )
 
     target = DATA_DIR / f"auswahl-{uuid.uuid4().hex[:8]}.zip"
+    sess = store.get_session(sid) or {}
+    stamp = time.strftime(
+        "Scan %Y-%m-%d %H.%M", time.localtime(sess.get("created") or time.time())
+    )
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
         for index, group in enumerate(groups, start=1):
             files = files_of(group)
             if files:
-                zf.writestr(f"Dokument {index}.pdf", build_pdf(files))
+                suffix = "" if index == 1 else f"_{index}"
+                zf.writestr(f"{stamp}{suffix}.pdf", build_pdf(files))
     return FileResponse(
         target,
         media_type="application/zip",

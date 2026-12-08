@@ -1153,9 +1153,10 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
   }
   .drawer-backdrop { display: none !important; }
 
+  /* Kein will-change: es macht aus .layout einen Bezugsrahmen fuer
+     position:fixed - die Menues landeten dadurch 60 px zu tief. */
   .topbar, .layout {
     transition: transform .26s cubic-bezier(.4, 0, .2, 1);
-    will-change: transform;
   }
   body.drawer-open .topbar,
   body.drawer-open .layout {
@@ -1442,4 +1443,30 @@ dialog:not([open]) { display: none; }
     filter: brightness(.62) blur(1.5px);
   }
   .workspace { transition: filter .3s ease; }
+}
+
+/* ============================================================ Feinschliff 8 */
+/* Einstellungen: wieder untereinander, schmaler, Design mit Label links */
+@media (min-width: 721px) {
+  .dialog-wide { width: min(720px, 92vw); max-width: min(720px, 92vw); }
+  .settings-grid { grid-template-columns: 1fr; }
+  .settings-grid > .archive-block:first-child { grid-column: auto; }
+  .design-block { grid-template-columns: 130px minmax(0, 1fr); }
+  .design-block > .segmented { grid-column: 2; }
+}
+
+/* Bestätigungsfenster: gleiche Innenabstände wie die anderen Dialoge */
+#confirm-dialog > h2 { padding: 18px 22px 10px; }
+#confirm-dialog > p { padding: 0 22px 18px; margin: 0; }
+#confirm-dialog > .dialog-actions { border-top: 1px solid var(--color-border); }
+
+/* Rolllade: gleiche Höhe unabhängig von der Pfeilrichtung */
+.scan-toggle { height: 30px; padding: 0; line-height: 0; }
+.scan-toggle .chevron { display: block; width: 18px; height: 18px; }
+
+@media (max-width: 820px) {
+  /* Werkzeugleiste ohne eigenen Hintergrund, damit sie nicht als Band wirkt */
+  .toolbar { background: transparent; padding-top: 2px; }
+  .toolbar-info { margin: 0; }
+  .workspace { padding-top: 0 !important; }
 }

@@ -1383,16 +1383,15 @@ function scanBlindHeight(open) {
   form.style.maxHeight = "none";
   const full = form.offsetHeight;
   form.style.maxHeight = prev || `${btn.offsetHeight}px`;
-  void form.offsetHeight;
-  requestAnimationFrame(() => {
-    form.style.maxHeight = open ? `${full}px` : `${btn.offsetHeight}px`;
-  });
+  void form.offsetHeight;                    // Neubrechnung erzwingen
+  form.style.maxHeight = open ? `${full}px` : `${btn.offsetHeight}px`;
 }
 
 let blindDrag = null;
 
 $("#btn-scan-toggle").addEventListener("pointerdown", (ev) => {
   if (!mqMobile.matches) return;
+  state.blindJustDragged = false;
   const form = $("#scan-form");
   const prev = form.style.maxHeight;
   form.style.maxHeight = "none";
@@ -1490,7 +1489,9 @@ document.addEventListener("click", (ev) => {
 
 /* ------------------------------------------------------------------ Menues */
 function placeMenu(menu) {
-  const anchor = menu.parentElement.getBoundingClientRect();
+  // Am Knopf ausrichten, nicht am (mitgestreckten) Wrapper.
+  const trigger = menu.parentElement.querySelector("[aria-haspopup='menu']") || menu.parentElement;
+  const anchor = trigger.getBoundingClientRect();
   const vw = document.documentElement.clientWidth;
   const vh = document.documentElement.clientHeight;
   menu.style.position = "fixed";
