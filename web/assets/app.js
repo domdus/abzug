@@ -1506,6 +1506,8 @@ function applyScanMode(mode) {
   localStorage.setItem("abzug-scan-mode", state.scanMode);
   const label = $(".scan-label");
   if (label) label.textContent = state.scanMode === "append" ? "Anhängen" : "Scannen";
+  const kbd = $("#scan-kbd");
+  if (kbd) kbd.textContent = state.scanMode === "append" ? "A" : "S";
   $$("#scan-mode-menu .menu-item").forEach((item) => {
     item.dataset.active = String(item.dataset.mode === state.scanMode);
   });

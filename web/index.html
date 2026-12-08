@@ -120,7 +120,7 @@
           <svg class="ico scan-ico" aria-hidden="true"><use href="#i-scan-line"/></svg>
           <span class="spinner" hidden aria-hidden="true"></span>
           <span class="scan-label">Scannen</span>
-          <kbd>S</kbd>
+          <kbd id="scan-kbd">S</kbd>
         </button>
         <button id="btn-scan-mode" class="btn btn-primary btn-lg caret" type="button"
                 aria-haspopup="menu" aria-expanded="false" aria-label="Scan-Ziel wählen">
@@ -264,12 +264,12 @@
 </main>
 
 <footer class="shortcut-bar" aria-label="Tastenkürzel">
-  <span><kbd>S</kbd> Scannen</span>
+  <span><kbd>S</kbd> Scannen neuer Vorgang</span>
+  <span><kbd>A</kbd> Anhängen</span>
   <span><kbd>E</kbd> Exportieren</span>
   <span><kbd>D</kbd> Download</span>
   <span><kbd>R</kbd> Drehen</span>
   <span><kbd>Entf</kbd> Löschen</span>
-  <span><kbd>A</kbd> Anhängen / neuer Vorgang</span>
   <span><kbd>Strg</kbd>+<kbd>A</kbd> Alle auswählen</span>
   <span><kbd>Esc</kbd> Auswahl aufheben</span>
   <span><kbd>Strg</kbd> + Mausrad: Vorschaugröße</span>
@@ -281,12 +281,12 @@
 <dialog id="shortcuts" class="dialog">
   <h2>Tastenkürzel</h2>
   <dl class="keys">
-    <div><dt><kbd>S</kbd></dt><dd>Scan starten</dd></div>
+    <div><dt><kbd>S</kbd></dt><dd>Neuen Vorgang scannen</dd></div>
     <div><dt><kbd>E</kbd></dt><dd>Ausgewählte Seiten ins Archiv exportieren</dd></div>
     <div><dt><kbd>D</kbd></dt><dd>Ausgewählte Seiten als PDF herunterladen</dd></div>
     <div><dt><kbd>R</kbd></dt><dd>Auswahl um 90° drehen</dd></div>
     <div><dt><kbd>Entf</kbd></dt><dd>Auswahl löschen</dd></div>
-    <div><dt><kbd>A</kbd></dt><dd>Scan-Modus wechseln und scannen</dd></div>
+    <div><dt><kbd>A</kbd></dt><dd>Am offenen Vorgang anhängen und scannen</dd></div>
     <div><dt><kbd>Strg</kbd>+<kbd>A</kbd></dt><dd>Alle Seiten auswählen</dd></div>
     <div><dt><kbd>Esc</kbd></dt><dd>Auswahl aufheben</dd></div>
     <div><dt><kbd>Strg</kbd>+Klick</dt><dd>Einzeln hinzufügen oder entfernen</dd></div>

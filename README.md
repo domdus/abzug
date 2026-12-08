@@ -88,8 +88,8 @@ desselben Geräts liefert nach der ersten Seite „out of documents".
 
 | Taste | Wirkung |
 |---|---|
-| `S` | Scannen (im eingestellten Modus) |
-| `A` | Modus wechseln — neuer Vorgang ⇄ anhängen — und sofort scannen |
+| `S` | Neuen Vorgang scannen |
+| `A` | Am offenen Vorgang anhängen und scannen (schaltet den Modus um) |
 | `Strg`+`A` | alle Seiten markieren |
 | `R` | Auswahl drehen |
 | `Entf` | Auswahl löschen |
@@ -171,6 +171,11 @@ Fehlermeldungen und Statusmeldungen. Maßgeblich ist `web/assets/i18n.js`:
 - Schlüssel ist der deutsche Originaltext, fehlt eine Übersetzung bleibt Deutsch stehen.
 - Neue Sprache: Block in `S.<code>` ergänzen, Code in `SUPPORTED` eintragen.
 - Zahlen und Namen werden über Muster eingesetzt (`web/assets/i18n.js`, Abschnitt „Muster").
+
+## Changelog
+
+Was sich zwischen den Versionen geändert hat, steht in [CHANGELOG.md](CHANGELOG.md) —
+je Version nach „Hinzugefügt / Geändert / Behoben".
 
 ## Status
 
