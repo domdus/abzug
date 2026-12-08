@@ -38,6 +38,11 @@ CREATE TABLE IF NOT EXISTS documents (
     page_ids    TEXT NOT NULL,
     created     REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS splits (
+    session_id  TEXT NOT NULL,
+    page_id     INTEGER NOT NULL,
+    PRIMARY KEY (session_id, page_id)
+);
 CREATE TABLE IF NOT EXISTS settings (
     key         TEXT PRIMARY KEY,
     value       TEXT NOT NULL
@@ -109,6 +114,11 @@ class Store:
                     (sid,),
                 )
             ]
+            sess["splits"] = [
+                r["page_id"] for r in con.execute(
+                    "SELECT page_id FROM splits WHERE session_id=? ORDER BY page_id", (sid,)
+                )
+            ]
             docs = []
             for d in con.execute(
                 "SELECT * FROM documents WHERE session_id=? ORDER BY id", (sid,)
@@ -164,6 +174,31 @@ class Store:
                 (sid, nxt, path.name, time.time()),
             )
             return int(cur.lastrowid)
+
+    def set_split(self, sid: str, pid: int, active: bool) -> None:
+        with self._lock, self._conn() as con:
+            if active:
+                con.execute(
+                    "INSERT OR IGNORE INTO splits (session_id, page_id) VALUES (?,?)", (sid, pid)
+                )
+            else:
+                con.execute("DELETE FROM splits WHERE page_id=?", (pid,))
+
+    def get_splits(self, sid: str) -> list[int]:
+        with self._conn() as con:
+            return [
+                r["page_id"] for r in con.execute(
+                    "SELECT page_id FROM splits WHERE session_id=?", (sid,)
+                )
+            ]
+
+    def reorder_pages(self, sid: str, ordered: list[int]) -> None:
+        """Seiten in eine neue Reihenfolge bringen (Position 1..n)."""
+        with self._lock, self._conn() as con:
+            for pos, pid in enumerate(ordered, start=1):
+                con.execute(
+                    "UPDATE pages SET position=? WHERE id=? AND session_id=?", (pos, pid, sid)
+                )
 
     def mark_pages_exported(self, ids: list[int]) -> None:
         """Merken, welche Seiten bereits in ein Archiv gegangen sind."""

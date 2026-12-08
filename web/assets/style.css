@@ -1316,6 +1316,10 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
   overflow: hidden;
   padding: 0;
 }
+/* Ein geschlossener Dialog darf kein Layout belegen: `display: flex` schlaegt sonst
+   die Browser-Regel `dialog:not([open]) { display: none }`. Der Dialog stand damit als
+   Block unter dem Inhalt und tauchte auf, sobald die Seite scrollte. */
+dialog:not([open]) { display: none; }
 .dialog > h2 {
   position: sticky;
   top: 0;
@@ -1386,4 +1390,51 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
   body.drawer-open .drawer-backdrop {
     background: transparent !important;
   }
+}
+
+/* ============================================================ Feinschliff 7 */
+/* Trennermarke senkrecht mittig */
+.split-label { top: 50%; transform: translate(-50%, -50%); }
+
+/* Gerätepille: Stift bleibt schmal, der Name bekommt die Breite */
+.device-main { flex: 1 1 auto; }
+.device-main .chevron { margin-left: auto; }
+.device-edit { flex: 0 0 36px; width: 36px; }
+
+/* Dialoge: volle Breite nutzen, Labels links, Felder rechts */
+@media (min-width: 721px) {
+  .dialog-wide { width: min(940px, 92vw); }
+  .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .settings-grid > .archive-block:first-child { grid-column: 1 / -1; }
+  .archive-block {
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr);
+    gap: 10px 14px;
+    align-items: center;
+  }
+  .archive-block > legend,
+  .archive-block > .settings-actions,
+  .archive-block > .segmented { grid-column: 1 / -1; }
+  .archive-block > .label { margin: 0; }
+}
+
+/* Tastenkürzel-Dialog: gleiche Innenabstände wie die Einstellungen */
+#shortcuts > .keys { margin: 16px 22px; }
+#shortcuts > .btn { margin: 0 22px 18px; }
+
+@media (max-width: 820px) {
+  /* Seitenzähler weg, damit die Leiste höher rutscht */
+  #page-count { display: none; }
+  .toolbar-info { min-height: 0; }
+
+  /* Scanbereich: gleiche Farbe wie die Kopfzeile, aufgeklappt wie zugeklappt */
+  .panel,
+  .panel[data-expanded="true"] { background: var(--color-card); }
+
+  /* Menü offen: Inhalt weichzeichnen statt nur dunkler */
+  body.drawer-open .workspace,
+  body.drawer-open .panel {
+    filter: brightness(.62) blur(1.5px);
+  }
+  .workspace { transition: filter .3s ease; }
 }

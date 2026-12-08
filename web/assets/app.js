@@ -356,10 +356,21 @@ function renderPages() {
       marker.dataset.active = String(state.splits.has(page.id));
       marker.title = state.splits.has(page.id) ? "Trenner entfernen" : "Hier neues Dokument beginnen";
       marker.innerHTML = state.splits.has(page.id) ? '<span class="split-label">Trenner</span>' : "";
-      marker.addEventListener("click", (ev) => {
+      marker.addEventListener("click", async (ev) => {
         ev.stopPropagation();
-        state.splits.has(page.id) ? state.splits.delete(page.id) : state.splits.add(page.id);
+        const active = !state.splits.has(page.id);
+        active ? state.splits.add(page.id) : state.splits.delete(page.id);
         renderPages();
+        try {
+          const res = await api.call(`/api/sessions/${state.session.id}/splits`, {
+            method: "POST", body: JSON.stringify({ page_id: page.id, active }),
+          });
+          state.session.splits = res.splits;
+          state.splits = new Set(res.splits);
+          renderPages();
+        } catch (err) {
+          toast(`Trenner nicht gespeichert: ${err.message}`, "error");
+        }
       });
       wrap.append(marker);
     }
@@ -457,6 +468,32 @@ function shiftHeld() { return state.shift; }
 window.addEventListener("keydown", (ev) => { if (ev.key === "Shift") state.shift = true; });
 window.addEventListener("keyup", (ev) => { if (ev.key === "Shift") { state.shift = false; state.pageHover.clear(); } });
 
+async function mergeSelection() {
+  const ids = [...state.selected];
+  if (!ids.length) { toast("Erst Seiten auswählen", "info"); return; }
+  if (ids.length < 2) { toast("Mindestens zwei Seiten zum Zusammenfügen", "info"); return; }
+  const order = state.pages.map((p) => p.id);
+  const positions = ids.map((id) => order.indexOf(id)).sort((a, b) => a - b);
+  const contiguous = positions[positions.length - 1] - positions[0] + 1 === positions.length;
+  if (!contiguous) {
+    const ok = await confirmDialog(
+      "Reihenfolge ändern?",
+      "Die markierten Seiten liegen nicht direkt hintereinander. Sie werden "
+        + "zusammengeschoben; die übrigen Seiten behalten ihre Reihenfolge.",
+      "Zusammenfügen",
+    );
+    if (!ok) return;
+  }
+  try {
+    await api.call("/api/pages/merge", { method: "POST", body: JSON.stringify({ ids }) });
+    const keep = state.session.id;
+    await openSession(keep);
+    toast(`${ids.length} Seiten zu einem Dokument verbunden`, "ok");
+  } catch (err) {
+    toast(`Zusammenfügen fehlgeschlagen: ${err.message}`, "error");
+  }
+}
+
 function updateToolbar() {
   const n = state.selected.size;
   if (n === 0 && state.pageMark) {
@@ -469,6 +506,8 @@ function updateToolbar() {
   $("#btn-download").disabled = n === 0;
   $("#btn-export").disabled = n === 0 || !state.exportTarget;
   $("#btn-split").disabled = total === 0;
+  const merge = $("#btn-merge");
+  if (merge) merge.disabled = n < 2;
   $("#selection-info").textContent = n ? `${n} ausgewählt` : "";
   $("#btn-download span").textContent = n ? `Download (${n})` : "Download";
   $("#btn-retry").hidden = state.session?.status !== "error" || state.session?.busy;
@@ -479,7 +518,7 @@ $("#btn-mark").addEventListener("click", (ev) => {
   const menu = $("#mark-menu-list");
   menu.hidden = !menu.hidden;
   $("#btn-mark").setAttribute("aria-expanded", String(!menu.hidden));
-  if (!menu.hidden) pushLayer(closeAllMenus);
+  if (!menu.hidden) { pushLayer(closeAllMenus); requestAnimationFrame(() => placeMenu(menu)); }
 });
 
 $$("#mark-menu-list .menu-item").forEach((btn) => {
@@ -668,6 +707,7 @@ async function splitDocuments() {
   }
 }
 $("#btn-split").addEventListener("click", splitDocuments);
+$("#btn-merge").addEventListener("click", mergeSelection);
 
 /* ------------------------------------------------------------------ Sitzung laden */
 async function openSession(sid) {
@@ -677,7 +717,7 @@ async function openSession(sid) {
     state.session = data;
     state.selected.clear();
     state.pageAnchor = null;
-    state.splits.clear();
+    state.splits = new Set(data.splits || []);
     renderSessions();
     renderPages();
     if (data.busy) {
@@ -872,7 +912,7 @@ $("#btn-device-menu").addEventListener("click", (ev) => {
   const menu = $("#device-menu");
   menu.hidden = !menu.hidden;
   $("#btn-device-menu").setAttribute("aria-expanded", String(!menu.hidden));
-  if (!menu.hidden) pushLayer(closeAllMenus);
+  if (!menu.hidden) { pushLayer(closeAllMenus); requestAnimationFrame(() => placeMenu(menu)); }
 });
 $("#btn-device-edit").addEventListener("click", openDeviceDialog);
 
@@ -1075,7 +1115,7 @@ $("#btn-target").addEventListener("click", (ev) => {
   const menu = $("#target-menu-list");
   menu.hidden = !menu.hidden;
   $("#btn-target").setAttribute("aria-expanded", String(!menu.hidden));
-  if (!menu.hidden) pushLayer(closeAllMenus);
+  if (!menu.hidden) { pushLayer(closeAllMenus); requestAnimationFrame(() => placeMenu(menu)); }
 });
 
 document.addEventListener("click", (ev) => {
@@ -1182,6 +1222,7 @@ document.addEventListener("keydown", (ev) => {
   else if (key === "e") { ev.preventDefault(); exportSelection(); }
   else if (key === "d") { ev.preventDefault(); $("#btn-download").click(); }
   else if (key === "r") { [...state.selected].forEach((pid) => rotatePage(pid)); }
+  else if (key === "u") { ev.preventDefault(); mergeSelection(); }
   else if (key === "a") {
     ev.preventDefault();
     state.selected = new Set(state.pages.map((p) => p.id));
@@ -1223,12 +1264,18 @@ function applyLayout() {
 }
 
 function openDrawer() {
+  const drawerEl = $("#drawer");
   if (!mqMobile.matches) return;
-  $("#drawer").hidden = false;
+  drawerEl.hidden = false;
+  drawerEl.dataset.open = "false";
   $("#drawer-backdrop").hidden = false;
+  // Erst anzeigen, Layout rechnen lassen, dann schieben - sonst springt es.
+  void drawerEl.offsetWidth;
   requestAnimationFrame(() => {
-    $("#drawer").dataset.open = "true";
-    $("#drawer-backdrop").dataset.open = "true";
+    requestAnimationFrame(() => {
+      drawerEl.dataset.open = "true";
+      $("#drawer-backdrop").dataset.open = "true";
+    });
   });
   $("#btn-burger").setAttribute("aria-expanded", "true");
   document.body.classList.add("drawer-open");
@@ -1257,14 +1304,16 @@ document.addEventListener("touchstart", (ev) => {
   const open = $("#drawer").dataset.open === "true";
   const x = ev.touches[0].clientX;
   if (!open && x > 28) return;              // nur vom linken Rand aus
-  drag = { x0: x, dy: 0, open, moved: false };
+  drag = { x0: x, y0: ev.touches[0].clientY, open, moved: false, axis: null };
 }, { passive: true });
 
 document.addEventListener("touchmove", (ev) => {
   if (!drag) return;
   const dx = ev.touches[0].clientX - drag.x0;
-  const dy = Math.abs(ev.touches[0].clientY - (ev.touches[0].clientY));
-  if (Math.abs(dx) < 6) return;
+  const dy = ev.touches[0].clientY - drag.y0;
+  if (!drag.axis && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.4) drag.axis = "x";
+  if (!drag.axis && Math.abs(dy) > 8) { drag = null; return; }  // scrollen, nicht wischen
+  if (drag.axis !== "x") return;
   drag.moved = true;
   const width = drawerWidth();
   const base = drag.open ? width : 0;
@@ -1275,6 +1324,9 @@ document.addEventListener("touchmove", (ev) => {
   drawer.style.transition = "none";
   $(".topbar").style.transition = "none";
   $(".layout").style.transition = "none";
+  const t = offset / width;
+  const ws = document.querySelector(".workspace");
+  if (ws) ws.style.filter = `brightness(${1 - 0.42 * t}) blur(${(1.2 * t).toFixed(2)}px)`;
   drawer.style.transform = `translateX(${offset - width}px)`;
   $(".topbar").style.transform = `translateX(${offset}px)`;
   $(".layout").style.transform = `translateX(${offset}px)`;
@@ -1298,6 +1350,8 @@ document.addEventListener("touchend", () => {
   const threshold = drag.open
     ? Math.min(drawerWidth() * 0.85, drawerWidth() - 55)
     : drawerWidth() * 0.3;
+  const ws = document.querySelector(".workspace");
+  if (ws) ws.style.filter = "";
   const shouldOpen = offset > threshold;
   if (drag.moved) {
     if (shouldOpen) openDrawer(); else closeDrawer();
@@ -1370,10 +1424,17 @@ function endBlindDrag() {
   form.style.transition = "";
   const mid = (blindDrag.min + blindDrag.max) / 2;
   const h = blindDrag.h ?? form.offsetHeight;
-  const open = blindDrag.moved ? h > mid : $(".panel").dataset.expanded !== "true";
+  if (!blindDrag.moved) {
+    // Reiner Tipp: Zustand unveraendert lassen, das erledigt der Klick.
+    blindDrag = null;
+    form.style.transition = "";
+    scanBlindHeight($(".panel").dataset.expanded === "true");
+    return;
+  }
+  const open = h > mid;
   $(".panel").dataset.expanded = String(open);
   $("#btn-scan-toggle").setAttribute("aria-expanded", String(open));
-  state.blindJustDragged = blindDrag.moved;
+  state.blindJustDragged = true;
   blindDrag = null;
   scanBlindHeight(open);
 }
@@ -1405,7 +1466,7 @@ $("#btn-more").addEventListener("click", (ev) => {
   const menu = $("#more-menu-list");
   menu.hidden = !menu.hidden;
   $("#btn-more").setAttribute("aria-expanded", String(!menu.hidden));
-  if (!menu.hidden) pushLayer(closeAllMenus);
+  if (!menu.hidden) { pushLayer(closeAllMenus); requestAnimationFrame(() => placeMenu(menu)); }
 });
 
 $$("#more-menu-list .menu-item").forEach((item) => {
@@ -1413,7 +1474,8 @@ $$("#more-menu-list .menu-item").forEach((item) => {
     $("#more-menu-list").hidden = true;
     $("#btn-more").setAttribute("aria-expanded", "false");
     const action = item.dataset.more;
-    if (action === "rotate") $("#btn-rotate").click();
+    if (action === "merge") mergeSelection();
+    else if (action === "rotate") $("#btn-rotate").click();
     else if (action === "delete") $("#btn-delete").click();
     else if (action === "split") $("#btn-split").click();
   });
@@ -1427,6 +1489,32 @@ document.addEventListener("click", (ev) => {
 });
 
 /* ------------------------------------------------------------------ Menues */
+function placeMenu(menu) {
+  menu.style.left = "";
+  menu.style.right = "";
+  menu.style.top = "";
+  menu.style.bottom = "";
+  const r = menu.getBoundingClientRect();
+  const vw = document.documentElement.clientWidth;
+  const vh = document.documentElement.clientHeight;
+  if (r.left < 8) {
+    menu.style.left = "8px";
+    menu.style.right = "auto";
+  } else if (r.right > vw - 8) {
+    menu.style.left = "auto";
+    menu.style.right = "8px";
+  }
+  if (r.bottom > vh - 8) {
+    menu.style.top = "auto";
+    menu.style.bottom = "calc(100% + 6px)";
+  }
+}
+
+function showMenu(menu) {
+  menu.hidden = false;
+  requestAnimationFrame(() => placeMenu(menu));
+}
+
 function closeAllMenus() {
   $$(".device-menu").forEach((m) => { m.hidden = true; });
   $$("[aria-haspopup='menu']").forEach((b) => b.setAttribute("aria-expanded", "false"));
@@ -1484,6 +1572,13 @@ window.addEventListener("popstate", () => {
   lastBack = Date.now();
   toast("Nochmal zurück, um abzug zu verlassen", "info", 2500);
   history.pushState({ abzug: 0 }, "");
+});
+
+/* Klick neben ein Dialogfenster schliesst es */
+$$("dialog").forEach((dlg) => {
+  dlg.addEventListener("click", (ev) => {
+    if (ev.target === dlg) dlg.close();
+  });
 });
 
 /* ------------------------------------------------------------------ Start */

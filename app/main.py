@@ -15,6 +15,7 @@ import shutil
 import threading
 import time
 import uuid
+import zipfile
 from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException
@@ -286,6 +287,77 @@ def delete_sessions(payload: dict = Body(...)) -> dict:
     return {"deleted": store.delete_sessions(ids)}
 
 
+def _split_groups(sid: str, page_ids: list[int]) -> list[list[int]]:
+    """Auswahl in Dokumente zerlegen: jede Trenner-Seite beginnt ein neues."""
+    sess = store.get_session(sid)
+    if not sess:
+        return []
+    marks = set(store.get_splits(sid))
+    wanted = set(page_ids)
+    groups: list[list[int]] = []
+    current: list[int] = []
+    for page in sess["pages"]:
+        if page["id"] not in wanted:
+            continue
+        if page["id"] in marks and current:
+            groups.append(current)
+            current = []
+        current.append(page["id"])
+    if current:
+        groups.append(current)
+    return groups
+
+
+@app.post("/api/sessions/{sid}/splits")
+def set_split(sid: str, payload: dict = Body(...)) -> dict:
+    pid = int(payload.get("page_id", 0))
+    if not store.get_page(pid):
+        raise HTTPException(404, "Seite nicht gefunden")
+    store.set_split(sid, pid, bool(payload.get("active", True)))
+    return {"splits": store.get_splits(sid)}
+
+
+@app.post("/api/pages/merge")
+def merge_pages(payload: dict = Body(...)) -> dict:
+    """Markierte Seiten zu einem Dokument zusammenfuehren."""
+    ids = [int(x) for x in payload.get("ids", [])]
+    if not ids:
+        raise HTTPException(400, "Keine Seiten ausgewählt")
+    page = store.get_page(ids[0])
+    if not page:
+        raise HTTPException(404, "Seite nicht gefunden")
+    sid = page["session_id"]
+    sess = store.get_session(sid)
+    if not sess:
+        raise HTTPException(404, "Vorgang nicht gefunden")
+    order = [p["id"] for p in sess["pages"]]
+    chosen = [p for p in order if p in ids]
+    rest = [p for p in order if p not in ids]
+    at = order.index(chosen[0])
+    new_order = rest[:at] + chosen + rest[at:]
+    store.reorder_pages(sid, new_order)
+
+    with store._lock, store._conn() as con:  # noqa: SLF001 - single process
+        for pid in chosen:
+            con.execute("DELETE FROM splits WHERE page_id=?", (pid,))
+        if chosen[0] != new_order[0]:
+            con.execute(
+                "INSERT OR IGNORE INTO splits (session_id, page_id) VALUES (?,?)", (sid, chosen[0])
+            )
+        idx = new_order.index(chosen[-1])
+        if idx + 1 < len(new_order):
+            con.execute(
+                "INSERT OR IGNORE INTO splits (session_id, page_id) VALUES (?,?)",
+                (sid, new_order[idx + 1]),
+            )
+    fresh = store.get_session(sid) or {"pages": []}
+    return {
+        "pages": [p["id"] for p in fresh["pages"]],
+        "splits": store.get_splits(sid),
+        "reordered": chosen != [p for p in order if p in ids],
+    }
+
+
 @app.get("/api/pages/pdf")
 def pages_pdf(ids: str, download: int = 1) -> FileResponse:
     """Ausgewaehlte Seiten als ein PDF - derselbe Bauweg wie der Export."""
@@ -295,23 +367,43 @@ def pages_pdf(ids: str, download: int = 1) -> FileResponse:
         raise HTTPException(400, "Ungültige Seitenliste") from None
     if not page_ids:
         raise HTTPException(400, "Keine Seiten ausgewählt")
-    pages = []
-    for pid in page_ids:
-        page = store.get_page(pid)
-        if page and not page["deleted"]:
-            pages.append(
-                (store.session_dir(page["session_id"]) / page["file"], page["rotation"])
-            )
-    if not pages:
+    first = store.get_page(page_ids[0])
+    if not first:
         raise HTTPException(400, "Keine gültigen Seiten")
-    target = DATA_DIR / f"auswahl-{uuid.uuid4().hex[:8]}.pdf"
-    target.write_bytes(build_pdf(pages))
+    sid = first["session_id"]
+
+    def files_of(group: list[int]) -> list[tuple[Path, int]]:
+        out = []
+        for pid in group:
+            page = store.get_page(pid)
+            if page and not page["deleted"]:
+                out.append((store.session_dir(sid) / page["file"], page["rotation"]))
+        return out
+
+    groups = [g for g in _split_groups(sid, page_ids) if g] or [page_ids]
     name = time.strftime("Scan %Y-%m-%d %H.%M")
     disp = "attachment" if download else "inline"
+
+    if len(groups) == 1:
+        target = DATA_DIR / f"auswahl-{uuid.uuid4().hex[:8]}.pdf"
+        target.write_bytes(build_pdf(files_of(groups[0])))
+        return FileResponse(
+            target,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'{disp}; filename="{name}.pdf"'},
+            background=BackgroundTask(target.unlink, missing_ok=True),
+        )
+
+    target = DATA_DIR / f"auswahl-{uuid.uuid4().hex[:8]}.zip"
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
+        for index, group in enumerate(groups, start=1):
+            files = files_of(group)
+            if files:
+                zf.writestr(f"Dokument {index}.pdf", build_pdf(files))
     return FileResponse(
         target,
-        media_type="application/pdf",
-        headers={"Content-Disposition": f'{disp}; filename="{name}.pdf"'},
+        media_type="application/zip",
+        headers={"Content-Disposition": f'{disp}; filename="{name}.zip"'},
         background=BackgroundTask(target.unlink, missing_ok=True),
     )
 
@@ -519,28 +611,52 @@ def export_pages(payload: dict = Body(...)) -> dict:
     ids = [int(x) for x in payload.get("page_ids", [])]
     if not ids:
         raise HTTPException(400, "Keine Seiten ausgewählt")
-    pages = []
-    for pid in ids:
-        page = store.get_page(pid)
-        if page and not page["deleted"]:
-            session_id = page["session_id"]
-            pages.append(
-                (store.session_dir(session_id) / page["file"], page["rotation"])
-            )
-    if not pages:
+    first = store.get_page(ids[0])
+    if not first:
         raise HTTPException(400, "Keine gültigen Seiten ausgewählt")
-    name = str(payload.get("name") or "").strip() or time.strftime("Scan %Y-%m-%d %H.%M")
-    tmp = DATA_DIR / f"export-{uuid.uuid4().hex[:10]}.pdf"
-    tmp.write_bytes(build_pdf(pages))
-    try:
-        status, message = exporters.upload(target, tmp, name)
-    except Exception as exc:  # noqa: BLE001
-        status, message = "unknown", f"{type(exc).__name__}: {exc}"
-    finally:
-        tmp.unlink(missing_ok=True)
-    if status in ("accepted", "ok", "success"):
+    sid = first["session_id"]
+
+    def files_of(group: list[int]) -> list[tuple[Path, int]]:
+        out = []
+        for pid in group:
+            page = store.get_page(pid)
+            if page and not page["deleted"]:
+                out.append((store.session_dir(sid) / page["file"], page["rotation"]))
+        return out
+
+    groups = [g for g in _split_groups(sid, ids) if g] or [ids]
+    base = str(payload.get("name") or "").strip() or time.strftime("Scan %Y-%m-%d %H.%M")
+    statuses = []
+    for index, group in enumerate(groups, start=1):
+        files = files_of(group)
+        if not files:
+            continue
+        name = base if len(groups) == 1 else f"{base} {index}"
+        tmp = DATA_DIR / f"export-{uuid.uuid4().hex[:10]}.pdf"
+        tmp.write_bytes(build_pdf(files))
+        try:
+            status, message = exporters.upload(target, tmp, name)
+        except Exception as exc:  # noqa: BLE001
+            status, message = "unknown", f"{type(exc).__name__}: {exc}"
+        finally:
+            tmp.unlink(missing_ok=True)
+        statuses.append((status, message))
+
+    ok = bool(statuses) and all(s in ("accepted", "ok", "success") for s, _ in statuses)
+    if ok:
         store.mark_pages_exported(ids)
-    return {"status": status, "message": message, "pages": len(pages), "target": target}
+    first_status = statuses[0][0] if statuses else "error"
+    first_message = statuses[0][1] if statuses else "keine Seiten"
+    summary = (
+        f"{len(statuses)} Dokument(e) übertragen" if len(statuses) > 1 else first_message
+    )
+    return {
+        "status": "accepted" if ok else first_status,
+        "message": summary,
+        "pages": len(ids),
+        "documents": len(statuses),
+        "target": target,
+    }
 
 
 # --------------------------------------------------------------------------
