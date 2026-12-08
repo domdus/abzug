@@ -91,20 +91,26 @@
 
       <div class="field-row">
         <div class="field">
-          <label class="label" for="resolution">Auflösung</label>
-          <select id="resolution" name="resolution" class="control">
-            <option value="150">150 dpi · Entwurf</option>
-            <option value="200">200 dpi · schnell</option>
-            <option value="300" selected>300 dpi · Standard</option>
-            <option value="600">600 dpi · fein</option>
-          </select>
+          <span class="label">Auflösung</span>
+          <div class="mark-menu field-menu" id="res-menu">
+            <button id="btn-res" class="control control-button" type="button"
+                    aria-haspopup="menu" aria-expanded="false">
+              <span id="res-label">300 dpi · Standard</span>
+              <svg class="ico chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+            </button>
+            <div id="res-menu-list" class="device-menu" role="menu" hidden></div>
+          </div>
         </div>
         <div class="field">
-          <label class="label" for="mode">Farbe</label>
-          <select id="mode" name="mode" class="control">
-            <option value="Color" selected>Farbe</option>
-            <option value="Gray">Graustufen</option>
-          </select>
+          <span class="label">Farbe</span>
+          <div class="mark-menu field-menu" id="mode-menu">
+            <button id="btn-mode" class="control control-button" type="button"
+                    aria-haspopup="menu" aria-expanded="false">
+              <span id="mode-label">Farbe</span>
+              <svg class="ico chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+            </button>
+            <div id="mode-menu-list" class="device-menu" role="menu" hidden></div>
+          </div>
         </div>
       </div>
       </div>

@@ -22,6 +22,7 @@ const state = {
   targets: [],
   scanMode: 'new',
   scanning: false,
+  scan: { source: "adf-duplex", resolution: 300, mode: "Color" },
   exportTargets: new Set(),
   devices: [],
   activeDevice: "",
@@ -909,15 +910,13 @@ $("#scan-form").addEventListener("submit", async (ev) => {
     openDeviceDialog();
     return;
   }
-  const form = new FormData(ev.currentTarget);
-  const btn = $("#btn-scan");
   setScanBusy(true);
   setStatus("running", "Scan wird gestartet …");
   try {
     const payload = {
-      source: form.get("source"),
-      resolution: Number(form.get("resolution")),
-      mode: form.get("mode"),
+      source: state.scan.source,
+      resolution: state.scan.resolution,
+      mode: state.scan.mode,
     };
     if (state.scanMode === "append" && state.session) payload.session_id = state.session.id;
     const { session: sid } = await api.call("/api/scan", {
@@ -930,6 +929,88 @@ $("#scan-form").addEventListener("submit", async (ev) => {
     setScanBusy(false);
   }
 });
+
+/* ------------------------------------------------------------------ Scan-Einstellungen */
+const RESOLUTIONS = [
+  { value: 150, label: "150 dpi · Entwurf" },
+  { value: 200, label: "200 dpi · schnell" },
+  { value: 300, label: "300 dpi · Standard" },
+  { value: 600, label: "600 dpi · fein" },
+];
+const MODES = [
+  { value: "Color", label: "Farbe" },
+  { value: "Gray", label: "Graustufen" },
+];
+
+function buildChoiceMenu(menuId, buttonId, labelId, items, current, onPick) {
+  const menu = $(`#${menuId}`);
+  const btn = $(`#${buttonId}`);
+  menu.innerHTML = "";
+  items.forEach((item) => {
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = "menu-item";
+    el.dataset.active = String(item.value === current);
+    el.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>${item.label}</span>`;
+    el.addEventListener("click", () => {
+      $(`#${labelId}`).textContent = item.label;
+      $$(`#${menuId} .menu-item`).forEach((m) => { m.dataset.active = String(m === el); });
+      menu.hidden = true;
+      btn.setAttribute("aria-expanded", "false");
+      onPick(item.value);
+    });
+    menu.append(el);
+  });
+  btn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    menu.hidden = !menu.hidden;
+    btn.setAttribute("aria-expanded", String(!menu.hidden));
+    if (!menu.hidden) {
+      pushLayer(closeAllMenus);
+      placeMenu(menu);
+      requestAnimationFrame(() => placeMenu(menu));
+    }
+  });
+  document.addEventListener("click", (ev) => {
+    if (!ev.target.closest(`#${menuId}`) && !ev.target.closest(`#${buttonId}`)) {
+      menu.hidden = true;
+      btn.setAttribute("aria-expanded", "false");
+    }
+  });
+}
+
+function saveScanSettings() {
+  localStorage.setItem("abzug-scan", JSON.stringify(state.scan));
+}
+
+function applyScanSettings() {
+  const raw = localStorage.getItem("abzug-scan");
+  if (raw) {
+    try { state.scan = { ...state.scan, ...JSON.parse(raw) }; } catch { /* egal */ }
+  }
+  const radio = $(`input[name="source"][value="${state.scan.source}"]`);
+  if (radio) radio.checked = true;
+
+  const res = RESOLUTIONS.find((r) => r.value === Number(state.scan.resolution)) || RESOLUTIONS[2];
+  $("#res-label").textContent = res.label;
+  buildChoiceMenu("res-menu-list", "btn-res", "res-label", RESOLUTIONS, res.value, (value) => {
+    state.scan.resolution = value;
+    saveScanSettings();
+  });
+  const mode = MODES.find((m) => m.value === state.scan.mode) || MODES[0];
+  $("#mode-label").textContent = mode.label;
+  buildChoiceMenu("mode-menu-list", "btn-mode", "mode-label", MODES, mode.value, (value) => {
+    state.scan.mode = value;
+    saveScanSettings();
+  });
+
+  $$('input[name="source"]').forEach((input) => {
+    input.addEventListener("change", () => {
+      state.scan.source = input.value;
+      saveScanSettings();
+    });
+  });
+}
 
 function setScanBusy(busy) {
   state.scanning = busy;
@@ -1773,9 +1854,19 @@ function placeMenu(menu) {
   const left = Math.min(Math.max(8, anchor.left), Math.max(8, vw - mw - 8));
   let top = anchor.bottom + 6;
   if (top + mh > vh - 8) top = Math.max(8, anchor.top - mh - 6);
-  menu.style.left = `${left}px`;
-  menu.style.top = `${top}px`;
-  menu.style.minWidth = `${Math.min(220, mw)}px`;
+  const field = menu.parentElement.classList.contains("field-menu");
+  if (field) {
+    // Auswahlfeld: exakt unter dem Knopf, gleiche Breite.
+    menu.style.left = `${Math.round(anchor.left)}px`;
+    menu.style.top = `${Math.round(anchor.bottom + 4)}px`;
+    menu.style.width = `${Math.round(anchor.width)}px`;
+    menu.style.minWidth = `${Math.round(anchor.width)}px`;
+  } else {
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+    menu.style.width = "";
+  }
+  menu.style.minWidth = `${Math.round(field ? anchor.width : Math.min(220, mw))}px`;
 }
 
 function showMenu(menu) {
@@ -1852,6 +1943,7 @@ $$("dialog").forEach((dlg) => {
 /* ------------------------------------------------------------------ Start */
 (async function boot() {
   applyLayout();
+  applyScanSettings();
   applyScanMode(localStorage.getItem("abzug-scan-mode") || "new");
   loadUndoMenu();
   // Ein Wachposten im Verlauf: damit die Zurueck-Taste zuerst hier landet
