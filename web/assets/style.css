@@ -1237,3 +1237,10 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
   .drawer-top { overscroll-behavior-y: contain; }
   .drawer-tools { touch-action: manipulation; }
 }
+
+/* ============================================================ Checkboxen brauchen Luft */
+.history-item { padding-right: 14px; }
+.history-item .check { overflow: visible; }
+#history.mark-mode .history-item .check,
+.history-item[data-marked="true"] .check { width: 24px; }
+.history-item .check input[type="checkbox"] { width: 18px; height: 18px; flex: 0 0 18px; }

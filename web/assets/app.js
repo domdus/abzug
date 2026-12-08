@@ -215,11 +215,18 @@ function renderSessions() {
     });
 
     li.addEventListener("pointerdown", (ev) => {
-      if (ev.pointerType === "touch") startLongPress(ev, () => {
+      if (ev.pointerType !== "touch") return;
+      startLongPress(ev, () => {
+        // Wie Shift-Klick: Bereich ab dem zuletzt angetippten Vorgang.
+        const ids = state.sessions.map((x) => x.id);
+        const anchor = state.sessionAnchor || (state.session ? state.session.id : null);
+        const res = applySelection(
+          state.sessionsSelected, anchor, ids, index,
+          { ctrl: false, shift: Boolean(anchor) }, true,
+        );
+        state.sessionsSelected = res.set;
+        state.sessionAnchor = res.anchor;
         state.sessionMark = true;
-        $("#btn-session-mark").setAttribute("aria-pressed", "true");
-        state.sessionsSelected = new Set([s.id]);
-        state.sessionAnchor = s.id;
         renderSessions();
       });
     });
@@ -1211,7 +1218,14 @@ document.addEventListener("touchend", () => {
   $(".topbar").style.transform = "";
   $(".layout").style.transition = "";
   $(".layout").style.transform = "";
-  const shouldOpen = offset > drawerWidth() * 0.35;
+  // Auf: ab einem Drittel. Zu: schon nach einem Viertel Weg, das fuehlt
+  // sich auf dem Geraet direkter an.
+  // Auf: ab einem Drittel der Leiste. Zu: nach rund 60 px, höchstens
+  // ein Fünftel der Breite - so muss man nicht weit ziehen.
+  const threshold = drag.open
+    ? Math.min(drawerWidth() * 0.85, drawerWidth() - 55)
+    : drawerWidth() * 0.3;
+  const shouldOpen = offset > threshold;
   if (drag.moved) {
     if (shouldOpen) openDrawer(); else closeDrawer();
   }
