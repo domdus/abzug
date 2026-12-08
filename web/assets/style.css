@@ -1307,3 +1307,46 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
 .theme-switch { margin-top: 4px; }
 .theme-switch .seg { flex: 1 1 0; }
 .theme-switch .seg span { inline-size: 100%; text-align: center; }
+
+/* ============================================================ Dialoge: Kopf und Fuss bleiben */
+.dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: min(86dvh, 900px);
+  overflow: hidden;
+  padding: 0;
+}
+.dialog > h2 {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: 0;
+  padding: 18px 22px 12px;
+  background: var(--color-card);
+  border-bottom: 1px solid var(--color-border);
+}
+.dialog > .dialog-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin: 0;
+  padding: 12px 22px calc(12px + env(safe-area-inset-bottom));
+  background: var(--color-card);
+  border-top: 1px solid var(--color-border);
+}
+/* Alles dazwischen scrollt */
+.dialog > :not(h2):not(.dialog-actions) {
+  flex: 0 0 auto;
+}
+.dialog {
+  overflow-y: auto;
+}
+
+/* Icons in der Designauswahl */
+.theme-switch .seg span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.theme-switch .seg .ico { width: 15px; height: 15px; }

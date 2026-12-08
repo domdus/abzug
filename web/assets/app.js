@@ -17,6 +17,7 @@ const state = {
   sessionAnchor: null,
   sessionMark: false,
   pageMark: false,
+  swallowClicks: 0,
   splits: new Set(),
   targets: [],
   exportTarget: "",
@@ -217,24 +218,23 @@ function renderSessions() {
     li.addEventListener("pointerdown", (ev) => {
       if (ev.pointerType !== "touch") return;
       startLongPress(ev, () => {
-        state.longPressAt = Date.now();
+        state.swallowClicks = 1;
         const ids = state.sessions.map((x) => x.id);
-        // Anker: zuletzt markierter Eintrag, sonst der gerade geoeffnete.
-        if (!state.sessionAnchor && state.session) state.sessionAnchor = state.session.id;
-        if (state.sessionAnchor && ids.includes(state.sessionAnchor)) {
-          // Zweiter Langdruck: Bereich ab dem Anker aufziehen.
+        if (state.sessionMark && state.sessionAnchor && state.sessionsSelected.size) {
+          // Bereich ab dem Anker ergaenzen, bestehende Markierung bleibt.
           const res = applySelection(
             state.sessionsSelected, state.sessionAnchor, ids, index,
-            { ctrl: false, shift: true }, true,
+            { ctrl: true, shift: true }, true,
           );
           state.sessionsSelected = res.set;
           state.sessionAnchor = res.anchor;
         } else {
-          state.sessionMark = true;
+          // Noch kein Markiermodus: nur diesen Eintrag markieren.
           state.sessionsSelected = new Set([s.id]);
           state.sessionAnchor = s.id;
         }
-        renderSessions();
+        state.sessionMark = true;
+        paintSessions();
       });
     });
 
@@ -312,6 +312,25 @@ $("#btn-session-trash").addEventListener("click", async () => {
   }
 });
 
+function paintSessions() {
+  $("#history").classList.toggle("mark-mode", state.sessionMark);
+  $$("#history li").forEach((li) => {
+    const marked = state.sessionsSelected.has(li.dataset.sid);
+    li.dataset.marked = String(marked);
+    const box = li.querySelector(".check input");
+    if (box) box.checked = marked;
+  });
+  updateSessionActions();
+}
+
+function paintPages() {
+  $$(".page").forEach((el) => {
+    el.setAttribute("aria-selected", String(state.selected.has(Number(el.dataset.pid))));
+    el.dataset.ghost = "false";
+  });
+  updateToolbar();
+}
+
 /* ------------------------------------------------------------------ Seiten */
 function pageUrl(pid) {
   return `/api/sessions/${state.session.id}/pages/${pid}/image`;
@@ -385,22 +404,22 @@ function renderPages() {
     el.addEventListener("pointerdown", (ev) => {
       if (ev.pointerType !== "touch") return;
       startLongPress(ev, () => {
-        state.longPressAt = Date.now();
+        state.swallowClicks = 1;
         const ids = state.pages.map((p) => p.id);
-        if (state.pageMark && state.pageAnchor) {
+        if (state.pageMark && state.pageAnchor && state.selected.size) {
           const res = applySelection(
             state.selected, state.pageAnchor, ids, index,
-            { ctrl: false, shift: true }, true,
+            { ctrl: true, shift: true }, true,
           );
           state.selected = res.set;
           state.pageAnchor = res.anchor;
         } else {
-          state.pageMark = true;
           state.selected = new Set([page.id]);
           state.pageAnchor = page.id;
         }
+        state.pageMark = true;
         state.pageHover.clear();
-        renderPages();
+        paintPages();
       });
     });
 
@@ -1417,12 +1436,16 @@ function closeAllMenus() {
 // global in der Capture-Phase passieren: nach dem Neuzeichnen haengt der
 // Handler sonst an einem frisch erzeugten Element ohne Gedaechtnis.
 document.addEventListener("click", (ev) => {
-  if (state.longPressAt && Date.now() - state.longPressAt < 700) {
-    state.longPressAt = 0;
+  if (state.swallowClicks > 0) {
+    state.swallowClicks -= 1;
     ev.stopPropagation();
     ev.preventDefault();
   }
 }, true);
+
+// Jede neue Beruehrung setzt den Zaehler zurueck, damit ein abgebrochener
+// Langdruck nicht spaeter einen echten Klick verschluckt.
+document.addEventListener("pointerdown", () => { state.swallowClicks = 0; }, true);
 
 document.addEventListener("pointerdown", (ev) => {
   const open = [...document.querySelectorAll(".device-menu")].find((m) => !m.hidden);
