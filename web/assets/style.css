@@ -1350,3 +1350,28 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
   gap: 6px;
 }
 .theme-switch .seg .ico { width: 15px; height: 15px; }
+
+/* ============================================================ Menü offen: Inhalt gesperrt */
+@media (max-width: 820px) {
+  /* Nur der Inhalt wird gedimmt - Kopfzeile samt Burger bleibt klar. */
+  body.drawer-open .workspace,
+  body.drawer-open .panel {
+    filter: brightness(.7);
+    pointer-events: none;
+  }
+  body.drawer-open .topbar,
+  body.drawer-open .layout { filter: none; }
+
+  /* Unsichtbare Sperrfläche rechts neben dem Menü: ein Tipp schließt es nur. */
+  body.drawer-open .drawer-backdrop {
+    display: block !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    z-index: 15 !important;
+    left: min(78vw, 320px);
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background: rgb(0 0 0 / .15);
+  }
+}
