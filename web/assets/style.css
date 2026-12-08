@@ -1360,10 +1360,7 @@ dialog:not([open]) { display: none; }
 @media (max-width: 820px) {
   /* Nur der Inhalt wird gedimmt - Kopfzeile samt Burger bleibt klar. */
   body.drawer-open .workspace,
-  body.drawer-open .panel {
-    filter: brightness(.7);
-    pointer-events: none;
-  }
+  body.drawer-open .panel { pointer-events: none; }
   body.drawer-open .topbar,
   body.drawer-open .layout { filter: none; }
 
@@ -1385,9 +1382,6 @@ dialog:not([open]) { display: none; }
 @media (max-width: 820px) {
   /* Die Abdunklung kommt jetzt allein aus dem Inhalt selbst, damit sie mit
      der Schiebeanimation mitwandert und nicht vorher als Rechteck erscheint. */
-  body.drawer-open .workspace,
-  body.drawer-open .panel { filter: brightness(.62); }
-
   body.drawer-open .drawer-backdrop {
     background: transparent !important;
   }
@@ -1437,12 +1431,7 @@ dialog:not([open]) { display: none; }
   .panel,
   .panel[data-expanded="true"] { background: var(--color-card); }
 
-  /* Menü offen: Inhalt weichzeichnen statt nur dunkler */
-  body.drawer-open .workspace,
-  body.drawer-open .panel {
-    filter: brightness(.62) blur(1.5px);
-  }
-  .workspace { transition: filter .3s ease; }
+  /* Menü offen: Stärke des Weichzeichners setzt das Skript je nach Position. */
 }
 
 /* ============================================================ Feinschliff 8 */

@@ -22,6 +22,7 @@ const state = {
   targets: [],
   scanMode: 'new',
   scanning: false,
+  notify: false,
   scan: { source: "adf-duplex", resolution: 300, mode: "Color" },
   exportTargets: new Set(),
   devices: [],
@@ -98,7 +99,8 @@ function setStatus(kind, text) {
   const box = $("#device-status");
   if (!box) return;
   box.dataset.state = kind;
-  if (text) statusToast(kind, text, kind === "error");
+  // Beim reinen Öffnen der Seite soll noch keine Meldung erscheinen.
+  if (text && state.notify) statusToast(kind, text, kind === "error");
 }
 
 /* ------------------------------------------------------------------ Dialog */
@@ -910,6 +912,7 @@ $("#scan-form").addEventListener("submit", async (ev) => {
     openDeviceDialog();
     return;
   }
+  state.notify = true;
   setScanBusy(true);
   setStatus("running", "Scan wird gestartet …");
   try {
@@ -1622,6 +1625,29 @@ function applyLayout() {
   }
 }
 
+let dimFrame = null;
+
+/** Mattglas-Stärke für den Inhalt: 0 = klar, 1 = volle Wirkung. */
+function paintContentDim(t) {
+  const panel = document.querySelector(".panel");
+  if (!panel) return;
+  const v = Math.max(0, Math.min(1, t));
+  panel.style.filter = v < 0.02
+    ? ""
+    : `brightness(${(1 - 0.38 * v).toFixed(3)}) blur(${(1.2 * v).toFixed(2)}px)`;
+}
+
+function animateContentDim(from, to, ms = 260) {
+  if (dimFrame) cancelAnimationFrame(dimFrame);
+  const start = performance.now();
+  const step = (now) => {
+    const p = Math.min(1, (now - start) / ms);
+    paintContentDim(from + (to - from) * p);
+    if (p < 1) dimFrame = requestAnimationFrame(step); else dimFrame = null;
+  };
+  dimFrame = requestAnimationFrame(step);
+}
+
 function openDrawer() {
   const drawerEl = $("#drawer");
   if (!mqMobile.matches) return;
@@ -1638,6 +1664,7 @@ function openDrawer() {
   });
   $("#btn-burger").setAttribute("aria-expanded", "true");
   document.body.classList.add("drawer-open");
+  animateContentDim(0, 1);
   pushLayer(closeDrawer);
 }
 
@@ -1647,6 +1674,7 @@ function closeDrawer() {
   $("#drawer-backdrop").dataset.open = "false";
   $("#btn-burger").setAttribute("aria-expanded", "false");
   document.body.classList.remove("drawer-open");
+  animateContentDim(1, 0);
   setTimeout(() => {
     if (drawer.dataset.open !== "true") {
       drawer.hidden = true;
@@ -1683,9 +1711,7 @@ document.addEventListener("touchmove", (ev) => {
   drawer.style.transition = "none";
   $(".topbar").style.transition = "none";
   $(".layout").style.transition = "none";
-  const t = offset / width;
-  const ws = document.querySelector(".workspace");
-  if (ws) ws.style.filter = `brightness(${1 - 0.42 * t}) blur(${(1.2 * t).toFixed(2)}px)`;
+  paintContentDim(offset / width);
   drawer.style.transform = `translateX(${offset - width}px)`;
   $(".topbar").style.transform = `translateX(${offset}px)`;
   $(".layout").style.transform = `translateX(${offset}px)`;
@@ -1709,8 +1735,6 @@ document.addEventListener("touchend", () => {
   const threshold = drag.open
     ? Math.min(drawerWidth() * 0.85, drawerWidth() - 55)
     : drawerWidth() * 0.3;
-  const ws = document.querySelector(".workspace");
-  if (ws) ws.style.filter = "";
   const shouldOpen = offset > threshold;
   if (drag.moved) {
     if (shouldOpen) openDrawer(); else closeDrawer();
