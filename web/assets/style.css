@@ -1611,7 +1611,7 @@ dialog:not([open]) { display: none; }
 
 /* ============================================================ Feinschliff 13 */
 /* Export-Pille passt in den Seitenfuß */
-.page-foot { overflow: hidden; }
+.page-foot { overflow: visible; }
 .page-exported {
   flex: 0 1 auto;
   overflow: hidden;
@@ -1630,4 +1630,27 @@ dialog:not([open]) { display: none; }
   background: rgb(255 255 255 / .22);
   border-color: rgb(255 255 255 / .3);
   color: #fff;
+}
+
+/* ============================================================ Feinschliff 14 */
+/* Seitenfuß: die Export-Pille darf umbrechen, statt abgeschnitten zu werden */
+.page-foot {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  overflow: visible;
+}
+.page-exported {
+  flex: 0 0 auto;
+  width: max-content;
+  max-width: none;
+  overflow: visible;
+  margin-left: auto;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.page-exported .rel {
+  display: inline;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
 }
