@@ -24,17 +24,16 @@
     <span class="brand-name">abzug</span>
   </div>
 
-  <div class="topbar-mid">
-    <span id="scan-status" class="pill" data-state="idle" role="status" aria-live="polite">
-      <span class="dot"></span><span id="scan-status-text">Bereit</span>
-    </span>
-  </div>
+
 
   <div class="topbar-actions">
     <div class="device-pill" id="device-pill">
       <button id="btn-device-menu" class="device-main" aria-haspopup="menu" aria-expanded="false">
         <svg class="ico" aria-hidden="true"><use href="#i-printer"/></svg>
         <span id="device-name">Kein Gerät gewählt</span>
+        <span id="device-status" class="device-status" role="status" aria-live="polite" data-state="idle">
+          <span class="dot"></span><span id="device-status-text">Bereit</span>
+        </span>
         <svg class="ico chevron" id="device-chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
       </button>
       <button id="btn-device-edit" class="device-edit" title="Scanner verwalten" aria-label="Scanner verwalten">
@@ -42,16 +41,9 @@
       </button>
       <div id="device-menu" class="device-menu" role="menu" hidden></div>
     </div>
-    <button id="btn-settings" class="icon-btn" title="Einstellungen" aria-label="Einstellungen">
+    <button id="btn-settings" class="btn btn-ghost btn-settings" title="Einstellungen" aria-label="Einstellungen">
       <svg class="ico" aria-hidden="true"><use href="#i-settings-2"/></svg>
       <span class="btn-label">Einstellungen</span>
-    </button>
-    <button id="btn-shortcuts" class="icon-btn" title="Tastenkürzel (?)" aria-label="Tastenkürzel anzeigen">
-      <svg class="ico" aria-hidden="true"><use href="#i-circle-help"/></svg>
-    </button>
-    <button id="btn-theme" class="icon-btn" title="Design wechseln" aria-label="Design wechseln">
-      <svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg>
-      <span class="btn-label">Design wechseln</span>
     </button>
   </div>
 </header>
@@ -195,9 +187,7 @@
         <button id="btn-merge" class="btn" disabled>
           <svg class="ico" aria-hidden="true"><use href="#i-merge"/></svg> Zusammenfügen <kbd>U</kbd>
         </button>
-        <button id="btn-split" class="btn btn-accent" disabled>
-          <svg class="ico" aria-hidden="true"><use href="#i-split"/></svg> In Dokumente aufteilen
-        </button>
+
         <div class="mark-menu" id="more-menu">
           <button id="btn-more" class="btn btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Weitere Werkzeuge">
             <svg class="ico" aria-hidden="true"><use href="#i-more-horizontal"/></svg>
@@ -212,9 +202,7 @@
             <button class="menu-item" type="button" data-more="merge">
               <svg class="ico" aria-hidden="true"><use href="#i-merge"/></svg><span>Zusammenfügen</span>
             </button>
-            <button class="menu-item" type="button" data-more="split">
-              <svg class="ico" aria-hidden="true"><use href="#i-split"/></svg><span>In Dokumente aufteilen</span>
-            </button>
+
           </div>
         </div>
       </div>
@@ -234,10 +222,7 @@
 
     <div id="pages" class="pages" data-size="m" hidden></div>
 
-    <section id="documents" class="documents" hidden aria-label="Dokumente">
-      <h2 class="section-title">Dokumente</h2>
-      <div id="document-list" class="document-list"></div>
-    </section>
+
   </section>
 </main>
 

@@ -50,10 +50,14 @@ function toast(message, kind = "info", ms = 4200) {
   setTimeout(() => el.remove(), ms);
 }
 
+const STATUS_LABEL = { idle: "Bereit", running: "Scan läuft", done: "Fertig", error: "Fehler" };
+
 function setStatus(kind, text) {
-  const pill = $("#scan-status");
-  pill.dataset.state = kind;
-  $("#scan-status-text").textContent = text;
+  const box = $("#device-status");
+  if (!box) return;
+  box.dataset.state = kind;
+  const label = $("#device-status-text");
+  if (label) label.textContent = text || STATUS_LABEL[kind] || "";
 }
 
 /* ------------------------------------------------------------------ Dialog */
@@ -86,13 +90,17 @@ function applyTheme(name) {
   localStorage.setItem("abzug-theme", name);
 }
 applyTheme(localStorage.getItem("abzug-theme") || "auto");
-$("#btn-theme").addEventListener("click", () => {
-  const cur = document.documentElement.dataset.theme;
-  applyTheme(THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
-});
+const themeBtn = $("#btn-theme");
+if (themeBtn) {
+  themeBtn.addEventListener("click", () => {
+    const cur = document.documentElement.dataset.theme;
+    applyTheme(THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length]);
+  });
+}
 
 const openShortcuts = () => $("#shortcuts").showModal();
-$("#btn-shortcuts").addEventListener("click", openShortcuts);
+const shortcutsBtn = $("#btn-shortcuts");
+if (shortcutsBtn) shortcutsBtn.addEventListener("click", openShortcuts);
 $("#btn-shortcuts-2").addEventListener("click", openShortcuts);
 
 /* ------------------------------------------------------------------ Auswahl-Logik */
@@ -503,13 +511,17 @@ function updateToolbar() {
   const total = state.pages.length;
   $("#btn-rotate").disabled = n === 0;
   $("#btn-delete").disabled = n === 0;
-  $("#btn-download").disabled = n === 0;
-  $("#btn-export").disabled = n === 0 || !state.exportTarget;
-  $("#btn-split").disabled = total === 0;
+  const splitBtn = $("#btn-split");
+  if (splitBtn) splitBtn.disabled = total === 0;
+  // Ohne Auswahl gilt der ganze Vorgang - so sind Download und Export nie blockiert.
+  $("#btn-download").disabled = total === 0;
+  $("#btn-export").disabled = total === 0 || !state.exportTarget;
   const merge = $("#btn-merge");
   if (merge) merge.disabled = n < 2;
-  $("#selection-info").textContent = n ? `${n} ausgewählt` : "";
+  $("#selection-info").textContent = n ? `${n} ausgewählt` : (total ? "alle Seiten" : "");
   $("#btn-download span").textContent = n ? `Download (${n})` : "Download";
+  const exportLabel = $("#btn-export span");
+  if (exportLabel) exportLabel.textContent = n ? `Exportieren (${n})` : "Exportieren";
   $("#btn-retry").hidden = state.session?.status !== "error" || state.session?.busy;
 }
 
@@ -544,8 +556,12 @@ document.addEventListener("click", (ev) => {
   }
 });
 
+function currentPageIds() {
+  return state.selected.size ? [...state.selected] : state.pages.map((p) => p.id);
+}
+
 $("#btn-download").addEventListener("click", () => {
-  const ids = [...state.selected];
+  const ids = currentPageIds();
   if (!ids.length) return;
   window.location.href = `/api/pages/pdf?ids=${ids.join(",")}`;
 });
@@ -588,6 +604,7 @@ $("#btn-rotate").addEventListener("click", () => [...state.selected].forEach((pi
 
 /* ------------------------------------------------------------------ Dokumente + Export */
 function renderDocuments() {
+  if (!$("#document-list")) return;
   const docs = state.session?.documents || [];
   $("#documents").hidden = docs.length === 0;
   const list = $("#document-list");
@@ -650,8 +667,8 @@ async function exportDocument(doc, target, card) {
 }
 
 async function exportSelection() {
-  const ids = [...state.selected];
-  if (!ids.length) { toast("Erst Seiten auswählen", "info"); return; }
+  const ids = currentPageIds();
+  if (!ids.length) { toast("Keine Seiten im Vorgang", "info"); return; }
   const target = state.exportTarget;
   if (!target) { toast("Kein Archiv eingerichtet – Zahnrad oben rechts", "info", 6000); return; }
   const btn = $("#btn-export");
@@ -680,7 +697,7 @@ async function exportSelection() {
 }
 $("#btn-export").addEventListener("click", exportSelection);
 
-async function splitDocuments() {
+async function splitDocumentsUnused() {
   const pages = state.pages;
   if (!pages.length) return;
   const groups = [];
@@ -706,7 +723,7 @@ async function splitDocuments() {
     toast(`Aufteilen fehlgeschlagen: ${err.message}`, "error");
   }
 }
-$("#btn-split").addEventListener("click", splitDocuments);
+
 $("#btn-merge").addEventListener("click", mergeSelection);
 
 /* ------------------------------------------------------------------ Sitzung laden */
@@ -1476,7 +1493,6 @@ $$("#more-menu-list .menu-item").forEach((item) => {
     if (action === "merge") mergeSelection();
     else if (action === "rotate") $("#btn-rotate").click();
     else if (action === "delete") $("#btn-delete").click();
-    else if (action === "split") $("#btn-split").click();
   });
 });
 
