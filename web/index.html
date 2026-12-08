@@ -42,9 +42,11 @@
       <div id="device-menu" class="device-menu" role="menu" hidden></div>
     </div>
     <div class="mark-menu undo-menu" id="undo-menu">
-      <button id="btn-undo" class="icon-btn" type="button" aria-haspopup="menu" aria-expanded="false"
+      <button id="btn-undo" class="btn btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false"
               title="Rückgängig" aria-label="Letzte Änderungen rückgängig machen" disabled>
         <svg class="ico" aria-hidden="true"><use href="#i-rotate-ccw"/></svg>
+        <span>Rückgängig</span>
+        <svg class="ico chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
       </button>
       <div id="undo-menu-list" class="device-menu" role="menu" hidden></div>
     </div>
@@ -199,7 +201,7 @@
         </button>
 
         <button id="btn-sort" class="btn" disabled>
-          <svg class="ico" aria-hidden="true"><use href="#i-split"/></svg> Sortieren
+          <svg class="ico" aria-hidden="true"><use href="#i-arrow-up-down"/></svg> Sortieren
         </button>
         <button id="btn-merge" class="btn" disabled>
           <svg class="ico" aria-hidden="true"><use href="#i-merge"/></svg> Zusammenfügen <kbd>U</kbd>
@@ -263,7 +265,7 @@
   <span><kbd>Entf</kbd> Löschen</span>
   <span><kbd>A</kbd> Alle auswählen</span>
   <span><kbd>Esc</kbd> Auswahl aufheben</span>
-  <span class="muted">Strg + Mausrad: Vorschaugröße</span>
+  <span><kbd>Strg</kbd> + Mausrad: Vorschaugröße</span>
   <button id="btn-shortcuts-2" class="link-btn" type="button">Alle anzeigen</button>
 </footer>
 

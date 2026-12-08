@@ -62,17 +62,21 @@ function statusToast(kind, text, sticky = false) {
   if (!statusToastEl) {
     statusToastEl = document.createElement("div");
     statusToastEl.className = "toast status-toast";
-    statusToastEl.innerHTML = '<svg class="ico toast-ico" aria-hidden="true"><use href="#i-loader"/></svg>'
-      + '<span class="txt"></span><button class="toast-close" type="button" aria-label="Schließen">'
-      + '<svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>';
+    statusToastEl.innerHTML = '<span class="ring" aria-hidden="true"></span>'
+    + '<svg class="ico toast-ico" aria-hidden="true"><use href="#i-check"/></svg>'
+    + '<span class="txt"></span><button class="toast-close" type="button" aria-label="Schließen">'
+    + '<svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>';
     $("#toasts").append(statusToastEl);
     requestAnimationFrame(() => { statusToastEl.dataset.in = "true"; });
     statusToastEl.querySelector(".toast-close").addEventListener("click", () => hideStatusToast());
   }
   statusToastEl.dataset.kind = kind;
   statusToastEl.querySelector(".txt").textContent = text;
-  statusToastEl.querySelector("use").setAttribute("href",
-    kind === "error" ? "#i-triangle-alert" : kind === "running" ? "#i-loader" : "#i-check");
+  const icon = statusToastEl.querySelector("svg.toast-ico");
+  icon.style.display = kind === "running" ? "none" : "";
+  icon.querySelector("use").setAttribute("href",
+    kind === "error" ? "#i-triangle-alert" : "#i-check");
+  statusToastEl.dataset.kind = kind;
   statusToastEl.querySelector(".toast-close").hidden = !sticky;
   clearTimeout(statusToastTimer);
   if (!sticky) {
@@ -1418,9 +1422,10 @@ async function sortPages() {
   }
   const ok = await confirmDialog(
     "Seiten sortieren?",
-    `Die ersten ${count / 2} Seiten gelten als Vorderseiten, die übrigen als `
-      + "Rückseiten in umgekehrter Reihenfolge. Daraus wird 1 vorne, 1 hinten, "
-      + "2 vorne, 2 hinten und so weiter.",
+    "Für Stapel mit zwei Durchläufen: erst alle Vorderseiten scannen, Stapel "
+      + "umdrehen, dann alle Rückseiten scannen. Diese Funktion ordnet die "
+      + `Seiten dann abwechselnd: 1 vorne, 1 hinten, 2 vorne, 2 hinten – bei `
+      + `${count} Seiten also ${count / 2} Blätter.`,
     "Sortieren",
   );
   if (!ok) return;
@@ -1744,6 +1749,17 @@ document.addEventListener("click", (ev) => {
 
 /* ------------------------------------------------------------------ Menues */
 function placeMenu(menu) {
+  if (menu.id === "scan-mode-menu") {
+    const split = menu.parentElement.getBoundingClientRect();
+    menu.style.position = "fixed";
+    menu.style.left = `${Math.round(split.left)}px`;
+    menu.style.top = `${Math.round(split.bottom + 4)}px`;
+    menu.style.right = "auto";
+    menu.style.bottom = "auto";
+    menu.style.width = `${Math.round(split.width)}px`;
+    menu.style.minWidth = `${Math.round(split.width)}px`;
+    return;
+  }
   // Am Knopf ausrichten, nicht am (mitgestreckten) Wrapper.
   const trigger = menu.parentElement.querySelector("[aria-haspopup='menu']") || menu.parentElement;
   const anchor = trigger.getBoundingClientRect();

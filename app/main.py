@@ -61,16 +61,26 @@ def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int)
     # (not in the pixels) keeps the scan lossless.
     rotate_back = os.environ.get("ABZUG_DUPLEX_ROTATE_BACK", "1") == "1"
     counter = {"n": 0}
+    # Eigener Unterordner je Lauf: sonst ueberschreibt ein zweiter Durchlauf
+    # (Anhaengen) die p-0001.jpg usw. der vorhandenen Seiten.
+    run_dir = store.session_dir(sid) / f"run-{uuid.uuid4().hex[:8]}"
+    run_dir.mkdir(parents=True, exist_ok=True)
 
     def on_page(path: Path) -> None:
-        pid = store.add_page(sid, path)
         counter["n"] += 1
+        stamp = time.strftime("%H%M%S")
+        target = store.session_dir(sid) / f"p-{stamp}-{counter['n']:03d}.jpg"
+        try:
+            path.rename(target)
+        except OSError:
+            shutil.copyfile(path, target)
+        pid = store.add_page(sid, target)
         if rotate_back and source == "adf-duplex" and counter["n"] % 2 == 0:
             store.update_page(pid, rotation=180)
 
     try:
         result = scanner.scan(
-            target_dir=store.session_dir(sid),
+            target_dir=run_dir,
             source=source,
             resolution=resolution,
             mode=mode,
@@ -81,6 +91,7 @@ def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int)
         )
     except Exception as exc:  # noqa: BLE001 - surfaced to the UI
         store.set_session(sid, "error", f"{type(exc).__name__}: {exc}")
+        shutil.rmtree(run_dir, ignore_errors=True)
     else:
         if result["error"]:
             store.set_session(sid, "error", result["error"])
@@ -94,6 +105,7 @@ def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int)
             )
         else:
             store.set_session(sid, "done", f"{result['pages']} Seite(n)")
+        shutil.rmtree(run_dir, ignore_errors=True)
     finally:
         with _scan_lock:
             _scan_state["running"] = False

@@ -1716,3 +1716,47 @@ dialog:not([open]) { display: none; }
 #undo-menu-list .menu-item .ico { opacity: 1; color: var(--color-muted-foreground); margin-top: 2px; }
 #undo-menu-list .menu-item span { display: flex; flex-direction: column; gap: 2px; }
 #undo-menu-list .menu-item small { color: var(--color-muted-foreground); font-size: .7rem; }
+
+/* ============================================================ Feinschliff 16 */
+/* Scan-Ziel-Menü: volle Knopfbreite, direkt darunter, immer im Vordergrund */
+#scan-mode-menu {
+  z-index: 90;
+  border-radius: 12px;
+  padding: 6px;
+}
+.scan-split { position: relative; }
+
+/* Ladeschleife überall gleich aussehen lassen */
+.spinner,
+.status-toast .ring {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
+  animation: spin .8s linear infinite;
+}
+.status-toast .ring { display: none; }
+.status-toast[data-kind="running"] .ring { display: inline-block; }
+
+/* Gesperrter Scan-Knopf bleibt farbig, damit die Schleife sichtbar ist */
+#btn-scan.is-busy,
+#btn-scan.is-busy:disabled {
+  opacity: 1;
+  filter: none;
+}
+#btn-scan.is-busy .spinner,
+#btn-scan .spinner { border-color: rgb(255 255 255 / .35); border-top-color: #fff; }
+
+/* Meldung: feste Breite, kein Springen */
+.status-toast {
+  width: min(360px, calc(100vw - 32px));
+  min-width: min(360px, calc(100vw - 32px));
+  align-items: flex-start;
+}
+.status-toast .txt { line-height: 1.35; }
+
+/* Rückgängig als normaler Knopf mit Pfeil */
+.undo-menu .btn { display: inline-flex; align-items: center; gap: 6px; }
+.undo-menu .chevron { opacity: .55; width: 14px; height: 14px; }
