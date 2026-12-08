@@ -1513,7 +1513,7 @@ dialog:not([open]) { display: none; }
   position: relative;
   display: inline-flex;
   align-items: stretch;
-  margin-left: auto;
+  margin-left: 0;
 }
 .export-split #btn-export {
   border-radius: var(--radius) 0 0 var(--radius);
@@ -1548,6 +1548,8 @@ dialog:not([open]) { display: none; }
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
+  max-width: 100%;
   margin-left: auto;
   padding: 1px 6px;
   border-radius: 999px;
@@ -1606,3 +1608,26 @@ dialog:not([open]) { display: none; }
 /* Vorgangszeile: Haken sitzt links vom Zähler, Zähler bleibt rechtsbündig */
 .history-item .count { margin-left: 0; }
 .export-badge { margin-right: 6px; }
+
+/* ============================================================ Feinschliff 13 */
+/* Export-Pille passt in den Seitenfuß */
+.page-foot { overflow: hidden; }
+.page-exported {
+  flex: 0 1 auto;
+  overflow: hidden;
+  font-size: .64rem;
+  padding: 1px 7px;
+}
+.page-exported .rel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Kürzel im farbigen Export-Knopf zurücknehmen */
+.btn-accent kbd,
+.btn-accent kbd kbd {
+  background: rgb(255 255 255 / .22);
+  border-color: rgb(255 255 255 / .3);
+  color: #fff;
+}

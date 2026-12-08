@@ -337,7 +337,9 @@ $("#btn-session-trash").addEventListener("click", async () => {
     }
     state.sessionsSelected.clear();
     state.sessionAnchor = null;
+    state.sessionMark = false;
     await loadSessions();
+    renderSessions();
     toast(`${ids.length} Vorgang${ids.length === 1 ? "" : "e"} gelöscht`, "ok");
   } catch (err) {
     toast(`Löschen fehlgeschlagen: ${err.message}`, "error");
