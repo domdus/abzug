@@ -1293,3 +1293,17 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
   background: var(--color-accent);
   color: #fff;
 }
+
+/* ============================================================ Feinschliff 6 */
+@media (max-width: 820px) {
+  /* Mehr Luft zwischen Einzug-Feld und Auflösung/Farbe */
+  .source-field { margin-bottom: 14px; }
+  #scan-fields .field-row { margin-top: 12px; }
+  .scan-toggle { height: 30px; touch-action: none; }
+  .scan-toggle .chevron { pointer-events: none; }
+}
+
+/* Designwahl in den Einstellungen */
+.theme-switch { margin-top: 4px; }
+.theme-switch .seg { flex: 1 1 0; }
+.theme-switch .seg span { inline-size: 100%; text-align: center; }

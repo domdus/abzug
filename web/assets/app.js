@@ -177,7 +177,6 @@ function renderSessions() {
       <span class="count">${s.page_count} S.</span>`;
 
     li.addEventListener("click", (ev) => {
-      if (state.longPress) { state.longPress = false; return; }
       const mods = { ctrl: ev.ctrlKey || ev.metaKey, shift: ev.shiftKey };
       const ids = state.sessions.map((x) => x.id);
       if (mods.shift && !state.sessionAnchor) {
@@ -218,8 +217,11 @@ function renderSessions() {
     li.addEventListener("pointerdown", (ev) => {
       if (ev.pointerType !== "touch") return;
       startLongPress(ev, () => {
+        state.longPressAt = Date.now();
         const ids = state.sessions.map((x) => x.id);
-        if (state.sessionMark && state.sessionAnchor) {
+        // Anker: zuletzt markierter Eintrag, sonst der gerade geoeffnete.
+        if (!state.sessionAnchor && state.session) state.sessionAnchor = state.session.id;
+        if (state.sessionAnchor && ids.includes(state.sessionAnchor)) {
           // Zweiter Langdruck: Bereich ab dem Anker aufziehen.
           const res = applySelection(
             state.sessionsSelected, state.sessionAnchor, ids, index,
@@ -242,15 +244,27 @@ function renderSessions() {
 }
 
 function startLongPress(ev, action) {
+  const x0 = ev.clientX;
+  const y0 = ev.clientY;
   const timer = setTimeout(() => {
-    state.longPress = true;          // der folgende Klick wird geschluckt
     action();
     if (navigator.vibrate) navigator.vibrate(12);
-  }, 420);
-  const cancel = () => clearTimeout(timer);
-  ev.target.addEventListener("pointerup", cancel, { once: true });
-  ev.target.addEventListener("pointercancel", cancel, { once: true });
-  ev.target.addEventListener("pointermove", cancel, { once: true });
+  }, 400);
+
+  const target = ev.target;
+  const stop = () => {
+    clearTimeout(timer);
+    target.removeEventListener("pointerup", stop);
+    target.removeEventListener("pointercancel", stop);
+    target.removeEventListener("pointermove", moved);
+  };
+  // Nur echtes Ziehen bricht ab - ein paar Pixel Zittern sind normal.
+  const moved = (e) => {
+    if (Math.hypot(e.clientX - x0, e.clientY - y0) > 14) stop();
+  };
+  target.addEventListener("pointerup", stop, { once: true });
+  target.addEventListener("pointercancel", stop, { once: true });
+  target.addEventListener("pointermove", moved);
 }
 
 function updateSessionActions() {
@@ -357,7 +371,6 @@ function renderPages() {
       </div>`;
 
     el.addEventListener("click", (ev) => {
-      if (state.longPress) { state.longPress = false; return; }
       if (ev.target.closest("[data-act]")) return;
       const mods = { ctrl: ev.ctrlKey || ev.metaKey, shift: ev.shiftKey };
       const ids = state.pages.map((p) => p.id);
@@ -372,6 +385,7 @@ function renderPages() {
     el.addEventListener("pointerdown", (ev) => {
       if (ev.pointerType !== "touch") return;
       startLongPress(ev, () => {
+        state.longPressAt = Date.now();
         const ids = state.pages.map((p) => p.id);
         if (state.pageMark && state.pageAnchor) {
           const res = applySelection(
@@ -967,8 +981,21 @@ $("#dev-add").addEventListener("click", async () => {
 /* ------------------------------------------------------------------ Archiv-Einstellungen */
 let settingsState = { targets: [] };
 
+function syncThemeRadios() {
+  const cur = document.documentElement.dataset.theme || "auto";
+  $$(".theme-switch input").forEach((r) => { r.checked = r.value === cur; });
+}
+
+$$(".theme-switch input").forEach((radio) => {
+  radio.addEventListener("change", () => {
+    applyTheme(radio.value);
+    syncThemeRadios();
+  });
+});
+
 function fillSettings(data) {
   settingsState = data;
+  syncThemeRadios();
   $("#pl-url").value = data.paperless_url || "";
   $("#pa-url").value = data.papra_url || "";
   $("#pa-org").value = data.papra_org_id || "";
@@ -1152,7 +1179,6 @@ const NODES = {
   sizes: { el: $(".size-switch"), home: null, before: null },
   pill: { el: $("#device-pill"), home: null, before: null },
   settings: { el: $("#btn-settings"), home: null, before: null },
-  theme: { el: $("#btn-theme"), home: null, before: null },
   list: { el: $(".session-list"), home: null, before: null },
 };
 Object.values(NODES).forEach((n) => {
@@ -1165,7 +1191,7 @@ function applyLayout() {
   const tools = $("#drawer-tools");
   const top = $("#drawer-top");
   if (mobile) {
-    tools.append(NODES.pill.el, NODES.settings.el, NODES.theme.el);
+    tools.append(NODES.pill.el, NODES.settings.el);
     top.append(NODES.list.el);
     $("#more-menu-list").prepend(NODES.sizes.el);
   } else {
@@ -1290,7 +1316,55 @@ function scanBlindHeight(open) {
   });
 }
 
+let blindDrag = null;
+
+$("#btn-scan-toggle").addEventListener("pointerdown", (ev) => {
+  if (!mqMobile.matches) return;
+  const form = $("#scan-form");
+  const prev = form.style.maxHeight;
+  form.style.maxHeight = "none";
+  const full = form.offsetHeight;
+  form.style.maxHeight = prev || `${full}px`;
+  form.style.transition = "none";
+  blindDrag = {
+    y0: ev.clientY,
+    h0: form.offsetHeight,
+    min: $("#btn-scan").offsetHeight,
+    max: full,
+    moved: false,
+  };
+  try { $("#btn-scan-toggle").setPointerCapture(ev.pointerId); } catch { /* synthetisch */ }
+});
+
+$("#btn-scan-toggle").addEventListener("pointermove", (ev) => {
+  if (!blindDrag) return;
+  const dy = ev.clientY - blindDrag.y0;
+  if (Math.abs(dy) > 6) blindDrag.moved = true;
+  const h = Math.max(blindDrag.min, Math.min(blindDrag.max, blindDrag.h0 + dy));
+  blindDrag.h = h;
+  $("#scan-form").style.maxHeight = `${h}px`;
+});
+
+function endBlindDrag() {
+  if (!blindDrag) return;
+  const form = $("#scan-form");
+  form.style.transition = "";
+  const mid = (blindDrag.min + blindDrag.max) / 2;
+  const h = blindDrag.h ?? form.offsetHeight;
+  const open = blindDrag.moved ? h > mid : $(".panel").dataset.expanded !== "true";
+  $(".panel").dataset.expanded = String(open);
+  $("#btn-scan-toggle").setAttribute("aria-expanded", String(open));
+  state.blindJustDragged = blindDrag.moved;
+  blindDrag = null;
+  scanBlindHeight(open);
+}
+
+$("#btn-scan-toggle").addEventListener("pointerup", endBlindDrag);
+$("#btn-scan-toggle").addEventListener("pointercancel", endBlindDrag);
+
 $("#btn-scan-toggle").addEventListener("click", () => {
+  if (!mqMobile.matches) return;
+  if (state.blindJustDragged) { state.blindJustDragged = false; return; }
   const panel = $(".panel");
   const open = panel.dataset.expanded !== "true";
   panel.dataset.expanded = String(open);
@@ -1338,6 +1412,17 @@ function closeAllMenus() {
   $$(".device-menu").forEach((m) => { m.hidden = true; });
   $$("[aria-haspopup='menu']").forEach((b) => b.setAttribute("aria-expanded", "false"));
 }
+
+// Ein Klick direkt nach einem Langdruck darf nichts mehr auswaehlen. Das muss
+// global in der Capture-Phase passieren: nach dem Neuzeichnen haengt der
+// Handler sonst an einem frisch erzeugten Element ohne Gedaechtnis.
+document.addEventListener("click", (ev) => {
+  if (state.longPressAt && Date.now() - state.longPressAt < 700) {
+    state.longPressAt = 0;
+    ev.stopPropagation();
+    ev.preventDefault();
+  }
+}, true);
 
 document.addEventListener("pointerdown", (ev) => {
   const open = [...document.querySelectorAll(".device-menu")].find((m) => !m.hidden);
