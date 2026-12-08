@@ -187,7 +187,7 @@ function renderSessions() {
         const res = applySelection(state.sessionsSelected, state.sessionAnchor, ids, index, mods, state.sessionMark);
         state.sessionsSelected = res.set;
         state.sessionAnchor = res.anchor;
-        state.sessionMark = true;
+        state.sessionMark = res.set.size > 0;
         renderSessions();
         return;
       }
@@ -242,11 +242,6 @@ function startLongPress(ev, action) {
 
 function updateSessionActions() {
   const n = state.sessionsSelected.size;
-  if (n === 0 && state.sessionMark) {
-    state.sessionMark = false;
-    state.sessionAnchor = null;
-    $("#history").classList.remove("mark-mode");
-  }
   $("#btn-session-trash").hidden = n === 0;
   $("#btn-session-mark").setAttribute("aria-pressed", String(state.sessionMark));
 }

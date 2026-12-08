@@ -1216,3 +1216,24 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
 
   html, body { overscroll-behavior-x: none; }
 }
+
+/* ============================================================ Mobil: kein Seiten-Scrollen */
+@media (max-width: 820px) {
+  /* Nur der Inhaltsbereich bzw. die Vorgangsliste scrollt, nie die Seite. */
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .shortcut-bar { display: none !important; }
+  .topbar { position: relative; z-index: 40; }
+  .layout {
+    height: calc(100dvh - var(--bar-h));
+    min-height: 0;
+    overflow: hidden;
+  }
+  .workspace { overscroll-behavior-y: contain; }
+  .drawer { overscroll-behavior: contain; }
+  .drawer-top { overscroll-behavior-y: contain; }
+  .drawer-tools { touch-action: manipulation; }
+}
