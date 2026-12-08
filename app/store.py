@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS pages (
     rotation    INTEGER NOT NULL DEFAULT 0,
     deleted     INTEGER NOT NULL DEFAULT 0,
     exported    INTEGER NOT NULL DEFAULT 0,
+    exported_at REAL,
     created     REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS documents (
@@ -70,6 +71,8 @@ class Store:
             cols = {r["name"] for r in con.execute("PRAGMA table_info(pages)")}
             if "exported" not in cols:
                 con.execute("ALTER TABLE pages ADD COLUMN exported INTEGER NOT NULL DEFAULT 0")
+            if "exported_at" not in cols:
+                con.execute("ALTER TABLE pages ADD COLUMN exported_at REAL")
 
     def _conn(self) -> sqlite3.Connection:
         con = sqlite3.connect(self.db_path, timeout=15)
@@ -154,8 +157,12 @@ class Store:
             return [
                 dict(r)
                 for r in con.execute(
-                    "SELECT s.*, (SELECT COUNT(*) FROM pages p WHERE p.session_id=s.id"
-                    " AND p.deleted=0) AS page_count FROM sessions s"
+                    "SELECT s.*,"
+                    " (SELECT COUNT(*) FROM pages p WHERE p.session_id=s.id"
+                    "  AND p.deleted=0) AS page_count,"
+                    " (SELECT COUNT(*) FROM pages p WHERE p.session_id=s.id"
+                    "  AND p.deleted=0 AND p.exported=1) AS exported_count"
+                    " FROM sessions s"
                     " ORDER BY s.created DESC LIMIT ?",
                     (limit,),
                 )
@@ -205,8 +212,12 @@ class Store:
         if not ids:
             return
         marks = ",".join("?" * len(ids))
+        now = time.time()
         with self._lock, self._conn() as con:
-            con.execute(f"UPDATE pages SET exported=1 WHERE id IN ({marks})", ids)
+            con.execute(
+                f"UPDATE pages SET exported=1, exported_at=? WHERE id IN ({marks})",
+                [now, *ids],
+            )
 
     def get_page(self, pid: int) -> dict | None:
         with self._conn() as con:

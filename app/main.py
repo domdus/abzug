@@ -448,11 +448,19 @@ def rotate_page(pid: int, payload: dict = Body(...)) -> dict:
 
 
 @app.delete("/api/pages/{pid}")
-def delete_page(pid: int) -> dict:
-    if not store.get_page(pid):
+def delete_page(pid: int, drop_session: int = 0) -> dict:
+    page = store.get_page(pid)
+    if not page:
         raise HTTPException(404, "Seite nicht gefunden")
+    sid = page["session_id"]
     store.delete_page(pid)
-    return {"ok": True}
+    removed = False
+    if drop_session:
+        sess = store.get_session(sid)
+        if sess and not any(p["id"] for p in sess["pages"]):
+            store.delete_sessions([sid])
+            removed = True
+    return {"ok": True, "session_deleted": removed}
 
 
 @app.post("/api/sessions/{sid}/order")
@@ -630,7 +638,10 @@ def export_pages(payload: dict = Body(...)) -> dict:
         return out
 
     groups = [g for g in _split_groups(sid, ids) if g] or [ids]
-    base = str(payload.get("name") or "").strip() or time.strftime("Scan %Y-%m-%d %H.%M")
+    sess_row = store.get_session(sid) or {}
+    base = str(payload.get("name") or "").strip() or time.strftime(
+        "Scan %Y-%m-%d %H.%M", time.localtime(sess_row.get("created") or time.time())
+    )
     statuses = []
     for index, group in enumerate(groups, start=1):
         files = files_of(group)

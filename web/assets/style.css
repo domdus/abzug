@@ -1506,3 +1506,103 @@ dialog:not([open]) { display: none; }
 @media (min-width: 721px) {
   .archive-block > .settings-actions { grid-column: 2; }
 }
+
+/* ============================================================ Feinschliff 10 */
+/* Export: Hauptknopf plus Ziel-Auswahl, rechts in der Leiste */
+.export-split {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  margin-left: auto;
+}
+.export-split #btn-export {
+  border-radius: var(--radius) 0 0 var(--radius);
+  border-right: 1px solid rgb(255 255 255 / .35);
+}
+.export-split .caret {
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: 0 8px;
+  min-width: 0;
+}
+.export-split .caret .ico { width: 16px; height: 16px; }
+#export-menu { min-width: 190px; }
+#export-menu .menu-item[data-active="true"] .ico { opacity: 1; color: var(--color-accent); }
+#export-menu .menu-item .ico { opacity: 0; }
+
+/* Kopfzeile: Gerät und Einstellungen rechts in der dritten Spalte */
+.topbar-actions { grid-column: 3; justify-self: end; margin-left: 0; }
+
+/* Status: kein zweiter Punkt links am Gerät, keine Trennlinie */
+.device-pill::after { content: none !important; }
+.device-pill .device-main { padding-left: 12px; }
+.device-status {
+  border-left: 0;
+  padding-left: 0;
+  margin-left: 6px;
+}
+
+/* ============================================================ Feinschliff 11 */
+/* Export-Abzeichen am Seitenfuß: rechts, mit Zeitangabe */
+.page-foot { display: flex; align-items: center; gap: 6px; }
+.page-exported {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #16a34a 16%, transparent);
+  color: #16a34a;
+  font-size: .68rem;
+  white-space: nowrap;
+}
+.page-exported .rel { color: inherit; }
+.page-foot .page-tools { margin-left: 4px; }
+
+/* Export-Fortschritt in der Vorgangsliste: feste Breite, damit nichts springt */
+.export-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  margin-right: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: .68rem;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, #16a34a 16%, transparent);
+  color: #16a34a;
+}
+.export-badge[data-done="false"] {
+  background: color-mix(in srgb, #f59e0b 18%, transparent);
+  color: #b45309;
+}
+.export-badge .ico { width: 11px; height: 11px; }
+.history-item .count { min-width: 3.2ch; text-align: right; }
+
+/* Bestätigungsfenster: Zusatzoption und Innenabstände */
+#confirm-dialog > .confirm-extra {
+  margin: 0 22px 18px;
+  align-items: flex-start;
+  line-height: 1.4;
+}
+#confirm-dialog > .confirm-extra input { margin-top: 2px; }
+#confirm-dialog > .dialog-actions .btn-danger {
+  background: var(--color-destructive);
+  color: #fff;
+  border-color: var(--color-destructive);
+}
+#confirm-dialog > .dialog-actions .btn-danger:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-destructive) 55%, transparent);
+  outline-offset: 2px;
+}
+
+/* ============================================================ Feinschliff 12 */
+/* Seitenfuß: Nummer links, Werkzeuge und Export-Haken rechts */
+.page-foot .page-tools { margin-left: auto; }
+.page-exported { margin-left: 6px; }
+.page-exported .rel { max-width: none; }
+
+/* Vorgangszeile: Haken sitzt links vom Zähler, Zähler bleibt rechtsbündig */
+.history-item .count { margin-left: 0; }
+.export-badge { margin-right: 6px; }

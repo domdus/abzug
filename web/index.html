@@ -173,20 +173,22 @@
         <button id="btn-retry" class="btn" hidden>
           <svg class="ico" aria-hidden="true"><use href="#i-refresh-cw"/></svg> Erneut versuchen
         </button>
-        <div class="mark-menu" id="target-menu">
-          <button id="btn-target" class="btn btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false">
-            <svg class="ico" aria-hidden="true"><use href="#i-file-text"/></svg>
-            <span id="target-label">Ziel wählen</span>
-            <svg class="ico chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
-          </button>
-          <div id="target-menu-list" class="device-menu" role="menu" hidden></div>
-        </div>
-        <button id="btn-export" class="btn" disabled>
-          <svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg> Exportieren <kbd>E</kbd>
-        </button>
+
         <button id="btn-merge" class="btn" disabled>
           <svg class="ico" aria-hidden="true"><use href="#i-merge"/></svg> Zusammenfügen <kbd>U</kbd>
         </button>
+        <div class="export-split" id="export-split">
+          <button id="btn-export" class="btn btn-accent" disabled>
+            <svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg>
+            <span>Exportieren</span>
+            <kbd>E</kbd>
+          </button>
+          <button id="btn-export-menu" class="btn btn-accent caret" type="button"
+                  aria-haspopup="menu" aria-expanded="false" aria-label="Exportziele wählen">
+            <svg class="ico" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+          </button>
+          <div id="export-menu" class="device-menu" role="menu" hidden></div>
+        </div>
 
         <div class="mark-menu" id="more-menu">
           <button id="btn-more" class="btn btn-ghost" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Weitere Werkzeuge">
@@ -260,6 +262,10 @@
 <dialog id="confirm-dialog" class="dialog dialog-narrow">
   <h2 id="confirm-title">Wirklich löschen?</h2>
   <p id="confirm-text" class="muted"></p>
+  <label id="confirm-extra" class="checkline confirm-extra" hidden>
+    <input type="checkbox" id="confirm-extra-box">
+    <span id="confirm-extra-label"></span>
+  </label>
   <div class="dialog-actions">
     <button id="confirm-cancel" class="btn btn-ghost" type="button">Abbrechen</button>
     <button id="confirm-ok" class="btn btn-danger" type="button">Löschen</button>

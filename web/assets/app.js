@@ -20,7 +20,7 @@ const state = {
   swallowClicks: 0,
   splits: new Set(),
   targets: [],
-  exportTarget: "",
+  exportTargets: new Set(),
   devices: [],
   activeDevice: "",
   polling: null,
@@ -61,18 +61,29 @@ function setStatus(kind, text) {
 }
 
 /* ------------------------------------------------------------------ Dialog */
-function confirmDialog(title, text, okLabel = "Löschen") {
+function confirmDialogEx(title, text, okLabel = "Löschen", extra = null) {
   return new Promise((resolve) => {
     const dlg = $("#confirm-dialog");
     $("#confirm-title").textContent = title;
     $("#confirm-text").textContent = text;
     $("#confirm-ok").textContent = okLabel;
+    const wrap = $("#confirm-extra");
+    const box = $("#confirm-extra-box");
+    if (extra) {
+      wrap.hidden = false;
+      $("#confirm-extra-label").textContent = extra.label;
+      box.checked = extra.checked !== false;
+    } else {
+      wrap.hidden = true;
+      box.checked = false;
+    }
     const done = (value) => {
+      const withExtra = box.checked;
       dlg.close();
       $("#confirm-ok").removeEventListener("click", onOk);
       $("#confirm-cancel").removeEventListener("click", onCancel);
       dlg.removeEventListener("close", onCancel);
-      resolve(value);
+      resolve({ ok: value, extra: value ? withExtra : false });
     };
     const onOk = () => done(true);
     const onCancel = () => done(false);
@@ -80,7 +91,13 @@ function confirmDialog(title, text, okLabel = "Löschen") {
     $("#confirm-cancel").addEventListener("click", onCancel);
     dlg.addEventListener("close", onCancel);
     dlg.showModal();
+    $("#confirm-ok").focus();
   });
+}
+
+async function confirmDialog(title, text, okLabel = "Löschen", extra = null) {
+  const res = await confirmDialogEx(title, text, okLabel, extra);
+  return res.ok;
 }
 
 /* ------------------------------------------------------------------ Theme */
@@ -169,6 +186,14 @@ function sessionLabel(s) {
   });
 }
 
+function exportBadge(s) {
+  if (!s.page_count || !s.exported_count) return "";
+  const pct = Math.round((s.exported_count / s.page_count) * 100);
+  const done = pct >= 100;
+  return `<span class="export-badge" data-done="${done}" title="${s.exported_count} von ${s.page_count} Seiten exportiert">`
+    + `<svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>${pct}%</span>`;
+}
+
 function renderSessions() {
   const list = $("#history");
   list.innerHTML = "";
@@ -183,7 +208,7 @@ function renderSessions() {
       <label class="check" aria-hidden="true"><input type="checkbox" tabindex="-1"
         ${state.sessionsSelected.has(s.id) ? "checked" : ""}></label>
       <span class="when">${sessionLabel(s)}</span>
-      <span class="count">${s.page_count} S.</span>`;
+      ${exportBadge(s)}<span class="count">${s.page_count} S.</span>`;
 
     li.addEventListener("click", (ev) => {
       const mods = { ctrl: ev.ctrlKey || ev.metaKey, shift: ev.shiftKey };
@@ -340,6 +365,15 @@ function paintPages() {
 }
 
 /* ------------------------------------------------------------------ Seiten */
+function timeAgo(ts) {
+  if (!ts) return "";
+  const diff = Math.max(0, Date.now() / 1000 - ts);
+  if (diff < 60) return "gerade";
+  if (diff < 3600) return `vor ${Math.round(diff / 60)} Min.`;
+  if (diff < 86400) return `vor ${Math.round(diff / 3600)} Std.`;
+  return `vor ${Math.round(diff / 86400)} Tag${Math.round(diff / 86400) === 1 ? "" : "en"}`;
+}
+
 function pageUrl(pid) {
   return `/api/sessions/${state.session.id}/pages/${pid}/image`;
 }
@@ -397,7 +431,6 @@ function renderPages() {
       </div>
       <div class="page-foot">
         <span>${String(index + 1).padStart(2, "0")}</span>
-        ${page.exported ? '<span class="page-exported" title="Bereits exportiert"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span>' : ""}
         <span class="page-tools">
           <button type="button" data-act="rotate" title="90° drehen" aria-label="Seite drehen">
             <svg class="ico" aria-hidden="true"><use href="#i-rotate-cw"/></svg>
@@ -406,6 +439,7 @@ function renderPages() {
             <svg class="ico" aria-hidden="true"><use href="#i-trash-2"/></svg>
           </button>
         </span>
+        ${page.exported ? `<span class="page-exported" title="Bereits exportiert – ${timeAgo(page.exported_at)}"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span class="rel">${timeAgo(page.exported_at)}</span></span>` : ""}
       </div>`;
 
     el.addEventListener("click", (ev) => {
@@ -515,7 +549,9 @@ function updateToolbar() {
   if (splitBtn) splitBtn.disabled = total === 0;
   // Ohne Auswahl gilt der ganze Vorgang - so sind Download und Export nie blockiert.
   $("#btn-download").disabled = total === 0;
-  $("#btn-export").disabled = total === 0 || !state.exportTarget;
+  $("#btn-export").disabled = total === 0 || state.exportTargets.size === 0;
+  const caret = $("#btn-export-menu");
+  if (caret) caret.disabled = (settingsState.targets || []).length === 0;
   const merge = $("#btn-merge");
   if (merge) merge.disabled = n < 2;
   $("#selection-info").textContent = n ? `${n} ausgewählt` : (total ? "alle Seiten" : "");
@@ -579,21 +615,36 @@ async function rotatePage(pid) {
 
 async function deletePages(ids) {
   if (!ids.length) return;
-  const ok = await confirmDialog(
+  const total = state.pages.length;
+  const removesAll = ids.length >= total;
+  const res = await confirmDialogEx(
     "Seiten löschen?",
     `${ids.length} Seite${ids.length === 1 ? "" : "n"} werden aus diesem Vorgang entfernt.`,
+    "Löschen",
+    removesAll
+      ? { label: "Vorgang ebenfalls löschen – er hätte danach keine Seiten mehr", checked: true }
+      : null,
   );
-  if (!ok) return;
+  if (!res.ok) return;
   ids.forEach((pid) => {
     const el = $(`.page[data-pid="${pid}"]`);
     if (el) el.classList.add("leaving");
   });
   await new Promise((r) => setTimeout(r, 200));
   try {
-    for (const pid of ids) await api.call(`/api/pages/${pid}`, { method: "DELETE" });
+    for (const pid of ids) {
+      await api.call(`/api/pages/${pid}?drop_session=${res.extra ? 1 : 0}`, { method: "DELETE" });
+    }
     state.session.pages = state.session.pages.filter((p) => !ids.includes(p.id));
     ids.forEach((pid) => { state.selected.delete(pid); state.splits.delete(pid); });
     renderPages();
+    await loadSessions();
+    if (res.extra) {
+      state.session = null;
+      state.pages = [];
+      renderPages();
+      toast("Vorgang gelöscht", "ok");
+    }
   } catch (err) {
     toast(`Löschen fehlgeschlagen: ${err.message}`, "error");
   }
@@ -669,31 +720,35 @@ async function exportDocument(doc, target, card) {
 async function exportSelection() {
   const ids = currentPageIds();
   if (!ids.length) { toast("Keine Seiten im Vorgang", "info"); return; }
-  const target = state.exportTarget;
-  if (!target) { toast("Kein Archiv eingerichtet – Zahnrad oben rechts", "info", 6000); return; }
+  const targets = [...state.exportTargets];
+  if (!targets.length) { toast("Kein Archiv eingerichtet – Einstellungen", "info", 6000); return; }
   const btn = $("#btn-export");
   btn.disabled = true;
-  const label = state.targets.find((t) => t.id === target)?.label || target;
-  try {
-    const res = await api.call("/api/export/pages", {
-      method: "POST", body: JSON.stringify({ page_ids: ids, target }),
-    });
-    if (res.status === "accepted") {
-      toast(`${res.pages} Seite${res.pages === 1 ? "" : "n"} nach ${label} übertragen`, "ok", 6000);
-      ids.forEach((pid) => {
-        const page = state.pages.find((p) => p.id === pid);
-        if (page) page.exported = 1;
+  const done = [];
+  const failed = [];
+  for (const target of targets) {
+    const label = (settingsState.targets || []).find((t) => t.id === target)?.label || target;
+    try {
+      const res = await api.call("/api/export/pages", {
+        method: "POST", body: JSON.stringify({ page_ids: ids, target }),
       });
-      renderPages();
-    } else {
-      toast(`${label}: ${res.message || res.status}`, "error", 8000);
+      if (res.status === "accepted") done.push(label);
+      else failed.push(`${label}: ${res.message || res.status}`);
+    } catch (err) {
+      failed.push(`${label}: ${err.message}`);
     }
-  } catch (err) {
-    toast(`Export fehlgeschlagen: ${err.message}`, "error");
-  } finally {
-    btn.disabled = false;
-    updateToolbar();
   }
+  if (done.length) {
+    toast(`${ids.length} Seite${ids.length === 1 ? "" : "n"} nach ${done.join(", ")} übertragen`, "ok", 6000);
+    ids.forEach((pid) => {
+      const page = state.pages.find((p) => p.id === pid);
+      if (page) page.exported = 1;
+    });
+    renderPages();
+  }
+  if (failed.length) toast(failed.join(" · "), "error", 8000);
+  btn.disabled = false;
+  updateToolbar();
 }
 $("#btn-export").addEventListener("click", exportSelection);
 
@@ -1086,39 +1141,39 @@ function fillSettings(data) {
 
 function renderExportTargets() {
   const targets = settingsState.targets || [];
-  const menu = $("#target-menu-list");
-  const btn = $("#btn-target");
+  const menu = $("#export-menu");
+  const caret = $("#btn-export-menu");
+  if (!menu || !caret) return;
   menu.innerHTML = "";
 
+  const saved = JSON.parse(localStorage.getItem("abzug-targets") || "[]");
+  state.exportTargets = new Set(
+    Array.isArray(saved) ? saved.filter((id) => targets.some((t) => t.id === id)) : [],
+  );
+  if (!state.exportTargets.size) targets.slice(0, 1).forEach((t) => state.exportTargets.add(t.id));
+
+  caret.disabled = targets.length === 0;
   if (!targets.length) {
-    btn.disabled = true;
-    state.exportTarget = "";
-    $("#target-label").textContent = "kein Archiv";
+    const empty = document.createElement("p");
+    empty.className = "menu-empty";
+    empty.textContent = "Kein Archiv eingerichtet";
+    menu.append(empty);
     updateToolbar();
     return;
   }
-
-  btn.disabled = false;
-  const saved = localStorage.getItem("abzug-target");
-  const valid = targets.some((t) => t.id === saved);
-  state.exportTarget = valid ? saved : targets[0].id;
-  $("#target-label").textContent = targets.find((t) => t.id === state.exportTarget).label;
 
   targets.forEach((t) => {
     const item = document.createElement("button");
     item.type = "button";
     item.className = "menu-item";
-    item.dataset.active = String(t.id === state.exportTarget);
+    item.dataset.active = String(state.exportTargets.has(t.id));
     item.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>${t.label}</span>`;
     item.addEventListener("click", () => {
-      state.exportTarget = t.id;
-      localStorage.setItem("abzug-target", t.id);
-      $("#target-label").textContent = t.label;
-      menu.hidden = true;
-      btn.setAttribute("aria-expanded", "false");
-      $$("#target-menu-list .menu-item").forEach((m) => {
-        m.dataset.active = String(m === item);
-      });
+      // Mehrfachauswahl: das Menue bleibt offen.
+      if (state.exportTargets.has(t.id)) state.exportTargets.delete(t.id);
+      else state.exportTargets.add(t.id);
+      item.dataset.active = String(state.exportTargets.has(t.id));
+      localStorage.setItem("abzug-targets", JSON.stringify([...state.exportTargets]));
       updateToolbar();
     });
     menu.append(item);
@@ -1126,19 +1181,25 @@ function renderExportTargets() {
   updateToolbar();
 }
 
-$("#btn-target").addEventListener("click", (ev) => {
+$("#btn-export-menu").addEventListener("click", (ev) => {
   ev.stopPropagation();
-  if ($("#btn-target").disabled) return;
-  const menu = $("#target-menu-list");
+  const menu = $("#export-menu");
+  if ($("#btn-export-menu").disabled) return;
   menu.hidden = !menu.hidden;
-  $("#btn-target").setAttribute("aria-expanded", String(!menu.hidden));
-  if (!menu.hidden) { pushLayer(closeAllMenus); placeMenu(menu); requestAnimationFrame(() => placeMenu(menu)); }
+  $("#btn-export-menu").setAttribute("aria-expanded", String(!menu.hidden));
+  if (!menu.hidden) {
+    pushLayer(closeAllMenus);
+    placeMenu(menu);
+    requestAnimationFrame(() => placeMenu(menu));
+  }
 });
 
 document.addEventListener("click", (ev) => {
-  if (!ev.target.closest("#target-menu")) {
-    $("#target-menu-list").hidden = true;
-    $("#btn-target").setAttribute("aria-expanded", "false");
+  if (!ev.target.closest("#export-split")) {
+    const m = $("#export-menu");
+    if (m) m.hidden = true;
+    const c = $("#btn-export-menu");
+    if (c) c.setAttribute("aria-expanded", "false");
   }
 });
 

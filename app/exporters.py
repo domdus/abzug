@@ -31,7 +31,9 @@ def _get(name: str, env: str) -> str:
     return _cfg.get(name) or os.environ.get(env, "")
 
 
-def _multipart(field: str, path: Path, extra: dict[str, str]) -> tuple[bytes, str]:
+def _multipart(
+    field: str, path: Path, extra: dict[str, str], filename: str | None = None
+) -> tuple[bytes, str]:
     boundary = "----abzug" + uuid.uuid4().hex
     mime = mimetypes.guess_type(path.name)[0] or "application/pdf"
     parts: list[bytes] = []
@@ -42,7 +44,7 @@ def _multipart(field: str, path: Path, extra: dict[str, str]) -> tuple[bytes, st
         )
     parts.append(
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"; "
-        f"filename=\"{path.name}\"\r\nContent-Type: {mime}\r\n\r\n".encode()
+        f"filename=\"{filename or path.name}\"\r\nContent-Type: {mime}\r\n\r\n".encode()
     )
     parts.append(path.read_bytes())
     parts.append(f"\r\n--{boundary}--\r\n".encode())
@@ -83,7 +85,7 @@ def targets() -> dict[str, dict]:
 
 def upload_paperless(pdf: Path, title: str) -> tuple[str, str]:
     base = _get("paperless_url", "PAPERLESS_URL").rstrip("/")
-    body, ctype = _multipart("document", pdf, {"title": title})
+    body, ctype = _multipart("document", pdf, {"title": title}, filename=f"{title}.pdf")
     status, text = _post(
         f"{base}/api/documents/post_document/",
         body,
@@ -110,7 +112,7 @@ def upload_paperless(pdf: Path, title: str) -> tuple[str, str]:
 def upload_papra(pdf: Path, title: str) -> tuple[str, str]:
     base = _get("papra_url", "PAPRA_URL").rstrip("/")
     org = _get("papra_org_id", "PAPRA_ORG_ID")
-    body, ctype = _multipart("file", pdf, {"name": title})
+    body, ctype = _multipart("file", pdf, {"name": title}, filename=f"{title}.pdf")
     status, text = _post(
         f"{base}/api/organizations/{org}/documents",
         body,
