@@ -1771,7 +1771,7 @@ dialog:not([open]) { display: none; }
 }
 .control-button:hover { border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); }
 .control-button .chevron { width: 14px; height: 14px; opacity: .55; }
-.field-menu .device-menu { min-width: 100%; width: 100%; }
+.field-menu .device-menu { min-width: 100%; width: auto; }
 .field-menu .menu-item { font-size: .84rem; }
 
 /* ============================================================ Feinschliff 18 */
@@ -1799,4 +1799,48 @@ dialog:not([open]) { display: none; }
 .lang-block { grid-template-columns: 130px minmax(0, 1fr); }
 .lang-block > .lang-menu { grid-column: 2; }
 .lang-menu { position: relative; width: 100%; }
-.lang-menu .device-menu { width: 100%; }
+.lang-menu .device-menu { width: auto; }/* ============================================================ Feinschliff 20 */
+/* Auswahlfelder: Text einzeilig, notfalls mit Auslassungspunkten */
+.control-button > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.field-menu .menu-item span,
+.lang-menu .menu-item span { white-space: nowrap; }
+.field-menu .device-menu,
+.lang-menu .device-menu { width: auto; }
+
+/* Einstellungen: Blocktitel deutlich von den Feldlabels unterscheiden */
+#settings-dialog .block-title,
+#settings-dialog legend.label {
+  color: var(--color-foreground);
+  font-weight: 650;
+  font-size: .82rem;
+  letter-spacing: .02em;
+  text-transform: none;
+  padding: 0 0 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--color-border);
+  float: none;
+  width: 100%;
+}
+#settings-dialog label.label,
+#settings-dialog .label:not(legend) {
+  color: var(--color-muted-foreground);
+  font-weight: 500;
+  font-size: .74rem;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+/* Scanbereich: mehr Luft zwischen Einzug-Block und Auflösung/Farbe */
+@media (min-width: 821px) {
+  #scan-fields { row-gap: 20px; column-gap: 14px; }
+  #scan-fields .source-field { margin-bottom: 18px; }
+}
+@media (max-width: 820px) {
+  #scan-fields .source-field { margin-bottom: 14px; }
+}

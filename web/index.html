@@ -269,7 +269,8 @@
   <span><kbd>D</kbd> Download</span>
   <span><kbd>R</kbd> Drehen</span>
   <span><kbd>Entf</kbd> Löschen</span>
-  <span><kbd>A</kbd> Alle auswählen</span>
+  <span><kbd>A</kbd> Anhängen / neuer Vorgang</span>
+  <span><kbd>Strg</kbd>+<kbd>A</kbd> Alle auswählen</span>
   <span><kbd>Esc</kbd> Auswahl aufheben</span>
   <span><kbd>Strg</kbd> + Mausrad: Vorschaugröße</span>
   <button id="btn-shortcuts-2" class="link-btn" type="button">Alle anzeigen</button>
@@ -285,7 +286,8 @@
     <div><dt><kbd>D</kbd></dt><dd>Ausgewählte Seiten als PDF herunterladen</dd></div>
     <div><dt><kbd>R</kbd></dt><dd>Auswahl um 90° drehen</dd></div>
     <div><dt><kbd>Entf</kbd></dt><dd>Auswahl löschen</dd></div>
-    <div><dt><kbd>A</kbd></dt><dd>Alle Seiten auswählen</dd></div>
+    <div><dt><kbd>A</kbd></dt><dd>Scan-Modus wechseln und scannen</dd></div>
+    <div><dt><kbd>Strg</kbd>+<kbd>A</kbd></dt><dd>Alle Seiten auswählen</dd></div>
     <div><dt><kbd>Esc</kbd></dt><dd>Auswahl aufheben</dd></div>
     <div><dt><kbd>Strg</kbd>+Klick</dt><dd>Einzeln hinzufügen oder entfernen</dd></div>
     <div><dt><kbd>Shift</kbd>+Klick</dt><dd>Bereich ab der letzten Auswahl</dd></div>
@@ -348,8 +350,8 @@
 
   <form id="settings-form" class="settings-grid">
     <div class="field archive-block design-block lang-block">
-      <span class="label">Sprache</span>
-      <div class="lang-menu mark-menu" id="lang-menu">
+      <div class="block-title">Sprache</div>
+      <div class="lang-menu field-menu mark-menu" id="lang-menu">
         <button id="btn-lang" class="control control-button" type="button"
                 aria-haspopup="menu" aria-expanded="false">
           <span id="lang-label">Deutsch</span>
@@ -360,7 +362,7 @@
     </div>
 
     <div class="field archive-block design-block">
-      <span class="label">Design</span>
+      <div class="block-title">Design</div>
       <div class="segmented theme-switch" role="radiogroup" aria-label="Design">
         <label class="seg">
           <input type="radio" name="theme" value="auto" checked>

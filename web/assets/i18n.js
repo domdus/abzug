@@ -224,6 +224,8 @@
     "+Klick": "+click",
     "+Rad": "+wheel",
     "Vorschaugröße statt Browser-Zoom": "preview size instead of browser zoom",
+    "Anhängen / neuer Vorgang": "append / new batch",
+    "Scan-Modus wechseln und scannen": "switch scan mode and scan",
     "alle Seiten": "all pages",
 
     // Fußzeile / Status
@@ -464,6 +466,8 @@
     "+Klick": "+clic",
     "+Rad": "+rotellina",
     "Vorschaugröße statt Browser-Zoom": "dimensione anteprima invece dello zoom",
+    "Anhängen / neuer Vorgang": "aggiungi / nuovo lotto",
+    "Scan-Modus wechseln und scannen": "cambia modalità e scansiona",
     "alle Seiten": "tutte le pagine",
     "Gerät": "Dispositivo",
     "Drucker": "Stampante",
@@ -699,6 +703,8 @@
     "+Klick": "+clic",
     "+Rad": "+rueda",
     "Vorschaugröße statt Browser-Zoom": "tamaño de vista previa en vez de zoom",
+    "Anhängen / neuer Vorgang": "añadir / lote nuevo",
+    "Scan-Modus wechseln und scannen": "cambiar el modo y escanear",
     "alle Seiten": "todas las páginas",
     "Gerät": "Dispositivo",
     "Drucker": "Impresora",
@@ -934,6 +940,8 @@
     "+Klick": "+clic",
     "+Rad": "+molette",
     "Vorschaugröße statt Browser-Zoom": "taille de l'aperçu au lieu du zoom",
+    "Anhängen / neuer Vorgang": "ajouter / nouveau lot",
+    "Scan-Modus wechseln und scannen": "changer de mode et numériser",
     "alle Seiten": "toutes les pages",
     "Gerät": "Appareil",
     "Drucker": "Imprimante",
@@ -1162,7 +1170,7 @@
   }
 
   window.ABZUG_I18N = { t: translate, setLang, get lang() { return lang || detect(); }, SUPPORTED, labels: {
-    de: "Deutsch", en: "English", it: "Italiano", es: "Español", fr: "Français",
+    de: "🇩🇪 Deutsch", en: "🇬🇧 English", it: "🇮🇹 Italiano", es: "🇪🇸 Español", fr: "🇫🇷 Français",
   } };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

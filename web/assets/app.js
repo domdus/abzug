@@ -269,9 +269,9 @@ function renderSessions() {
         renderSessions();
         return;
       }
-      // Einfacher Klick: oeffnen, aber Anker und Auswahl mitfuehren,
-      // damit Shift danach einen Bereich ab hier aufzieht.
-      state.sessionsSelected = new Set([s.id]);
+      // Einfacher Klick: nur oeffnen. Keine Markierung, keine Checkbox –
+      // markiert wird mit Strg/Shift oder langem Druck.
+      state.sessionsSelected.clear();
       state.sessionAnchor = s.id;
       openSession(s.id);
       if (mqMobile.matches) closeDrawer();
@@ -1916,11 +1916,17 @@ function placeMenu(menu) {
   if (top + mh > vh - 8) top = Math.max(8, anchor.top - mh - 6);
   const field = menu.parentElement.classList.contains("field-menu");
   if (field) {
-    // Auswahlfeld: exakt unter dem Knopf, gleiche Breite.
+    // Auswahlfeld: direkt unter dem Knopf, mindestens dessen Breite,
+    // breiter nur wenn ein Eintrag sonst umbrechen würde.
+    // Breite erst freigeben, damit die Einträge ihre natürliche Breite zeigen.
+    menu.style.width = "max-content";
+    menu.style.minWidth = "0px";
+    const natural = Math.ceil(menu.getBoundingClientRect().width);
+    const need = Math.max(Math.round(anchor.width), natural);
     menu.style.left = `${Math.round(anchor.left)}px`;
     menu.style.top = `${Math.round(anchor.bottom + 4)}px`;
-    menu.style.width = `${Math.round(anchor.width)}px`;
-    menu.style.minWidth = `${Math.round(anchor.width)}px`;
+    menu.style.width = `${need}px`;
+    menu.style.minWidth = `${need}px`;
   } else {
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
