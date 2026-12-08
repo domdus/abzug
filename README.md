@@ -1,172 +1,178 @@
 # abzug
 
-Web-Oberfläche für netzwerkfähige Scanner (eSCL/AirScan über SANE). Gebaut für einen
-Ablauf, der in bestehenden Web-Scannern fehlt: **Stapel einlegen → scannen → Seiten trennen
-→ mehrere PDFs → ins Archiv**.
+**Stapel rein, Dokumente raus.** Ein Web-Interface für Dokumentenscanner, das große
+Papierstapel in wenigen Minuten zu sauber getrennten PDFs macht — und sie direkt in
+Paperless-ngx oder Papra ablegt.
 
-Läuft als ein systemd-Dienst in einem Debian-LXC. Kein Docker, keine Datenbankinstallation,
-kein JavaScript-Build, keine Python-Pakete außer dem, was Debian mitbringt.
+![abzug am Desktop](docs/screenshot-desktop.png)
 
-![Abzug Oberfläche](docs/screenshot.png)
+## Das Problem
 
-## Warum
+Wer Unterlagen digitalisiert, kennt die Kette: scannen, Datei suchen, Blätter einzeln
+sortieren, PDFs zuschneiden, umbenennen, ins Archiv schieben. Bei einem Stapel von
+50 Blättern ist das kein Scan mehr, sondern eine halbe Stunde Dateiverwaltung. Die
+mitgelieferten Werkzeuge der Hersteller liefern meist ein PDF pro Scanvorgang — ohne
+Bezug zu den Dokumenten, die eigentlich darin stecken.
 
-Ein Stapel Papier ist selten ein Dokument. Wer zehn Rechnungen einlegt, will am Ende zehn
-PDFs – nicht eine 20-seitige Datei. Abzug zeigt die gescannten Seiten als Vorschau, du setzt
-Trennstriche, und jedes Segment wird ein eigenes Dokument mit eigenem Namen und eigenem
-Status beim Export.
+## Die Lösung
 
-## Funktionsumfang
+abzug scannt den ganzen Stapel in einem Zug und lässt dich die Dokumente danach im
+Browser **aufteilen, statt sie neu zu scannen**:
 
-- Scan aus **Flachbett, Einzug oder Einzug beidseitig**; 150–600 dpi, Farbe oder Graustufen
-- Seiten erscheinen **während** des Scans in der Oberfläche
-- Seiten drehen (verlustfrei als PDF-`/Rotate`), löschen (weich – die Datei bleibt liegen)
-- **Trenner** zwischen Seiten: jedes Segment wird ein Dokument
-- Dokumente umbenennen, als PDF ansehen oder herunterladen
-- **Ausgewählte Seiten direkt exportieren** (Taste `E`) nach **Paperless-ngx** oder **Papra**
-- Archiv-Zugang wird **in der Oberfläche** eingerichtet (Adresse, Token, Organisation),
-  inklusive „Verbindung testen"; Tokens liegen in SQLite, nicht in der Konfigurationsdatei
-- Vorschaugröße S/M/L/XL, gemerkt im Browser
-- Rückseiten aus dem Zwei-Pass-Einzug werden automatisch um 180° gedreht (abschaltbar)
+1. **Scannen** — Einzug, Flachbett oder beidseitig, mit gespeicherten Einstellungen.
+2. **Trennen** — zwischen zwei Seiten klicken, schon beginnt ein neues Dokument.
+3. **Ansehen** — alle Seiten als Vorschau, drehen, löschen, sortieren.
+4. **Exportieren** — an ein oder mehrere Archive, jedes Dokument einzeln.
+   Oder alles als PDF bzw. ZIP herunterladen.
+
+Der Unterschied zu klassischen Scan-Tools: der Scanner läuft genau einmal, die
+Sortierung passiert danach am Bildschirm — auf dem Desktop und auf dem Handy.
+
+| Handy | Menü |
+|---|---|
+| ![abzug auf dem Handy](docs/screenshot-mobile.png) | ![Menü](docs/screenshot-mobile-menu.png) |
+
+## Funktionen
+
+- **Stapelverarbeitung**: scannt, bis der Einzug leer ist — ohne Seitenlimit und ohne
+  Wiederholungsversuche auf leeren Einzug.
+- **Beidseitig**: Rückseiten aus dem Zwei-Pass-Einzug werden automatisch gedreht.
+- **Anhängen**: weitere Seiten an einen offenen Vorgang scannen, wenn der Stapel für
+  einen Durchgang zu dick war.
+- **Sortieren**: erst alle Vorderseiten, Stapel umdrehen, dann alle Rückseiten —
+  abzug verschränkt beide zu 1 vorne, 1 hinten, 2 vorne …
+- **Trenner**: beliebig viele Dokumente pro Vorgang, jederzeit änderbar.
+- **Mehrere Archive**: Paperless-ngx und/oder Papra, parallel, pro Export wählbar.
+- **Rückgängig**: die letzten zehn Änderungen, auch nach einem Neustart.
+- **Mehrere Scanner**: Geräte werden in der Oberfläche angelegt, nicht im Code.
+- **Mobil bedienbar**: eigenes Layout mit Schubladenmenü, ohne Tastatur.
+- **Ohne Build-Kette**: Vanilla JS, eine SQLite-Datei, ein systemd-Dienst.
+
+## Installation
+
+Voraussetzungen: ein Rechner oder Container im selben Netz wie der Scanner, Python 3.11+,
+`sane-utils`, `sane-airscan`. Der Scanner muss eSCL/AirScan sprechen — die meisten
+Epson-, Brother-, Canon- und HP-Geräte mit WLAN tun das.
+
+```bash
+git clone https://github.com/momentum24111/abzug.git
+cd abzug
+sudo bash deploy/install.sh
+```
+
+Der Installer legt den Dienst `abzug.service` an, kopiert die Anwendung nach `/opt/abzug`,
+die Daten nach `/var/lib/abzug` und startet das Web-Interface auf Port **8080**. Ein
+Reverse Proxy (Caddy, nginx) davor ist empfohlen.
+
+Danach im Browser öffnen, oben rechts auf **Einstellungen**:
+
+- **Scanner**: Adresse `https://<IP-des-Druckers>/eSCL/` eintragen, Verbindung testen.
+- **Paperless-ngx**: Adresse und API-Token.
+- **Papra**: Adresse, Organisations-ID und Token.
+
+Beide Archive sind optional; mindestens eines für den Export.
+
+### Wichtig für den Betrieb
+
+`deploy/abzug.service` enthält `RestrictAddressFamilies=… AF_NETLINK`. Ohne diese
+Adressfamilie findet sane-airscan den Scanner nicht, und jeder Scan endet mit
+„Error during device I/O" — nur im Dienst, nie auf der Kommandozeile.
+
+Für Stapel ausschließlich das `airscan:`-Backend verwenden: das `escl:`-Backend
+desselben Geräts liefert nach der ersten Seite „out of documents".
+
+## Bedienung
+
+| Taste | Wirkung |
+|---|---|
+| `S` | Scannen (im eingestellten Modus) |
+| `A` | Modus wechseln — neuer Vorgang ⇄ anhängen — und sofort scannen |
+| `Strg`+`A` | alle Seiten markieren |
+| `R` | Auswahl drehen |
+| `Entf` | Auswahl löschen |
+| `E` | Auswahl exportieren |
+| `D` | Auswahl herunterladen |
+| `U` | markierte Seiten zu einem Dokument zusammenfügen |
+| `Esc` | Auswahl aufheben |
+| `Strg`+Mausrad | Vorschaugröße ändern |
+
+Markieren funktioniert wie im Datei-Explorer: Klick, `Strg`+Klick, `Shift`+Klick.
+Auf dem Handy löst langes Drücken den Markiermodus aus, ein zweites langes Drücken
+zieht den Bereich auf.
 
 ## Architektur
 
 ```
-Browser (Vanilla JS, kein Build-Schritt)
-  │  JSON, JPEG, PDF
-FastAPI / uvicorn (1 Worker)
-  ├─ scanner.py    scanimage --batch  → ein JPEG je Seite
-  ├─ store.py      SQLite (WAL) + Dateien
-  ├─ pdf.py        JPEG → PDF (DCTDecode, Originalbytes, /Rotate)
-  └─ exporters.py  Paperless-ngx / Papra
-        │
-      SANE + sane-airscan → eSCL → Drucker
+Browser ──HTTP──► FastAPI (uvicorn) ──scanimage──► sane-airscan ──eSCL──► Scanner
+                        │
+                        ├── SQLite (/var/lib/abzug/abzug.db)
+                        ├── JPEG-Seiten (/var/lib/abzug/sessions/<id>/)
+                        └── HTTP ──► Paperless-ngx / Papra
 ```
 
 Bewusste Entscheidungen:
 
 | Entscheidung | Grund |
 |---|---|
-| `scanimage --batch` statt eigenem eSCL-Client | stabil, ADF/Duplex kommt vom Backend, ein Prozess je Scan |
-| JPEG unverändert als PDF-Objekt (`DCTDecode`) | kein Re-Encoding, PDF in Millisekunden, verlustfrei |
-| Drehung als PDF-`/Rotate` | Bilddaten bleiben unangetastet, kein Pillow/ImageMagick |
+| `scanimage --batch` statt eigenem eSCL-Client | stabil, ADF/Duplex kommt vom Backend |
+| JPEG unverändert als PDF-Objekt (`DCTDecode`) | kein Re-Encoding, PDF in Millisekunden |
+| Drehung als PDF-`/Rotate` | Bilddaten bleiben unangetastet, kein Pillow |
 | SQLite + Dateien | ein Prozess, kein Server, Backup ist ein `tar` |
-| Frontend ohne Framework | ~20 KB JS, keine Build-Kette, im Browser nachvollziehbar |
-| Weiches Löschen | ein Fehlklick zerstört keinen Scan |
-
-## Voraussetzungen
-
-- Debian 12/13 (oder vergleichbar) mit `python3`, `python3-fastapi`, `python3-uvicorn`,
-  `python3-pydantic`, `sane-utils`, `sane-airscan`
-- Netzwerkfähiger Scanner mit eSCL/AirScan (getestet mit Epson EcoTank ET-3950)
-
-## Installation
-
-```bash
-apt-get install -y python3-fastapi python3-uvicorn python3-pydantic sane-utils sane-airscan
-install -d /opt/abzug /var/lib/abzug/sessions
-cp -a app/*.py /opt/abzug/app/
-cp -a web/. /opt/abzug/web/
-install -m 0600 deploy/abzug.env.example /etc/abzug/abzug.env
-install -m 0644 deploy/abzug.service /etc/systemd/system/
-systemctl enable --now abzug
-```
-
-Danach `http://<host>:8080/` öffnen und im Zahnrad oben rechts das Archiv eintragen.
-
-## Deployment
-
-Der Weg ist **Repo → LXC**. Ausgeliefert wird immer der letzte Commit, nie das
-Arbeitsverzeichnis:
-
-```bash
-git commit -am "…"
-./deploy/deploy.sh
-```
-
-Das Skript packt per `git archive` den Stand von `HEAD`, schiebt ihn über den
-Proxmox-Host in den Container, ruft dort `deploy/install.sh` auf und prüft
-anschließend `/api/health`. Anpassbar über Umgebungsvariablen:
-
-| Variable | Standard | Bedeutung |
-|---|---|---|
-| `CTID` | `127` | Container-ID |
-| `PVE` | – (Pflicht) | SSH-Ziel des Proxmox-Hosts, z. B. `root@pve.local` |
-| `KEY` | `~/.ssh/id_ed25519` | SSH-Schlüssel |
-| `URL` | – | Adresse für die Abschlussprüfung, leer = keine Prüfung |
-
-`deploy/install.sh` ist eigenständig und idempotent: es installiert die
-Debian-Pakete, kopiert `app/` und `web/` nach `/opt/abzug`, legt die
-Konfiguration nur an, wenn sie fehlt, und startet den Dienst neu.
-
-## Scanner einrichten
-
-Gerät suchen und die **stabile** Kennung notieren:
-
-```bash
-scanimage -L
-```
-
-Bei Epson-Geräten liefert `scanimage -L` je nach Netzwerk wechselnde Namen. Deshalb den
-eSCL-Endpunkt fest eintragen:
-
-```ini
-# /etc/sane.d/airscan.conf
-[devices]
-"ET-3950" = https://192.168.1.50/eSCL/
-```
-
-Daraus wird die feste Kennung `airscan:e0:ET-3950`.
-
-> **Wichtig:** Das `escl:`-Backend desselben Geräts liefert nach der ersten Seite
-> „Document feeder out of documents" und bei Duplex nur die Vorderseite. Für Stapel
-> ausschließlich `airscan:` verwenden.
+| Frontend ohne Framework | ~30 KB JS, keine Build-Kette, im Browser nachvollziehbar |
+| Weiches Löschen | ein Fehlklick zerstört keinen Scan, Undo bleibt möglich |
 
 ## Konfiguration
 
-`/etc/abzug/abzug.env` (root, `0600`):
+`/etc/abzug/abzug.env` (root, `0600`) ist optional — die Oberfläche speichert alles in
+SQLite. Umgebungsvariablen sind nur Rückfall bzw. für Sonderfälle:
 
 | Variable | Bedeutung |
 |---|---|
-| `ABZUG_DEVICE` | fester SANE-Gerätename, z. B. `airscan:e0:ET-3950` |
 | `ABZUG_DATA` | Datenverzeichnis, Standard `/var/lib/abzug` |
-| `ABZUG_SCANNER_URL` | eSCL-Endpunkt für Statusabfrage und Aufwecken, z. B. `https://192.168.1.50/eSCL/` |
-| `ABZUG_WOL_MAC` | MAC-Adresse für Wake-on-LAN (optional) |
-| `ABZUG_DUPLEX_ROTATE_BACK` | `1` dreht jede zweite Seite bei Duplex um 180° (Standard) |
-| `ABZUG_TLS_INSECURE` | `1` erlaubt selbstsignierte Zertifikate am Archiv (nur eigenes Netz) |
-| `PAPERLESS_URL`, `PAPERLESS_TOKEN` | Rückfall, wenn nichts in der Oberfläche eingetragen ist |
+| `ABZUG_DUPLEX_ROTATE_BACK` | `1` dreht jede zweite Seite bei Duplex (Standard) |
+| `ABZUG_TLS_INSECURE` | `1` erlaubt selbstsignierte Zertifikate am Archiv |
+| `PAPERLESS_URL`, `PAPERLESS_TOKEN` | Rückfall, wenn nichts in der Oberfläche steht |
 | `PAPRA_URL`, `PAPRA_TOKEN`, `PAPRA_ORG_ID` | Rückfall für Papra |
 
 ## API
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| `POST` | `/api/scan` | Scan starten (`source`, `resolution`, `mode`, `max_pages`) |
-| `GET` | `/api/status` | Gerätezustand (`pwg:State`, ADF, offene Aufträge) |
-| `GET` | `/api/sessions/{id}` | Sitzung mit Seiten und Dokumenten |
+| `POST` | `/api/scan` | Scan starten (`source`, `resolution`, `mode`, `session_id`) |
+| `GET` | `/api/status` | Gerätezustand (`pwg:State`, offene Aufträge) |
+| `GET` | `/api/sessions/{id}` | Vorgang mit Seiten, Trennern und Splits |
 | `POST` | `/api/pages/{id}/rotate` | 90° drehen |
-| `DELETE` | `/api/pages/{id}` | Seite ausblenden |
-| `POST` | `/api/sessions/{id}/split` | Gruppen → Dokumente |
-| `GET` | `/api/documents/{id}/pdf` | PDF (`?download=1` als Download) |
-| `POST` | `/api/export/pages` | ausgewählte Seiten als ein PDF ins Archiv |
-| `GET`/`PUT` | `/api/settings` | Archiv-Ziele (Tokens werden nur als „hinterlegt" gemeldet) |
-| `POST` | `/api/settings/test` | Verbindung zum Archiv prüfen |
+| `DELETE` | `/api/pages/{id}` | Seite ausblenden (`?drop_session=1` löscht leeren Vorgang) |
+| `POST` | `/api/pages/merge` | markierte Seiten zusammenfügen |
+| `POST` | `/api/sessions/{id}/sort` | Zwei Durchgänge verschränken |
+| `POST` | `/api/sessions/{id}/splits` | Trenner setzen/entfernen |
+| `GET` | `/api/pages/pdf?ids=…` | PDF oder ZIP je nach Trennern |
+| `POST` | `/api/export/pages` | Seiten/Dokumente ins Archiv |
+| `GET` | `/api/history` | letzte zehn Änderungen |
+| `POST` | `/api/history/{id}/undo` | Änderung rückgängig machen |
+| `GET`/`PUT` | `/api/settings` | Archiv-Ziele (Tokens werden nie zurückgegeben) |
 
 ## Export-Status
 
-Ein HTTP-Erfolg ist noch kein Dokument. Abzug unterscheidet:
+Ein HTTP-Erfolg ist noch kein Dokument. abzug unterscheidet:
 
-- `accepted` – Ziel hat übernommen (Paperless: Task-UUID, Papra: Dokument-ID)
-- `error` – Ziel hat abgelehnt
-- `unknown` – Antwort unklar (Timeout, unerwartetes Format) → **nicht** blind erneut senden
+- `accepted` — Ziel hat übernommen (Paperless: Task-UUID, Papra: Dokument-ID)
+- `error` — Ziel hat abgelehnt
+- `unknown` — Antwort unklar → **nicht** blind erneut senden
 
-## Grenzen
+## Status
 
-- Ein Scan gleichzeitig (die Hardware kann nicht mehr)
-- Keine Benutzerverwaltung, keine Anmeldung – für ein vertrauenswürdiges LAN gedacht
-- Kein automatisches Zuschneiden oder Entzerren, keine Texterkennung (macht das Archiv)
-- Barcode-Trennblätter und eigene Mehrfach-Uploads stehen noch auf der Liste
+Version 1.0.0 — im täglichen Einsatz mit einem Epson ET-3950 (Einzug, Flachbett,
+Duplex). Andere eSCL-Geräte sollten ebenso laufen; Rückmeldungen sind willkommen.
+
+Bekannte Grenzen:
+
+- Nur SANE. Geräte ohne eSCL (reine Windows-Treiber) laufen nicht.
+- Sortieren setzt zwei vollständige Durchgänge mit gerader Seitenzahl voraus.
+- Löschungen bleiben zehn Schritte lang wiederherstellbar; danach werden die Dateien
+  derzeit nicht automatisch entfernt.
+- Kein automatisches Zuschneiden, keine OCR — das übernimmt das Archiv.
 
 ## Lizenz
 
-MIT – siehe [LICENSE](LICENSE).
+MIT — siehe [LICENSE](LICENSE).

@@ -1017,10 +1017,18 @@ function setScanBusy(busy) {
   const btn = $("#btn-scan");
   btn.classList.toggle("is-busy", busy);
   btn.disabled = busy;
-  btn.querySelector(".scan-ico").hidden = busy;
-  btn.querySelector(".spinner").hidden = !busy;
+  const icon = btn.querySelector(".scan-ico");
+  const spin = btn.querySelector(".spinner");
+  if (busy) {
+    icon.setAttribute("hidden", "");
+    spin.removeAttribute("hidden");
+  } else {
+    icon.removeAttribute("hidden");
+    spin.setAttribute("hidden", "");
+  }
   const modeBtn = $("#btn-scan-mode");
   if (modeBtn) modeBtn.disabled = busy;
+  $("#scan-split").classList.toggle("is-busy", busy);
 }
 
 /* ------------------------------------------------------------------ Geräte */
@@ -1440,17 +1448,26 @@ document.addEventListener("keydown", (ev) => {
   }
   if (ev.key === "?") { openShortcuts(); return; }
   const key = ev.key.toLowerCase();
+  if (key === "a" && (ev.ctrlKey || ev.metaKey)) {
+    ev.preventDefault();
+    state.selected = new Set(state.pages.map((p) => p.id));
+    state.pageMark = true;
+    renderPages();
+    return;
+  }
+  if (key === "a") {
+    // A: anderen Scan-Modus waehlen und direkt losscannen
+    ev.preventDefault();
+    applyScanMode(state.scanMode === "append" ? "new" : "append");
+    $("#scan-form").requestSubmit();
+    return;
+  }
   if (key === "s") { ev.preventDefault(); $("#scan-form").requestSubmit(); }
   else if (key === "e") { ev.preventDefault(); exportSelection(); }
   else if (key === "d") { ev.preventDefault(); $("#btn-download").click(); }
   else if (key === "r") { [...state.selected].forEach((pid) => rotatePage(pid)); }
   else if (key === "u") { ev.preventDefault(); mergeSelection(); }
-  else if (key === "a") {
-    ev.preventDefault();
-    state.selected = new Set(state.pages.map((p) => p.id));
-    state.pageMark = true;
-    renderPages();
-  } else if (ev.key === "Delete") {
+  else if (ev.key === "Delete") {
     if (state.selected.size) deletePages([...state.selected]);
   }
 });

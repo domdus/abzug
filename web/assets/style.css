@@ -1784,3 +1784,24 @@ dialog:not([open]) { display: none; }
 .control-button .chevron { width: 14px; height: 14px; opacity: .55; }
 .field-menu .device-menu { min-width: 100%; width: 100%; }
 .field-menu .menu-item { font-size: .84rem; }
+
+/* ============================================================ Feinschliff 18 */
+/* Waehrend des Scans: Knopf und Pfeil bleiben dunkelblau, Schleife weiss */
+#scan-split.is-busy #btn-scan,
+#scan-split.is-busy #btn-scan:disabled,
+#scan-split.is-busy #btn-scan-mode,
+#scan-split.is-busy #btn-scan-mode:disabled {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #fff;
+  opacity: 1;
+}
+#scan-split.is-busy #btn-scan .spinner {
+  border-color: rgb(255 255 255 / .35);
+  border-top-color: #fff;
+}
+
+/* Animation der Schleifen nicht von der Bewegungs-Einstellung abschalten */
+@media (prefers-reduced-motion: reduce) {
+  .spinner, .status-toast .ring { animation-duration: .8s !important; }
+}

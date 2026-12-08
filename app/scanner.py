@@ -405,6 +405,11 @@ def scan(
         if last["pages"] > 0:
             last["attempts"] = attempt
             return last
+        # Ein leerer Einzug ist kein Fehler: der Stapel ist durch. Kein zweiter
+        # Versuch, kein Warten, kein Aufwecken.
+        if last.get("empty_feeder"):
+            last["attempts"] = attempt
+            return last
         if stop is not None and stop.is_set():
             break
 

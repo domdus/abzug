@@ -33,7 +33,7 @@ WEB_DIR = Path(__file__).parent.parent / "web"
 
 store = Store(DATA_DIR / "abzug.db", DATA_DIR / "sessions")
 exporters.configure(store.all_settings())
-app = FastAPI(title="Abzug", version="0.1.0")
+app = FastAPI(title="Abzug", version="1.0.0")
 
 _scan_lock = threading.Lock()
 _scan_state = {"running": False, "session": None}
@@ -99,9 +99,8 @@ def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int)
             store.set_session(
                 sid,
                 "error",
-                "Keine Seite gescannt: Der Einzug hat kein Blatt gegriffen. Papier "
-                "einlegen, am Drucker einmal 'Kopieren' wählen und dann 'Erneut "
-                "versuchen'.",
+                "Keine Seite gescannt: Der Einzug war leer. Papier einlegen und "
+                "erneut scannen.",
             )
         else:
             store.set_session(sid, "done", f"{result['pages']} Seite(n)")
