@@ -39,6 +39,13 @@ CREATE TABLE IF NOT EXISTS documents (
     page_ids    TEXT NOT NULL,
     created     REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS history (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts       REAL NOT NULL,
+    kind     TEXT NOT NULL,
+    label    TEXT NOT NULL,
+    payload  TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS splits (
     session_id  TEXT NOT NULL,
     page_id     INTEGER NOT NULL,
@@ -73,6 +80,9 @@ class Store:
                 con.execute("ALTER TABLE pages ADD COLUMN exported INTEGER NOT NULL DEFAULT 0")
             if "exported_at" not in cols:
                 con.execute("ALTER TABLE pages ADD COLUMN exported_at REAL")
+            scols = {r["name"] for r in con.execute("PRAGMA table_info(sessions)")}
+            if "deleted" not in scols:
+                con.execute("ALTER TABLE sessions ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
 
     def _conn(self) -> sqlite3.Connection:
         con = sqlite3.connect(self.db_path, timeout=15)
@@ -162,7 +172,7 @@ class Store:
                     "  AND p.deleted=0) AS page_count,"
                     " (SELECT COUNT(*) FROM pages p WHERE p.session_id=s.id"
                     "  AND p.deleted=0 AND p.exported=1) AS exported_count"
-                    " FROM sessions s"
+                    " FROM sessions s WHERE COALESCE(s.deleted,0)=0"
                     " ORDER BY s.created DESC LIMIT ?",
                     (limit,),
                 )
@@ -242,6 +252,54 @@ class Store:
         """Soft delete: the file stays on disk until the session is purged."""
         with self._lock, self._conn() as con:
             con.execute("UPDATE pages SET deleted=1 WHERE id=?", (pid,))
+
+    def restore_pages(self, ids: list[int]) -> None:
+        if not ids:
+            return
+        marks = ",".join("?" * len(ids))
+        with self._lock, self._conn() as con:
+            con.execute(f"UPDATE pages SET deleted=0 WHERE id IN ({marks})", ids)
+
+    def delete_session_soft(self, sid: str) -> None:
+        with self._lock, self._conn() as con:
+            con.execute("UPDATE sessions SET deleted=1 WHERE id=?", (sid,))
+
+    def restore_session(self, sid: str) -> None:
+        with self._lock, self._conn() as con:
+            con.execute("UPDATE sessions SET deleted=0 WHERE id=?", (sid,))
+
+    # -- undo -----------------------------------------------------------------
+    def push_history(self, kind: str, label: str, payload: dict, keep: int = 10) -> int:
+        with self._lock, self._conn() as con:
+            cur = con.execute(
+                "INSERT INTO history (ts, kind, label, payload) VALUES (?,?,?,?)",
+                (time.time(), kind, label, json.dumps(payload)),
+            )
+            hid = int(cur.lastrowid or 0)
+            con.execute(
+                "DELETE FROM history WHERE id NOT IN"
+                " (SELECT id FROM history ORDER BY id DESC LIMIT ?)",
+                (keep,),
+            )
+            return hid
+
+    def list_history(self, limit: int = 10) -> list[dict]:
+        with self._conn() as con:
+            rows = [dict(r) for r in con.execute(
+                "SELECT * FROM history ORDER BY id DESC LIMIT ?", (limit,))]
+        for row in rows:
+            row["payload"] = json.loads(row["payload"])
+        return rows
+
+    def pop_history(self, hid: int) -> dict | None:
+        with self._lock, self._conn() as con:
+            row = con.execute("SELECT * FROM history WHERE id=?", (hid,)).fetchone()
+            if not row:
+                return None
+            con.execute("DELETE FROM history WHERE id=?", (hid,))
+        item = dict(row)
+        item["payload"] = json.loads(item["payload"])
+        return item
 
     def reorder(self, sid: str, ordered_ids: list[int]) -> None:
         with self._lock, self._conn() as con:

@@ -1654,3 +1654,65 @@ dialog:not([open]) { display: none; }
   text-overflow: clip;
   white-space: nowrap;
 }
+
+/* ============================================================ Feinschliff 15 */
+/* Scan-Knopf mit Ziel-Auswahl */
+.scan-split { position: relative; display: flex; align-items: stretch; gap: 0; }
+.scan-split #btn-scan { border-radius: var(--radius) 0 0 var(--radius); flex: 1 1 auto; }
+.scan-split .caret {
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: 0 8px;
+  border-left: 1px solid rgb(255 255 255 / .35);
+}
+.scan-split .caret .ico { width: 16px; height: 16px; }
+.scan-split .menu-item[data-active="true"] .ico { opacity: 1; color: var(--color-accent); }
+.scan-split .menu-item .ico { opacity: 0; }
+
+/* Ladeschleife im Scan-Knopf, gleiche Breite wie das Symbol */
+.spinner {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / .35);
+  border-top-color: #fff;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+#btn-scan.is-busy { cursor: progress; }
+#btn-scan.is-busy kbd { opacity: .5; }
+
+/* Statuspunkt: nur der Punkt, links vom Drucker */
+.device-status { order: -1; margin: 0 8px 0 0; padding: 0; border: 0; }
+#device-status-text { display: none; }
+.device-pill .device-main { padding-left: 12px; }
+
+/* Benachrichtigungen fahren ein und aus */
+.toast {
+  transform: translateY(12px) scale(.98);
+  opacity: 0;
+  transition: transform .22s cubic-bezier(.4, 0, .2, 1), opacity .22s ease;
+}
+.toast[data-in="true"] { transform: none; opacity: 1; }
+.status-toast { align-items: flex-start; }
+.status-toast .txt { flex: 1 1 auto; }
+.status-toast .toast-close {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: .7;
+  cursor: pointer;
+  padding: 0;
+  margin-left: 6px;
+}
+.status-toast .toast-close .ico { width: 14px; height: 14px; }
+.status-toast[data-kind="running"] .toast-ico { animation: spin .9s linear infinite; }
+.status-toast[data-kind="done"] .toast-ico { color: #16a34a; }
+
+/* Rückgängig-Menü */
+.undo-menu { display: inline-flex; }
+#undo-menu-list { min-width: 240px; }
+#undo-menu-list .menu-item { align-items: flex-start; }
+#undo-menu-list .menu-item .ico { opacity: 1; color: var(--color-muted-foreground); margin-top: 2px; }
+#undo-menu-list .menu-item span { display: flex; flex-direction: column; gap: 2px; }
+#undo-menu-list .menu-item small { color: var(--color-muted-foreground); font-size: .7rem; }

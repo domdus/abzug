@@ -263,7 +263,12 @@ def start_scan(payload: dict = Body(...)) -> dict:
         # Kein Seitenlimit mehr in der Oberflaeche: gescannt wird, bis der
         # Einzug leer meldet. Die Obergrenze ist nur ein Schutz.
         max_pages = 200
-        sid = store.create_session(source, resolution, mode)
+        target_sid = str(payload.get("session_id") or "").strip()
+        if target_sid and store.get_session(target_sid):
+            sid = target_sid
+            store.set_session(sid, "running", None)
+        else:
+            sid = store.create_session(source, resolution, mode)
         _scan_state = {"running": True, "session": sid}
     threading.Thread(
         target=_run_scan, args=(sid, source, resolution, mode, max_pages), daemon=True
@@ -284,7 +289,10 @@ def delete_sessions(payload: dict = Body(...)) -> dict:
     busy = _scan_state["session"]
     if busy in ids:
         raise HTTPException(409, "Ein laufender Scan kann nicht gelöscht werden")
-    return {"deleted": store.delete_sessions(ids)}
+    for sid in ids:
+        store.delete_session_soft(sid)
+        store.push_history("session_delete", "Vorgang gelöscht", {"sid": sid, "page_ids": []})
+    return {"deleted": len(ids)}
 
 
 def _split_groups(sid: str, page_ids: list[int]) -> list[list[int]]:
@@ -313,8 +321,62 @@ def set_split(sid: str, payload: dict = Body(...)) -> dict:
     pid = int(payload.get("page_id", 0))
     if not store.get_page(pid):
         raise HTTPException(404, "Seite nicht gefunden")
-    store.set_split(sid, pid, bool(payload.get("active", True)))
+    active = bool(payload.get("active", True))
+    store.set_split(sid, pid, active)
+    store.push_history(
+        "split_add" if active else "split_remove",
+        "Trenner gesetzt" if active else "Trenner entfernt",
+        {"sid": sid, "page_ids": [pid]},
+    )
     return {"splits": store.get_splits(sid)}
+
+
+@app.get("/api/history")
+def history() -> dict:
+    return {"items": store.list_history(10)}
+
+
+@app.post("/api/history/{hid}/undo")
+def undo(hid: int) -> dict:
+    item = store.pop_history(hid)
+    if not item:
+        raise HTTPException(404, "Änderung nicht mehr vorhanden")
+    kind = item["kind"]
+    data = item["payload"]
+    sid = data.get("sid")
+    if kind == "page_delete":
+        store.restore_pages(data.get("page_ids", []))
+        if sid:
+            store.restore_session(sid)
+    elif kind == "session_delete":
+        if sid:
+            store.restore_session(sid)
+    elif kind == "split_add":
+        store.set_split(sid, data["page_ids"][0], False)
+    elif kind == "split_remove":
+        store.set_split(sid, data["page_ids"][0], True)
+    elif kind == "reorder":
+        store.reorder(sid, data["before"])
+    return {"ok": True, "kind": kind, "items": store.list_history(10)}
+
+
+@app.post("/api/sessions/{sid}/sort")
+def sort_session(sid: str, payload: dict = Body(...)) -> dict:
+    """Zwei Durchlaeufe (Vorderseiten, dann Rueckseiten) verschraenken."""
+    sess = store.get_session(sid)
+    if not sess:
+        raise HTTPException(404, "Vorgang nicht gefunden")
+    ids = [p["id"] for p in sess["pages"]]
+    if len(ids) < 2 or len(ids) % 2:
+        raise HTTPException(400, "Sortieren braucht eine gerade Anzahl Seiten")
+    half = len(ids) // 2
+    fronts, backs = ids[:half], list(reversed(ids[half:]))
+    new_order = [pid for pair in zip(fronts, backs) for pid in pair]
+    store.push_history(
+        "reorder", "Seiten sortiert", {"sid": sid, "before": ids},
+    )
+    store.reorder(sid, new_order)
+    return {"pages": new_order}
 
 
 @app.post("/api/pages/merge")
@@ -335,6 +397,7 @@ def merge_pages(payload: dict = Body(...)) -> dict:
     rest = [p for p in order if p not in ids]
     at = order.index(chosen[0])
     new_order = rest[:at] + chosen + rest[at:]
+    store.push_history("reorder", "Seiten zusammengefügt", {"sid": sid, "before": order})
     store.reorder_pages(sid, new_order)
 
     with store._lock, store._conn() as con:  # noqa: SLF001 - single process
@@ -454,11 +517,17 @@ def delete_page(pid: int, drop_session: int = 0) -> dict:
         raise HTTPException(404, "Seite nicht gefunden")
     sid = page["session_id"]
     store.delete_page(pid)
+    store.push_history(
+        "page_delete", "Seite gelöscht", {"sid": sid, "page_ids": [pid]},
+    )
     removed = False
     if drop_session:
         sess = store.get_session(sid)
         if sess and not any(p["id"] for p in sess["pages"]):
-            store.delete_sessions([sid])
+            store.delete_session_soft(sid)
+            store.push_history(
+                "session_delete", "Vorgang gelöscht", {"sid": sid, "page_ids": []},
+            )
             removed = True
     return {"ok": True, "session_deleted": removed}
 

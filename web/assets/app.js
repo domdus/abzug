@@ -20,6 +20,8 @@ const state = {
   swallowClicks: 0,
   splits: new Set(),
   targets: [],
+  scanMode: 'new',
+  scanning: false,
   exportTargets: new Set(),
   devices: [],
   activeDevice: "",
@@ -52,12 +54,46 @@ function toast(message, kind = "info", ms = 4200) {
 
 const STATUS_LABEL = { idle: "Bereit", running: "Scan läuft", done: "Fertig", error: "Fehler" };
 
+/* Eine einzige Statusmeldung, die ihren Inhalt wechselt statt sich zu stapeln. */
+let statusToastEl = null;
+let statusToastTimer = null;
+
+function statusToast(kind, text, sticky = false) {
+  if (!statusToastEl) {
+    statusToastEl = document.createElement("div");
+    statusToastEl.className = "toast status-toast";
+    statusToastEl.innerHTML = '<svg class="ico toast-ico" aria-hidden="true"><use href="#i-loader"/></svg>'
+      + '<span class="txt"></span><button class="toast-close" type="button" aria-label="Schließen">'
+      + '<svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>';
+    $("#toasts").append(statusToastEl);
+    requestAnimationFrame(() => { statusToastEl.dataset.in = "true"; });
+    statusToastEl.querySelector(".toast-close").addEventListener("click", () => hideStatusToast());
+  }
+  statusToastEl.dataset.kind = kind;
+  statusToastEl.querySelector(".txt").textContent = text;
+  statusToastEl.querySelector("use").setAttribute("href",
+    kind === "error" ? "#i-triangle-alert" : kind === "running" ? "#i-loader" : "#i-check");
+  statusToastEl.querySelector(".toast-close").hidden = !sticky;
+  clearTimeout(statusToastTimer);
+  if (!sticky) {
+    statusToastTimer = setTimeout(() => hideStatusToast(), kind === "done" ? 3500 : 8000);
+  }
+}
+
+function hideStatusToast() {
+  if (!statusToastEl) return;
+  clearTimeout(statusToastTimer);
+  const el = statusToastEl;
+  statusToastEl = null;
+  el.dataset.in = "false";
+  setTimeout(() => el.remove(), 260);
+}
+
 function setStatus(kind, text) {
   const box = $("#device-status");
   if (!box) return;
   box.dataset.state = kind;
-  const label = $("#device-status-text");
-  if (label) label.textContent = text || STATUS_LABEL[kind] || "";
+  if (text) statusToast(kind, text, kind === "error");
 }
 
 /* ------------------------------------------------------------------ Dialog */
@@ -340,6 +376,7 @@ $("#btn-session-trash").addEventListener("click", async () => {
     state.sessionMark = false;
     await loadSessions();
     renderSessions();
+    loadUndoMenu();
     toast(`${ids.length} Vorgang${ids.length === 1 ? "" : "e"} gelöscht`, "ok");
   } catch (err) {
     toast(`Löschen fehlgeschlagen: ${err.message}`, "error");
@@ -412,6 +449,7 @@ function renderPages() {
           state.session.splits = res.splits;
           state.splits = new Set(res.splits);
           renderPages();
+          loadUndoMenu();
         } catch (err) {
           toast(`Trenner nicht gespeichert: ${err.message}`, "error");
         }
@@ -532,6 +570,7 @@ async function mergeSelection() {
     await api.call("/api/pages/merge", { method: "POST", body: JSON.stringify({ ids }) });
     const keep = state.session.id;
     await openSession(keep);
+    loadUndoMenu();
     toast(`${ids.length} Seiten zu einem Dokument verbunden`, "ok");
   } catch (err) {
     toast(`Zusammenfügen fehlgeschlagen: ${err.message}`, "error");
@@ -556,6 +595,8 @@ function updateToolbar() {
   if (caret) caret.disabled = (settingsState.targets || []).length === 0;
   const merge = $("#btn-merge");
   if (merge) merge.disabled = n < 2;
+  const sort = $("#btn-sort");
+  if (sort) sort.disabled = total < 2 || total % 2 !== 0;
   $("#selection-info").textContent = n ? `${n} ausgewählt` : (total ? "alle Seiten" : "");
   $("#btn-download span").textContent = n ? `Download (${n})` : "Download";
   const exportLabel = $("#btn-export span");
@@ -641,6 +682,7 @@ async function deletePages(ids) {
     ids.forEach((pid) => { state.selected.delete(pid); state.splits.delete(pid); });
     renderPages();
     await loadSessions();
+    loadUndoMenu();
     if (res.extra) {
       state.session = null;
       state.pages = [];
@@ -782,6 +824,8 @@ async function splitDocumentsUnused() {
 }
 
 $("#btn-merge").addEventListener("click", mergeSelection);
+const sortBtn = $("#btn-sort");
+if (sortBtn) sortBtn.addEventListener("click", sortPages);
 
 /* ------------------------------------------------------------------ Sitzung laden */
 async function openSession(sid) {
@@ -835,13 +879,16 @@ function startPolling(sid) {
       if (!data.busy) {
         stopPolling();
         refreshDevicePill();
+        setScanBusy(false);
         if (data.status === "error") {
-          setStatus("error", "Scan fehlgeschlagen");
-          toast(data.message || "Scan fehlgeschlagen", "error", 9000);
+          setStatus("error", null);
+          statusToast("error", data.message || "Scan fehlgeschlagen", true);
         } else {
-          setStatus("done", `${data.pages.length} Seite(n) gescannt`);
+          setStatus("idle", null);
+          statusToast("done", `Scan fertig – ${data.pages.length} Seite${data.pages.length === 1 ? "" : "n"}`);
         }
         loadSessions();
+        loadUndoMenu();
       }
     } catch {
       stopPolling();
@@ -860,26 +907,36 @@ $("#scan-form").addEventListener("submit", async (ev) => {
   }
   const form = new FormData(ev.currentTarget);
   const btn = $("#btn-scan");
-  btn.disabled = true;
+  setScanBusy(true);
   setStatus("running", "Scan wird gestartet …");
   try {
+    const payload = {
+      source: form.get("source"),
+      resolution: Number(form.get("resolution")),
+      mode: form.get("mode"),
+    };
+    if (state.scanMode === "append" && state.session) payload.session_id = state.session.id;
     const { session: sid } = await api.call("/api/scan", {
-      method: "POST",
-      body: JSON.stringify({
-        source: form.get("source"),
-        resolution: Number(form.get("resolution")),
-        mode: form.get("mode"),
-      }),
+      method: "POST", body: JSON.stringify(payload),
     });
     await loadSessions();
     await openSession(sid);
   } catch (err) {
-    setStatus("error", "Start fehlgeschlagen");
-    toast(err.message, "error");
-  } finally {
-    btn.disabled = false;
+    setStatus("error", err.message);
+    setScanBusy(false);
   }
 });
+
+function setScanBusy(busy) {
+  state.scanning = busy;
+  const btn = $("#btn-scan");
+  btn.classList.toggle("is-busy", busy);
+  btn.disabled = busy;
+  btn.querySelector(".scan-ico").hidden = busy;
+  btn.querySelector(".spinner").hidden = !busy;
+  const modeBtn = $("#btn-scan-mode");
+  if (modeBtn) modeBtn.disabled = busy;
+}
 
 /* ------------------------------------------------------------------ Geräte */
 async function loadDevices() {
@@ -1313,6 +1370,125 @@ document.addEventListener("keydown", (ev) => {
   }
 });
 
+/* ------------------------------------------------------------------ Scan-Ziel */
+function applyScanMode(mode) {
+  state.scanMode = mode === "append" ? "append" : "new";
+  localStorage.setItem("abzug-scan-mode", state.scanMode);
+  const label = $(".scan-label");
+  if (label) label.textContent = state.scanMode === "append" ? "Anhängen" : "Scannen";
+  $$("#scan-mode-menu .menu-item").forEach((item) => {
+    item.dataset.active = String(item.dataset.mode === state.scanMode);
+  });
+}
+
+$("#btn-scan-mode").addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  const menu = $("#scan-mode-menu");
+  menu.hidden = !menu.hidden;
+  $("#btn-scan-mode").setAttribute("aria-expanded", String(!menu.hidden));
+  if (!menu.hidden) {
+    pushLayer(closeAllMenus);
+    placeMenu(menu);
+    requestAnimationFrame(() => placeMenu(menu));
+  }
+});
+
+$$("#scan-mode-menu .menu-item").forEach((item) => {
+  item.addEventListener("click", () => {
+    applyScanMode(item.dataset.mode);
+    $("#scan-mode-menu").hidden = true;
+    $("#btn-scan-mode").setAttribute("aria-expanded", "false");
+  });
+});
+
+document.addEventListener("click", (ev) => {
+  if (!ev.target.closest("#scan-split")) {
+    $("#scan-mode-menu").hidden = true;
+    $("#btn-scan-mode").setAttribute("aria-expanded", "false");
+  }
+});
+
+/* ------------------------------------------------------------------ Sortieren */
+async function sortPages() {
+  if (!state.session) return;
+  const count = state.pages.length;
+  if (count < 2 || count % 2) {
+    toast("Sortieren braucht eine gerade Anzahl Seiten", "info", 6000);
+    return;
+  }
+  const ok = await confirmDialog(
+    "Seiten sortieren?",
+    `Die ersten ${count / 2} Seiten gelten als Vorderseiten, die übrigen als `
+      + "Rückseiten in umgekehrter Reihenfolge. Daraus wird 1 vorne, 1 hinten, "
+      + "2 vorne, 2 hinten und so weiter.",
+    "Sortieren",
+  );
+  if (!ok) return;
+  try {
+    await api.call(`/api/sessions/${state.session.id}/sort`, { method: "POST", body: "{}" });
+    await openSession(state.session.id);
+    loadUndoMenu();
+    toast("Seiten sortiert", "ok");
+  } catch (err) {
+    toast(`Sortieren fehlgeschlagen: ${err.message}`, "error");
+  }
+}
+
+/* ------------------------------------------------------------------ Rückgängig */
+async function loadUndoMenu() {
+  try {
+    const { items } = await api.call("/api/history");
+    const menu = $("#undo-menu-list");
+    menu.innerHTML = "";
+    $("#btn-undo").disabled = items.length === 0;
+    if (!items.length) {
+      menu.innerHTML = '<p class="menu-empty">Keine Änderungen</p>';
+      return;
+    }
+    items.forEach((item) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "menu-item";
+      btn.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-rotate-ccw"/></svg>`
+        + `<span>${item.label}<small>${timeAgo(item.ts)}</small></span>`;
+      btn.addEventListener("click", async () => {
+        menu.hidden = true;
+        try {
+          await api.call(`/api/history/${item.id}/undo`, { method: "POST", body: "{}" });
+          await loadSessions();
+          if (state.session) await openSession(state.session.id);
+          await loadUndoMenu();
+          toast("Rückgängig gemacht", "ok");
+        } catch (err) {
+          toast(`Rückgängig fehlgeschlagen: ${err.message}`, "error");
+        }
+      });
+      menu.append(btn);
+    });
+  } catch (err) {
+    console.warn(err);
+  }
+}
+
+$("#btn-undo").addEventListener("click", async (ev) => {
+  ev.stopPropagation();
+  const menu = $("#undo-menu-list");
+  menu.hidden = !menu.hidden;
+  $("#btn-undo").setAttribute("aria-expanded", String(!menu.hidden));
+  if (!menu.hidden) {
+    pushLayer(closeAllMenus);
+    placeMenu(menu);
+    requestAnimationFrame(() => placeMenu(menu));
+  }
+});
+
+document.addEventListener("click", (ev) => {
+  if (!ev.target.closest("#undo-menu")) {
+    $("#undo-menu-list").hidden = true;
+    $("#btn-undo").setAttribute("aria-expanded", "false");
+  }
+});
+
 /* ------------------------------------------------------------------ Mobil */
 const mqMobile = window.matchMedia("(max-width: 820px)");
 const NODES = {
@@ -1660,6 +1836,8 @@ $$("dialog").forEach((dlg) => {
 /* ------------------------------------------------------------------ Start */
 (async function boot() {
   applyLayout();
+  applyScanMode(localStorage.getItem("abzug-scan-mode") || "new");
+  loadUndoMenu();
   // Ein Wachposten im Verlauf: damit die Zurueck-Taste zuerst hier landet
   // und wir sie abfangen koennen, statt die Seite zu verlassen.
   if (!history.state || history.state.abzug === undefined) {

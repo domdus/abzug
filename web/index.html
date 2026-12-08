@@ -41,6 +41,13 @@
       </button>
       <div id="device-menu" class="device-menu" role="menu" hidden></div>
     </div>
+    <div class="mark-menu undo-menu" id="undo-menu">
+      <button id="btn-undo" class="icon-btn" type="button" aria-haspopup="menu" aria-expanded="false"
+              title="Rückgängig" aria-label="Letzte Änderungen rückgängig machen" disabled>
+        <svg class="ico" aria-hidden="true"><use href="#i-rotate-ccw"/></svg>
+      </button>
+      <div id="undo-menu-list" class="device-menu" role="menu" hidden></div>
+    </div>
     <button id="btn-settings" class="btn btn-ghost btn-settings" title="Einstellungen" aria-label="Einstellungen">
       <svg class="ico" aria-hidden="true"><use href="#i-settings-2"/></svg>
       <span class="btn-label">Einstellungen</span>
@@ -100,11 +107,28 @@
       </div>
       </div>
 
-      <button id="btn-scan" class="btn btn-primary btn-lg" type="submit">
-        <svg class="ico" aria-hidden="true"><use href="#i-scan-line"/></svg>
-        <span>Scannen</span>
-        <kbd>S</kbd>
-      </button>
+      <div class="scan-split" id="scan-split">
+        <button id="btn-scan" class="btn btn-primary btn-lg" type="submit">
+          <svg class="ico scan-ico" aria-hidden="true"><use href="#i-scan-line"/></svg>
+          <span class="spinner" hidden aria-hidden="true"></span>
+          <span class="scan-label">Scannen</span>
+          <kbd>S</kbd>
+        </button>
+        <button id="btn-scan-mode" class="btn btn-primary btn-lg caret" type="button"
+                aria-haspopup="menu" aria-expanded="false" aria-label="Scan-Ziel wählen">
+          <svg class="ico" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+        </button>
+        <div id="scan-mode-menu" class="device-menu" role="menu" hidden>
+          <button class="menu-item" type="button" data-mode="new">
+            <svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>
+            <span>Neuer Vorgang</span>
+          </button>
+          <button class="menu-item" type="button" data-mode="append">
+            <svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>
+            <span>An offenen Vorgang anhängen</span>
+          </button>
+        </div>
+      </div>
 
     </form>
 
@@ -174,6 +198,9 @@
           <svg class="ico" aria-hidden="true"><use href="#i-refresh-cw"/></svg> Erneut versuchen
         </button>
 
+        <button id="btn-sort" class="btn" disabled>
+          <svg class="ico" aria-hidden="true"><use href="#i-split"/></svg> Sortieren
+        </button>
         <button id="btn-merge" class="btn" disabled>
           <svg class="ico" aria-hidden="true"><use href="#i-merge"/></svg> Zusammenfügen <kbd>U</kbd>
         </button>
