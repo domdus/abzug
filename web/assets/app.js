@@ -518,7 +518,7 @@ $("#btn-mark").addEventListener("click", (ev) => {
   const menu = $("#mark-menu-list");
   menu.hidden = !menu.hidden;
   $("#btn-mark").setAttribute("aria-expanded", String(!menu.hidden));
-  if (!menu.hidden) { pushLayer(closeAllMenus); requestAnimationFrame(() => placeMenu(menu)); }
+  if (!menu.hidden) { pushLayer(closeAllMenus); placeMenu(menu); requestAnimationFrame(() => placeMenu(menu)); }
 });
 
 $$("#mark-menu-list .menu-item").forEach((btn) => {
@@ -912,7 +912,7 @@ $("#btn-device-menu").addEventListener("click", (ev) => {
   const menu = $("#device-menu");
   menu.hidden = !menu.hidden;
   $("#btn-device-menu").setAttribute("aria-expanded", String(!menu.hidden));
-  if (!menu.hidden) { pushLayer(closeAllMenus); requestAnimationFrame(() => placeMenu(menu)); }
+  if (!menu.hidden) { pushLayer(closeAllMenus); placeMenu(menu); requestAnimationFrame(() => placeMenu(menu)); }
 });
 $("#btn-device-edit").addEventListener("click", openDeviceDialog);
 
@@ -1115,7 +1115,7 @@ $("#btn-target").addEventListener("click", (ev) => {
   const menu = $("#target-menu-list");
   menu.hidden = !menu.hidden;
   $("#btn-target").setAttribute("aria-expanded", String(!menu.hidden));
-  if (!menu.hidden) { pushLayer(closeAllMenus); requestAnimationFrame(() => placeMenu(menu)); }
+  if (!menu.hidden) { pushLayer(closeAllMenus); placeMenu(menu); requestAnimationFrame(() => placeMenu(menu)); }
 });
 
 document.addEventListener("click", (ev) => {
@@ -1466,7 +1466,7 @@ $("#btn-more").addEventListener("click", (ev) => {
   const menu = $("#more-menu-list");
   menu.hidden = !menu.hidden;
   $("#btn-more").setAttribute("aria-expanded", String(!menu.hidden));
-  if (!menu.hidden) { pushLayer(closeAllMenus); requestAnimationFrame(() => placeMenu(menu)); }
+  if (!menu.hidden) { pushLayer(closeAllMenus); placeMenu(menu); requestAnimationFrame(() => placeMenu(menu)); }
 });
 
 $$("#more-menu-list .menu-item").forEach((item) => {
@@ -1490,24 +1490,20 @@ document.addEventListener("click", (ev) => {
 
 /* ------------------------------------------------------------------ Menues */
 function placeMenu(menu) {
-  menu.style.left = "";
-  menu.style.right = "";
-  menu.style.top = "";
-  menu.style.bottom = "";
-  const r = menu.getBoundingClientRect();
+  const anchor = menu.parentElement.getBoundingClientRect();
   const vw = document.documentElement.clientWidth;
   const vh = document.documentElement.clientHeight;
-  if (r.left < 8) {
-    menu.style.left = "8px";
-    menu.style.right = "auto";
-  } else if (r.right > vw - 8) {
-    menu.style.left = "auto";
-    menu.style.right = "8px";
-  }
-  if (r.bottom > vh - 8) {
-    menu.style.top = "auto";
-    menu.style.bottom = "calc(100% + 6px)";
-  }
+  menu.style.position = "fixed";
+  menu.style.right = "auto";
+  menu.style.bottom = "auto";
+  const mw = Math.min(menu.offsetWidth || 220, vw - 16);
+  const mh = menu.offsetHeight || 200;
+  const left = Math.min(Math.max(8, anchor.left), Math.max(8, vw - mw - 8));
+  let top = anchor.bottom + 6;
+  if (top + mh > vh - 8) top = Math.max(8, anchor.top - mh - 6);
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+  menu.style.minWidth = `${Math.min(220, mw)}px`;
 }
 
 function showMenu(menu) {

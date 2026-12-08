@@ -1403,7 +1403,10 @@ dialog:not([open]) { display: none; }
 
 /* Dialoge: volle Breite nutzen, Labels links, Felder rechts */
 @media (min-width: 721px) {
-  .dialog-wide { width: min(940px, 92vw); }
+  .dialog-wide {
+    width: min(940px, 92vw);
+    max-width: min(940px, 92vw);
+  }
   .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .settings-grid > .archive-block:first-child { grid-column: 1 / -1; }
   .archive-block {
@@ -1415,7 +1418,9 @@ dialog:not([open]) { display: none; }
   .archive-block > legend,
   .archive-block > .settings-actions,
   .archive-block > .segmented { grid-column: 1 / -1; }
-  .archive-block > .label { margin: 0; }
+  .archive-block > .label { margin: 0; grid-column: 1; }
+  .archive-block > input,
+  .archive-block > select { grid-column: 2; }
 }
 
 /* Tastenkürzel-Dialog: gleiche Innenabstände wie die Einstellungen */
