@@ -347,6 +347,18 @@
   <h2>Einstellungen</h2>
 
   <form id="settings-form" class="settings-grid">
+    <div class="field archive-block design-block lang-block">
+      <span class="label">Sprache</span>
+      <div class="lang-menu mark-menu" id="lang-menu">
+        <button id="btn-lang" class="control control-button" type="button"
+                aria-haspopup="menu" aria-expanded="false">
+          <span id="lang-label">Deutsch</span>
+          <svg class="ico chevron" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+        </button>
+        <div id="lang-menu-list" class="device-menu" role="menu" hidden></div>
+      </div>
+    </div>
+
     <div class="field archive-block design-block">
       <span class="label">Design</span>
       <div class="segmented theme-switch" role="radiogroup" aria-label="Design">
@@ -401,6 +413,7 @@
 </dialog>
 
 <script src="/assets/icons.js"></script>
+<script src="/assets/i18n.js"></script>
 <script src="/assets/app.js"></script>
 </body>
 </html>

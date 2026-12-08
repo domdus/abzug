@@ -46,6 +46,9 @@ Sortierung passiert danach am Bildschirm — auf dem Desktop und auf dem Handy.
 - **Rückgängig**: die letzten zehn Änderungen, auch nach einem Neustart.
 - **Mehrere Scanner**: Geräte werden in der Oberfläche angelegt, nicht im Code.
 - **Mobil bedienbar**: eigenes Layout mit Schubladenmenü, ohne Tastatur.
+- **Fünf Sprachen**: Deutsch, English, Italiano, Español, Français — beim ersten
+  Start automatisch die Sprache des Browsers, jederzeit in den Einstellungen
+  umschaltbar. Die Oberfläche wechselt sofort, ohne Neuladen.
 - **Ohne Build-Kette**: Vanilla JS, eine SQLite-Datei, ein systemd-Dienst.
 
 ## Installation
@@ -160,9 +163,18 @@ Ein HTTP-Erfolg ist noch kein Dokument. abzug unterscheidet:
 - `error` — Ziel hat abgelehnt
 - `unknown` — Antwort unklar → **nicht** blind erneut senden
 
+## Sprachen
+
+Die Oberfläche ist vollständig übersetzt — Beschriftungen, Menüs, Dialoge,
+Fehlermeldungen und Statusmeldungen. Maßgeblich ist `web/assets/i18n.js`:
+
+- Schlüssel ist der deutsche Originaltext, fehlt eine Übersetzung bleibt Deutsch stehen.
+- Neue Sprache: Block in `S.<code>` ergänzen, Code in `SUPPORTED` eintragen.
+- Zahlen und Namen werden über Muster eingesetzt (`web/assets/i18n.js`, Abschnitt „Muster").
+
 ## Status
 
-Version 1.0.0 — im täglichen Einsatz mit einem Epson ET-3950 (Einzug, Flachbett,
+Version 1.1.0 — im täglichen Einsatz mit einem Epson ET-3950 (Einzug, Flachbett,
 Duplex). Andere eSCL-Geräte sollten ebenso laufen; Rückmeldungen sind willkommen.
 
 Bekannte Grenzen:

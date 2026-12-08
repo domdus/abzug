@@ -224,7 +224,8 @@ async function loadSessions() {
 }
 
 function sessionLabel(s) {
-  return new Date(s.created * 1000).toLocaleString("de-DE", {
+  const locale = (window.ABZUG_I18N && window.ABZUG_I18N.lang) || "de";
+  return new Date(s.created * 1000).toLocaleString(locale, {
     day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
   });
 }
@@ -567,8 +568,7 @@ async function mergeSelection() {
   if (!contiguous) {
     const ok = await confirmDialog(
       "Reihenfolge ändern?",
-      "Die markierten Seiten liegen nicht direkt hintereinander. Sie werden "
-        + "zusammengeschoben; die übrigen Seiten behalten ihre Reihenfolge.",
+      "Die markierten Seiten liegen nicht direkt hintereinander. Sie werden zusammengeschoben; die übrigen Seiten behalten ihre Reihenfolge.",
       "Zusammenfügen",
     );
     if (!ok) return;
@@ -964,22 +964,44 @@ function buildChoiceMenu(menuId, buttonId, labelId, items, current, onPick) {
     });
     menu.append(el);
   });
-  btn.addEventListener("click", (ev) => {
-    ev.stopPropagation();
-    menu.hidden = !menu.hidden;
-    btn.setAttribute("aria-expanded", String(!menu.hidden));
-    if (!menu.hidden) {
-      pushLayer(closeAllMenus);
-      placeMenu(menu);
-      requestAnimationFrame(() => placeMenu(menu));
-    }
+  if (btn.dataset.bound !== "1") {
+    btn.dataset.bound = "1";
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      menu.hidden = !menu.hidden;
+      btn.setAttribute("aria-expanded", String(!menu.hidden));
+      if (!menu.hidden) {
+        pushLayer(closeAllMenus);
+        placeMenu(menu);
+        requestAnimationFrame(() => placeMenu(menu));
+      }
+    });
+    document.addEventListener("click", (ev) => {
+      if (!ev.target.closest(`#${menuId}`) && !ev.target.closest(`#${buttonId}`)) {
+        menu.hidden = true;
+        btn.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+}
+
+/* Sprache: Liste der verfügbaren Sprachen, Auswahl wirkt sofort. */
+function initLanguageMenu() {
+  const i18n = window.ABZUG_I18N;
+  if (!i18n) return;
+  const items = i18n.SUPPORTED.map((code) => ({ value: code, label: i18n.labels[code] }));
+  $("#lang-label").textContent = i18n.labels[i18n.lang];
+  buildChoiceMenu("lang-menu-list", "btn-lang", "lang-label", items, i18n.lang, (value) => {
+    i18n.setLang(value);
+    $("#lang-label").textContent = i18n.labels[value];
+    initLanguageMenu();
   });
-  document.addEventListener("click", (ev) => {
-    if (!ev.target.closest(`#${menuId}`) && !ev.target.closest(`#${buttonId}`)) {
-      menu.hidden = true;
-      btn.setAttribute("aria-expanded", "false");
-    }
-  });
+  if (!document.__langBound) {
+    document.__langBound = true;
+    document.addEventListener("abzug:lang", () => {
+      $("#lang-label").textContent = window.ABZUG_I18N.labels[window.ABZUG_I18N.lang];
+    });
+  }
 }
 
 function saveScanSettings() {
@@ -1523,10 +1545,7 @@ async function sortPages() {
   }
   const ok = await confirmDialog(
     "Seiten sortieren?",
-    "Für Stapel mit zwei Durchläufen: erst alle Vorderseiten scannen, Stapel "
-      + "umdrehen, dann alle Rückseiten scannen. Diese Funktion ordnet die "
-      + `Seiten dann abwechselnd: 1 vorne, 1 hinten, 2 vorne, 2 hinten – bei `
-      + `${count} Seiten also ${count / 2} Blätter.`,
+    `Für Stapel mit zwei Durchläufen: erst alle Vorderseiten scannen, Stapel umdrehen, dann alle Rückseiten scannen. Diese Funktion ordnet die Seiten dann abwechselnd: 1 vorne, 1 hinten, 2 vorne, 2 hinten – bei ${count} Seiten also ${count / 2} Blätter.`,
     "Sortieren",
   );
   if (!ok) return;
@@ -1985,6 +2004,7 @@ $$("dialog").forEach((dlg) => {
 (async function boot() {
   applyLayout();
   applyScanSettings();
+  initLanguageMenu();
   applyScanMode(localStorage.getItem("abzug-scan-mode") || "new");
   loadUndoMenu();
   // Ein Wachposten im Verlauf: damit die Zurueck-Taste zuerst hier landet

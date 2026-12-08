@@ -33,7 +33,7 @@ WEB_DIR = Path(__file__).parent.parent / "web"
 
 store = Store(DATA_DIR / "abzug.db", DATA_DIR / "sessions")
 exporters.configure(store.all_settings())
-app = FastAPI(title="Abzug", version="1.0.0")
+app = FastAPI(title="Abzug", version="1.1.0")
 
 _scan_lock = threading.Lock()
 _scan_state = {"running": False, "session": None}

@@ -1794,3 +1794,9 @@ dialog:not([open]) { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .spinner, .status-toast .ring { animation-duration: .8s !important; }
 }
+/* ============================================================ Feinschliff 19 */
+/* Sprache im Einstellungsdialog: Label links, Auswahl rechts */
+.lang-block { grid-template-columns: 130px minmax(0, 1fr); }
+.lang-block > .lang-menu { grid-column: 2; }
+.lang-menu { position: relative; width: 100%; }
+.lang-menu .device-menu { width: 100%; }
