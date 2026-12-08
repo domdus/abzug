@@ -177,6 +177,7 @@ function renderSessions() {
       <span class="count">${s.page_count} S.</span>`;
 
     li.addEventListener("click", (ev) => {
+      if (state.longPress) { state.longPress = false; return; }
       const mods = { ctrl: ev.ctrlKey || ev.metaKey, shift: ev.shiftKey };
       const ids = state.sessions.map((x) => x.id);
       if (mods.shift && !state.sessionAnchor) {
@@ -217,16 +218,20 @@ function renderSessions() {
     li.addEventListener("pointerdown", (ev) => {
       if (ev.pointerType !== "touch") return;
       startLongPress(ev, () => {
-        // Wie Shift-Klick: Bereich ab dem zuletzt angetippten Vorgang.
         const ids = state.sessions.map((x) => x.id);
-        const anchor = state.sessionAnchor || (state.session ? state.session.id : null);
-        const res = applySelection(
-          state.sessionsSelected, anchor, ids, index,
-          { ctrl: false, shift: Boolean(anchor) }, true,
-        );
-        state.sessionsSelected = res.set;
-        state.sessionAnchor = res.anchor;
-        state.sessionMark = true;
+        if (state.sessionMark && state.sessionAnchor) {
+          // Zweiter Langdruck: Bereich ab dem Anker aufziehen.
+          const res = applySelection(
+            state.sessionsSelected, state.sessionAnchor, ids, index,
+            { ctrl: false, shift: true }, true,
+          );
+          state.sessionsSelected = res.set;
+          state.sessionAnchor = res.anchor;
+        } else {
+          state.sessionMark = true;
+          state.sessionsSelected = new Set([s.id]);
+          state.sessionAnchor = s.id;
+        }
         renderSessions();
       });
     });
@@ -238,6 +243,7 @@ function renderSessions() {
 
 function startLongPress(ev, action) {
   const timer = setTimeout(() => {
+    state.longPress = true;          // der folgende Klick wird geschluckt
     action();
     if (navigator.vibrate) navigator.vibrate(12);
   }, 420);
@@ -351,6 +357,7 @@ function renderPages() {
       </div>`;
 
     el.addEventListener("click", (ev) => {
+      if (state.longPress) { state.longPress = false; return; }
       if (ev.target.closest("[data-act]")) return;
       const mods = { ctrl: ev.ctrlKey || ev.metaKey, shift: ev.shiftKey };
       const ids = state.pages.map((p) => p.id);
@@ -363,13 +370,28 @@ function renderPages() {
     });
 
     el.addEventListener("pointerdown", (ev) => {
-      if (ev.pointerType === "touch") startLongPress(ev, () => {
-        state.pageMark = true;
-        state.selected = new Set([page.id]);
-        state.pageAnchor = page.id;
+      if (ev.pointerType !== "touch") return;
+      startLongPress(ev, () => {
+        const ids = state.pages.map((p) => p.id);
+        if (state.pageMark && state.pageAnchor) {
+          const res = applySelection(
+            state.selected, state.pageAnchor, ids, index,
+            { ctrl: false, shift: true }, true,
+          );
+          state.selected = res.set;
+          state.pageAnchor = res.anchor;
+        } else {
+          state.pageMark = true;
+          state.selected = new Set([page.id]);
+          state.pageAnchor = page.id;
+        }
+        state.pageHover.clear();
         renderPages();
       });
     });
+
+    // Langes Tippen soll nicht das Browser-Menue (Bild speichern/neuer Tab) oeffnen
+    el.addEventListener("contextmenu", (ev) => ev.preventDefault());
 
     el.addEventListener("mouseenter", () => {
       if (!shiftHeld() || state.pageAnchor == null) return;
@@ -424,6 +446,7 @@ $("#btn-mark").addEventListener("click", (ev) => {
   const menu = $("#mark-menu-list");
   menu.hidden = !menu.hidden;
   $("#btn-mark").setAttribute("aria-expanded", String(!menu.hidden));
+  if (!menu.hidden) pushLayer(closeAllMenus);
 });
 
 $$("#mark-menu-list .menu-item").forEach((btn) => {
@@ -816,6 +839,7 @@ $("#btn-device-menu").addEventListener("click", (ev) => {
   const menu = $("#device-menu");
   menu.hidden = !menu.hidden;
   $("#btn-device-menu").setAttribute("aria-expanded", String(!menu.hidden));
+  if (!menu.hidden) pushLayer(closeAllMenus);
 });
 $("#btn-device-edit").addEventListener("click", openDeviceDialog);
 
@@ -1005,6 +1029,7 @@ $("#btn-target").addEventListener("click", (ev) => {
   const menu = $("#target-menu-list");
   menu.hidden = !menu.hidden;
   $("#btn-target").setAttribute("aria-expanded", String(!menu.hidden));
+  if (!menu.hidden) pushLayer(closeAllMenus);
 });
 
 document.addEventListener("click", (ev) => {
@@ -1124,6 +1149,7 @@ document.addEventListener("keydown", (ev) => {
 /* ------------------------------------------------------------------ Mobil */
 const mqMobile = window.matchMedia("(max-width: 820px)");
 const NODES = {
+  sizes: { el: $(".size-switch"), home: null, before: null },
   pill: { el: $("#device-pill"), home: null, before: null },
   settings: { el: $("#btn-settings"), home: null, before: null },
   theme: { el: $("#btn-theme"), home: null, before: null },
@@ -1141,6 +1167,7 @@ function applyLayout() {
   if (mobile) {
     tools.append(NODES.pill.el, NODES.settings.el, NODES.theme.el);
     top.append(NODES.list.el);
+    $("#more-menu-list").prepend(NODES.sizes.el);
   } else {
     Object.values(NODES).forEach((n) => {
       if (n.before && n.before.parentElement === n.home) n.home.insertBefore(n.el, n.before);
@@ -1160,6 +1187,7 @@ function openDrawer() {
   });
   $("#btn-burger").setAttribute("aria-expanded", "true");
   document.body.classList.add("drawer-open");
+  pushLayer(closeDrawer);
 }
 
 function closeDrawer() {
@@ -1284,6 +1312,7 @@ $("#btn-more").addEventListener("click", (ev) => {
   const menu = $("#more-menu-list");
   menu.hidden = !menu.hidden;
   $("#btn-more").setAttribute("aria-expanded", String(!menu.hidden));
+  if (!menu.hidden) pushLayer(closeAllMenus);
 });
 
 $$("#more-menu-list .menu-item").forEach((item) => {
@@ -1304,9 +1333,60 @@ document.addEventListener("click", (ev) => {
   }
 });
 
+/* ------------------------------------------------------------------ Menues */
+function closeAllMenus() {
+  $$(".device-menu").forEach((m) => { m.hidden = true; });
+  $$("[aria-haspopup='menu']").forEach((b) => b.setAttribute("aria-expanded", "false"));
+}
+
+document.addEventListener("pointerdown", (ev) => {
+  const open = [...document.querySelectorAll(".device-menu")].find((m) => !m.hidden);
+  if (!open) return;
+  if (open.contains(ev.target) || ev.target.closest("[aria-haspopup='menu']")) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  closeAllMenus();
+}, true);
+
+/* ------------------------------------------------------------------ Zurueck-Taste */
+const layers = [];
+let lastBack = 0;
+
+function pushLayer(closeFn) {
+  layers.push(closeFn);
+  history.pushState({ abzug: layers.length }, "");
+}
+
+function dropLayer() {
+  const fn = layers.pop();
+  if (fn) closeFn_(fn);
+}
+
+function closeFn_(fn) {
+  try { fn(); } catch { /* Layer war schon zu */ }
+}
+
+window.addEventListener("popstate", () => {
+  if (layers.length) { dropLayer(); return; }
+  if (Date.now() - lastBack < 2500) {
+    lastBack = 0;
+    history.back();
+    return;
+  }
+  lastBack = Date.now();
+  toast("Nochmal zurück, um abzug zu verlassen", "info", 2500);
+  history.pushState({ abzug: 0 }, "");
+});
+
 /* ------------------------------------------------------------------ Start */
 (async function boot() {
   applyLayout();
+  // Ein Wachposten im Verlauf: damit die Zurueck-Taste zuerst hier landet
+  // und wir sie abfangen koennen, statt die Seite zu verlassen.
+  if (!history.state || history.state.abzug === undefined) {
+    history.replaceState({ abzug: "root" }, "");
+    history.pushState({ abzug: "guard" }, "");
+  }
   await loadTargets();
   await loadSettings();
   await loadDevices();

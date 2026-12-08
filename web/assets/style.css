@@ -1244,3 +1244,52 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
 #history.mark-mode .history-item .check,
 .history-item[data-marked="true"] .check { width: 24px; }
 .history-item .check input[type="checkbox"] { width: 18px; height: 18px; flex: 0 0 18px; }
+
+/* ============================================================ Feinschliff 5 */
+/* S/M/L/XL exakt mittig im Rahmen, gleiche Höhe für alle Knoepfe */
+.size-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 2px;
+}
+.size-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  min-width: 30px;
+  line-height: 1;
+  padding: 0 8px;
+}
+
+/* Langes Tippen soll kein Browser-Menü aufziehen */
+.pages, .page, .page img, .history, .history-item {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Groessenauswahl im Drei-Punkte-Menue */
+#more-menu-list .size-switch {
+  display: flex;
+  width: calc(100% - 12px);
+  margin: 4px 6px 6px;
+  justify-content: space-between;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+#more-menu-list .size-switch button {
+  flex: 1 1 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted-foreground);
+  font: inherit;
+  font-size: .8rem;
+  cursor: pointer;
+  border-radius: 6px;
+}
+#more-menu-list .size-switch button[aria-pressed="true"] {
+  background: var(--color-accent);
+  color: #fff;
+}
