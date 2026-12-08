@@ -989,17 +989,20 @@ function buildChoiceMenu(menuId, buttonId, labelId, items, current, onPick) {
 function initLanguageMenu() {
   const i18n = window.ABZUG_I18N;
   if (!i18n) return;
-  const items = i18n.SUPPORTED.map((code) => ({ value: code, label: i18n.labels[code] }));
-  $("#lang-label").textContent = i18n.labels[i18n.lang];
+  const items = i18n.SUPPORTED.map((code) => ({
+    value: code,
+    label: `${i18n.flag(code)}<span>${i18n.labels[code]}</span>`,
+  }));
+  $("#lang-label").innerHTML = `${i18n.flag(i18n.lang)}<span>${i18n.labels[i18n.lang]}</span>`;
   buildChoiceMenu("lang-menu-list", "btn-lang", "lang-label", items, i18n.lang, (value) => {
     i18n.setLang(value);
-    $("#lang-label").textContent = i18n.labels[value];
     initLanguageMenu();
   });
   if (!document.__langBound) {
     document.__langBound = true;
     document.addEventListener("abzug:lang", () => {
-      $("#lang-label").textContent = window.ABZUG_I18N.labels[window.ABZUG_I18N.lang];
+      const api = window.ABZUG_I18N;
+      $("#lang-label").innerHTML = `${api.flag(api.lang)}<span>${api.labels[api.lang]}</span>`;
     });
   }
 }

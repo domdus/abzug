@@ -1169,8 +1169,18 @@
     });
   }
 
-  window.ABZUG_I18N = { t: translate, setLang, get lang() { return lang || detect(); }, SUPPORTED, labels: {
-    de: "🇩🇪 Deutsch", en: "🇬🇧 English", it: "🇮🇹 Italiano", es: "🇪🇸 Español", fr: "🇫🇷 Français",
+  /* Flaggen als SVG: Emoji-Flaggen zeigen unter Windows nur "DE"/"IT". */
+  const FLAGS = {
+    de: '<svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="13.33" y="0" fill="#000"/><rect width="60" height="13.33" y="13.33" fill="#dd0000"/><rect width="60" height="13.33" y="26.66" fill="#ffce00"/></svg>',
+    en: '<svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0 60 40M60 0 0 40" stroke="#fff" stroke-width="8"/><path d="M0 0 60 40M60 0 0 40" stroke="#c8102e" stroke-width="4"/><path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="13"/><path d="M30 0v40M0 20h60" stroke="#c8102e" stroke-width="8"/></svg>',
+    it: '<svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#009246"/><rect width="20" height="40" x="20" fill="#fff"/><rect width="20" height="40" x="40" fill="#ce2b37"/></svg>',
+    es: '<svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#aa151b"/><rect width="60" height="20" y="10" fill="#f1bf00"/></svg>',
+    fr: '<svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#0055a4"/><rect width="20" height="40" x="20" fill="#fff"/><rect width="20" height="40" x="40" fill="#ef4135"/></svg>',
+  };
+
+  window.ABZUG_I18N = { t: translate, setLang, flag: (code) => FLAGS[code] || "",
+    get lang() { return lang || detect(); }, SUPPORTED, labels: {
+    de: "Deutsch", en: "English", it: "Italiano", es: "Español", fr: "Français",
   } };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
