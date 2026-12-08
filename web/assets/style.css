@@ -1814,7 +1814,6 @@ dialog:not([open]) { display: none; }
 .lang-menu .device-menu { width: auto; }
 
 /* Einstellungen: Blocktitel deutlich von den Feldlabels unterscheiden */
-#settings-dialog .block-title,
 #settings-dialog legend.label {
   color: var(--color-foreground);
   font-weight: 650;
@@ -1828,6 +1827,7 @@ dialog:not([open]) { display: none; }
   width: 100%;
 }
 #settings-dialog label.label,
+#settings-dialog .block-title,
 #settings-dialog .label:not(legend) {
   color: var(--color-muted-foreground);
   font-weight: 500;
@@ -1868,4 +1868,16 @@ dialog:not([open]) { display: none; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* ============================================================ Feinschliff 22 */
+/* Nur Gruppen (Paperless-ngx, Papra) sind Titel; Sprache und Design sind Labels */
+#settings-dialog .block-title {
+  border-bottom: 0;
+  padding-bottom: 0;
+  margin-bottom: 0;
+  color: var(--color-muted-foreground);
+  font-weight: 500;
+  font-size: .74rem;
+  letter-spacing: .04em;
+  text-transform: uppercase;
 }
