@@ -1375,3 +1375,15 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
     background: rgb(0 0 0 / .15);
   }
 }
+
+/* ============================================================ Menü: Dimmen ohne Rechteck */
+@media (max-width: 820px) {
+  /* Die Abdunklung kommt jetzt allein aus dem Inhalt selbst, damit sie mit
+     der Schiebeanimation mitwandert und nicht vorher als Rechteck erscheint. */
+  body.drawer-open .workspace,
+  body.drawer-open .panel { filter: brightness(.62); }
+
+  body.drawer-open .drawer-backdrop {
+    background: transparent !important;
+  }
+}
