@@ -19,8 +19,14 @@ Alle nennenswerten Änderungen an abzug. Format nach
   untersucht einen bereits gescannten Vorgang und legt leere Blätter still,
   ohne neu zu scannen.
 - **Empfindlichkeit einstellbar** (Einstellungen → „Leere Seiten"): Regler von
-  1 bis 10, Standard 5 mit Empfehlungshinweis. Höher = mehr Seiten gelten als
-  leer; greift die Erkennung zu hart zu, Stufe senken.
+  1 bis 10, Standard 5 mit Empfehlungshinweis rechts unter dem Regler. Höher =
+  mehr Seiten gelten als leer; greift die Erkennung zu hart zu, Stufe senken.
+- **Automatik abschaltbar**: Häkchen „Nach jedem Scan automatisch prüfen".
+  Ohne Häkchen passiert nur noch, was man im Drei-Punkte-Menü auslöst.
+- **Rückmeldung mit Ladeschleife**: während die Prüfung läuft, dreht sich die
+  Schleife in der Meldung; danach kommt ein kurzes „n Seiten stillgelegt" bzw.
+  „Keine leeren Seiten gefunden". Nach einem Scan steht die Zahl der leeren
+  Seiten in der Fertig-Meldung.
 - **HTTP-Schnittstelle mit Dokumentation** unter `/docs` (Swagger) und
   `/openapi.json`. Alle Funktionen sind von außen aufrufbar.
 - **API-Schlüssel**: in den Einstellungen erzeugen, einmal sichtbar, danach nur
@@ -33,8 +39,12 @@ Alle nennenswerten Änderungen an abzug. Format nach
 ### Geändert
 
 - **Zusammenfügen und Leerprüfung liegen im Drei-Punkte-Menü** der
-  Werkzeugleiste. Am Desktop zeigt es nur diese beiden Einträge, am Handy
-  zusätzlich Drehen und Löschen.
+  Werkzeugleiste; es steht direkt links vom Exportieren-Knopf und bleibt bei
+  einem Umbruch mit ihm zusammen. Am Desktop zeigt es nur diese beiden
+  Einträge, am Handy zusätzlich Drehen und Löschen.
+- **Einstellungen aufgeräumt**: „Schnittstelle" ist ein normales Label mit
+  Knöpfen rechts, Beschreibung darunter; „Weitere Informationen" ist ein
+  eigener Abschnitt mit zwei Knöpfen zu API-Dokumentation und Protokoll.
 - **Meldungen sind schlichter.** Statt „Scanner bereit (ADF: ScannerAdfLoaded)"
   oder „Versuch 3 fehlgeschlagen, warte 15 s" steht dort „Scanner ist bereit",
   „Scanner wird vorbereitet", „Seite 7 gescannt" oder „Fertig – 12 Seiten".

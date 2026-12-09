@@ -89,6 +89,37 @@ def blank_level() -> int:
         return blankcheck.DEFAULT_LEVEL
 
 
+def blank_auto() -> bool:
+    """Leere Seiten nach jedem Scan automatisch pruefen?"""
+    raw = store.all_settings().get("blank_auto")
+    return True if raw is None else raw == "1"
+
+
+def detect_session_blank(sid: str) -> list[int]:
+    """Alle Seiten eines Vorgangs pruefen, leere stilllegen. Gibt die IDs zurueck."""
+    sess = store.get_session(sid)
+    if not sess:
+        return []
+    level = blank_level()
+    blank_ids: list[int] = []
+    for page in sess["pages"]:
+        path = store.session_dir(sid) / page["file"]
+        if not path.exists():
+            continue
+        info = blankcheck.analyse(path, level)
+        now = info["blank"]
+        if now or page.get("blank") or page.get("disabled"):
+            store.update_page(page["id"], blank=1 if now else 0)
+            store.set_page_disabled(page["id"], now)
+        if now:
+            blank_ids.append(page["id"])
+        tech_log(
+            f"Leerpruefung Seite {page['id']}: ink={info['ink']} spread={info['spread']} "
+            f"leer={now} (Stufe {level})"
+        )
+    return blank_ids
+
+
 def plain_status(msg: str) -> str:
     """Technische Scanner-Meldung auf einen kurzen Satz reduzieren."""
     low = (msg or "").lower()
@@ -202,6 +233,10 @@ def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int)
     else:
         total = before + result["pages"]
         tech_log(f"Scan beendet: {result['pages']} Seite(n) in diesem Lauf, {total} gesamt")
+        if total and blank_auto():
+            store.set_session(sid, "running", "Leere Seiten werden geprüft")
+            found = detect_session_blank(sid)
+            tech_log(f"Leerpruefung nach dem Scan: {len(found)} leere Seite(n)")
         if total == 0:
             # Nichts gescannt: keinen leeren Vorgang in der Liste hinterlassen.
             store.delete_sessions([sid])
@@ -623,27 +658,8 @@ def detect_blank(sid: str) -> dict:
     sess = store.get_session(sid)
     if not sess:
         raise HTTPException(404, "Sitzung nicht gefunden")
-    level = blank_level()
-    blank_ids: list[int] = []
-    checked = 0
-    for page in sess["pages"]:
-        path = store.session_dir(sid) / page["file"]
-        if not path.exists():
-            continue
-        checked += 1
-        info = blankcheck.analyse(path, level)
-        was = bool(page.get("blank"))
-        now = info["blank"]
-        if now or was or page.get("disabled"):
-            store.update_page(page["id"], blank=1 if now else 0)
-            store.set_page_disabled(page["id"], now)
-        if now:
-            blank_ids.append(page["id"])
-        tech_log(
-            f"Leerpruefung Seite {page['id']}: ink={info['ink']} spread={info['spread']} "
-            f"leer={now} (Stufe {level})"
-        )
-    return {"checked": checked, "blank": blank_ids, "level": level}
+    blank_ids = detect_session_blank(sid)
+    return {"checked": len(sess["pages"]), "blank": blank_ids, "level": blank_level()}
 
 
 @app.post("/api/pages/{pid}/disabled")
@@ -790,6 +806,7 @@ def get_settings() -> dict:
         # Tokens werden nie zurueckgegeben, nur ob einer hinterlegt ist.
         "has_api_key": bool(api_key()),
         "blank_level": blank_level(),
+        "blank_auto": blank_auto(),
         "has_paperless_token": bool(s.get("paperless_token") or os.environ.get("PAPERLESS_TOKEN")),
         "has_papra_token": bool(s.get("papra_token") or os.environ.get("PAPRA_TOKEN")),
         "targets": [
@@ -816,6 +833,8 @@ def delete_api_key() -> dict:
 @app.put("/api/settings")
 def put_settings(payload: dict = Body(...)) -> dict:
     values: dict[str, str] = {}
+    if "blank_auto" in payload:
+        values["blank_auto"] = "1" if payload.get("blank_auto") else "0"
     if "blank_level" in payload:
         try:
             values["blank_level"] = str(max(1, min(10, int(payload["blank_level"]))))

@@ -49,6 +49,10 @@
     "{n} leere Seiten stillgelegt": "$1 blank pages disabled",
     "1 leere Seite stillgelegt": "1 blank page disabled",
     "Prüfung fehlgeschlagen: {msg}": "Check failed: $1",
+    "Nach jedem Scan automatisch prüfen": "Check automatically after every scan",
+    "Leere Seiten werden geprüft …": "Checking blank pages …",
+    "Leere Seiten werden geprüft": "Checking blank pages",
+    "Weitere Informationen": "More information",
     "Bereit": "Ready",
     "Bereit – Gerät frei": "Ready – device idle",
     "Scan läuft": "Scanning",
@@ -342,6 +346,10 @@
     "{n} leere Seiten stillgelegt": "$1 pagine vuote disattivate",
     "1 leere Seite stillgelegt": "1 pagina vuota disattivata",
     "Prüfung fehlgeschlagen: {msg}": "Controllo non riuscito: $1",
+    "Nach jedem Scan automatisch prüfen": "Controlla automaticamente dopo ogni scansione",
+    "Leere Seiten werden geprüft …": "Controllo delle pagine vuote …",
+    "Leere Seiten werden geprüft": "Controllo delle pagine vuote",
+    "Weitere Informationen": "Ulteriori informazioni",
     "Bereit": "Pronto",
     "Bereit – Gerät frei": "Pronto – dispositivo libero",
     "Scan läuft": "Scansione in corso",
@@ -615,6 +623,10 @@
     "{n} leere Seiten stillgelegt": "$1 páginas vacías desactivadas",
     "1 leere Seite stillgelegt": "1 página vacía desactivada",
     "Prüfung fehlgeschlagen: {msg}": "Comprobación fallida: $1",
+    "Nach jedem Scan automatisch prüfen": "Comprobar automáticamente tras cada escaneo",
+    "Leere Seiten werden geprüft …": "Comprobando páginas vacías …",
+    "Leere Seiten werden geprüft": "Comprobando páginas vacías",
+    "Weitere Informationen": "Más información",
     "Bereit": "Listo",
     "Bereit – Gerät frei": "Listo – dispositivo libre",
     "Scan läuft": "Escaneando",
@@ -888,6 +900,10 @@
     "{n} leere Seiten stillgelegt": "$1 pages vides désactivées",
     "1 leere Seite stillgelegt": "1 page vide désactivée",
     "Prüfung fehlgeschlagen: {msg}": "Vérification échouée : $1",
+    "Nach jedem Scan automatisch prüfen": "Vérifier automatiquement après chaque numérisation",
+    "Leere Seiten werden geprüft …": "Vérification des pages vides …",
+    "Leere Seiten werden geprüft": "Vérification des pages vides",
+    "Weitere Informationen": "Plus d'informations",
     "Bereit": "Prêt",
     "Bereit – Gerät frei": "Prêt – appareil libre",
     "Scan läuft": "Numérisation en cours",
@@ -1171,6 +1187,12 @@
     rule(l, "^1 Seite gescannt$", { en: "1 page scanned", it: "1 pagina scansionata", es: "1 página escaneada", fr: "1 page numérisée" }[l]);
     rule(l, "^(\\d+) Seiten gescannt$", { en: "$1 pages scanned", it: "$1 pagine scansionate", es: "$1 páginas escaneadas", fr: "$1 pages numérisées" }[l]);
     rule(l, "^Scan fertig – 1 Seite$", { en: "Scan finished – 1 page", it: "Scansione completata – 1 pagina", es: "Escaneo terminado – 1 página", fr: "Numérisation terminée – 1 page" }[l]);
+    rule(l, "^Scan fertig – (\\d+) Seiten, (\\d+) leer$",
+      { en: "Scan finished – $1 pages, $2 blank", it: "Scansione completata – $1 pagine, $2 vuote",
+        es: "Escaneo terminado – $1 páginas, $2 vacías", fr: "Numérisation terminée – $1 pages, $2 vides" }[l]);
+    rule(l, "^Scan fertig – 1 Seite, 1 leer$",
+      { en: "Scan finished – 1 page, 1 blank", it: "Scansione completata – 1 pagina, 1 vuota",
+        es: "Escaneo terminado – 1 página, 1 vacía", fr: "Numérisation terminée – 1 page, 1 vide" }[l]);
     rule(l, "^Scan fertig – (\\d+) Seiten$", { en: "Scan finished – $1 pages", it: "Scansione completata – $1 pagine", es: "Escaneo terminado – $1 páginas", fr: "Numérisation terminée – $1 pages" }[l]);
     // Fehlerzeilen „X fehlgeschlagen: …“ und Sammelmeldungen mit Doppelpunkt
     rule(l, "^(Scan|Löschen|Drehen|Sortieren|Zusammenfügen|Auswahl|Aufteilen|Übertragung|Speichern|Rückgängig) fehlgeschlagen: (.+)$",

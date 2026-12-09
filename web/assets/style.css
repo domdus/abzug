@@ -1962,3 +1962,29 @@ dialog:not([open]) { display: none; }
   .toolbar-actions .btn { padding-left: 10px; padding-right: 10px; }
   .toolbar-end { gap: 6px; }
 }
+
+/* ============================================================ Feinschliff 26 */
+/* Einstellungen: Inhalt rechts vom Label, Hinweise unter den Bedienelementen */
+#settings-dialog .block-body {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  min-width: 0;
+}
+#settings-dialog .block-body .api-hint { margin: 0; }
+#settings-dialog .block-body .blank-level { width: 100%; }
+#settings-dialog .block-body .settings-actions { margin: 0; }
+#settings-dialog .block-body a.btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.info-actions {
+  flex-direction: row !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

@@ -395,7 +395,8 @@ $("#btn-session-trash").addEventListener("click", async () => {
 async function detectBlankPages() {
   if (!state.session) return;
   const sid = state.session.id;
-  toast("Prüfe Seiten auf leere Blätter …", "info");
+  setStatus("running", "Leere Seiten werden geprüft");
+  statusToast("running", "Leere Seiten werden geprüft …");
   try {
     const res = await api.call(`/api/sessions/${sid}/detect-blank`, { method: "POST", body: "{}" });
     const fresh = await api.call(`/api/sessions/${sid}`);
@@ -404,14 +405,16 @@ async function detectBlankPages() {
     renderPages();
     renderSessions();
     const n = (res.blank || []).length;
-    toast(
+    setStatus("idle", null);
+    statusToast(
+      "done",
       n === 0
         ? "Keine leeren Seiten gefunden"
         : `${n} leere Seite${n === 1 ? "" : "n"} stillgelegt`,
-      "ok",
     );
   } catch (err) {
-    toast(`Prüfung fehlgeschlagen: ${err.message}`, "error");
+    setStatus("error", null);
+    statusToast("error", `Prüfung fehlgeschlagen: ${err.message}`, true);
   }
 }
 
@@ -949,7 +952,9 @@ function startPolling(sid) {
           statusToast("error", data.message || "Scan fehlgeschlagen", true);
         } else {
           setStatus("idle", null);
-          statusToast("done", `Scan fertig – ${data.pages.length} Seite${data.pages.length === 1 ? "" : "n"}`);
+          const blanks = (data.pages || []).filter((p) => p.blank).length;
+          const count = `Scan fertig – ${data.pages.length} Seite${data.pages.length === 1 ? "" : "n"}`;
+          statusToast("done", blanks ? `${count}, ${blanks} leer` : count);
         }
         loadSessions();
         loadUndoMenu();
@@ -1386,6 +1391,7 @@ function fillSettings(data) {
   const level = Number(data.blank_level) || 5;
   $("#blank-level").value = String(level);
   $("#blank-level-value").textContent = String(level);
+  $("#blank-auto").checked = data.blank_auto !== false;
   const apiState = $("#api-state");
   if (apiState) {
     apiState.dataset.state = data.has_api_key ? "accepted" : "";
@@ -1478,6 +1484,7 @@ async function saveSettings() {
     clear_paperless_token: $("#pl-clear").checked,
     clear_papra_token: $("#pa-clear").checked,
     blank_level: Number($("#blank-level").value) || 5,
+    blank_auto: $("#blank-auto").checked,
   };
   try {
     fillSettings(await api.call("/api/settings", { method: "PUT", body: JSON.stringify(payload) }));

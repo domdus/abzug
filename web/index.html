@@ -410,38 +410,47 @@
       </div>
     </fieldset>
 
-    <fieldset class="field archive-block blank-block">
-      <legend class="label">Leere Seiten</legend>
-      <label class="label" for="blank-level">Empfindlichkeit</label>
-      <div class="blank-level">
-        <input id="blank-level" class="range" type="range" min="1" max="10" step="1" value="5"
-               aria-describedby="blank-hint">
-        <output id="blank-level-value" for="blank-level">5</output>
+    <div class="field archive-block design-block blank-block">
+      <div class="block-title">Leere Seiten</div>
+      <div class="block-body">
+        <label class="checkline"><input type="checkbox" id="blank-auto" checked>
+          Nach jedem Scan automatisch prüfen</label>
+        <div class="blank-level">
+          <input id="blank-level" class="range" type="range" min="1" max="10" step="1" value="5"
+                 aria-describedby="blank-hint" aria-label="Empfindlichkeit">
+          <output id="blank-level-value" for="blank-level">5</output>
+        </div>
+        <p id="blank-hint" class="api-hint">Empfohlen: 5 (Standard). Höher = mehr Seiten
+          gelten als leer. Niedriger, wenn echte Seiten fälschlich stillgelegt werden.</p>
       </div>
-      <p id="blank-hint" class="api-hint">Empfohlen: 5 (Standard). Höher = mehr Seiten gelten als leer.
-        Niedriger, wenn echte Seiten fälschlich stillgelegt werden.</p>
-    </fieldset>
+    </div>
 
-    <fieldset class="field archive-block api-block">
-      <legend class="label">Schnittstelle</legend>
-      <p class="api-hint">Andere Programme können scannen, Seiten verwalten und
-        exportieren. Dafür ist ein API-Schlüssel nötig.</p>
-      <div class="settings-actions">
-        <button type="button" id="btn-api-create" class="btn btn-ghost btn-sm">API-Schlüssel erzeugen</button>
-        <button type="button" id="btn-api-delete" class="btn btn-ghost btn-sm">Löschen</button>
-        <span id="api-state" class="doc-state"></span>
+    <div class="field archive-block design-block api-block">
+      <div class="block-title">Schnittstelle</div>
+      <div class="block-body">
+        <div class="settings-actions">
+          <button type="button" id="btn-api-create" class="btn btn-ghost btn-sm">API-Schlüssel erzeugen</button>
+          <button type="button" id="btn-api-delete" class="btn btn-ghost btn-sm">Löschen</button>
+          <span id="api-state" class="doc-state"></span>
+        </div>
+        <div id="api-reveal" class="api-reveal" hidden>
+          <code id="api-key-value"></code>
+          <button type="button" id="btn-api-copy" class="btn btn-ghost btn-sm">Kopieren</button>
+          <p class="api-hint">Der Schlüssel wird nur dieses eine Mal angezeigt.</p>
+        </div>
+        <p class="api-hint">Andere Programme können scannen, Seiten verwalten und
+          exportieren. Dafür ist ein API-Schlüssel nötig.</p>
       </div>
-      <div id="api-reveal" class="api-reveal" hidden>
-        <code id="api-key-value"></code>
-        <button type="button" id="btn-api-copy" class="btn btn-ghost btn-sm">Kopieren</button>
-        <p class="api-hint">Der Schlüssel wird nur dieses eine Mal angezeigt.</p>
+    </div>
+
+    <div class="field archive-block design-block info-block">
+      <div class="block-title">Weitere Informationen</div>
+      <div class="block-body info-actions">
+        <a class="btn btn-ghost btn-sm" href="/docs" target="_blank" rel="noopener">API-Dokumentation</a>
+        <a class="btn btn-ghost btn-sm" href="/api/log" target="_blank" rel="noopener">Technisches Protokoll</a>
       </div>
-      <p class="api-links">
-        <a href="/docs" target="_blank" rel="noopener">API-Dokumentation</a>
-        <span class="dot-sep">·</span>
-        <a href="/api/log" target="_blank" rel="noopener">Technisches Protokoll</a>
-      </p>
-    </fieldset>
+    </div>
+
   </form>
 
   <div class="dialog-actions">
