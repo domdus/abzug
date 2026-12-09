@@ -504,6 +504,22 @@ function timeAgo(ts, short = false) {
   return `vor ${d} Tag${d === 1 ? "" : "en"}`;
 }
 
+/** Platzhalter-Kachel, die zeigt: hier entsteht gerade eine Seite. */
+function skeletonPage(number) {
+  const el = document.createElement("article");
+  el.className = "page page-skeleton";
+  el.setAttribute("aria-hidden", "true");
+  el.innerHTML = `
+    <div class="page-thumb">
+      <span class="scanline"></span>
+    </div>
+    <div class="page-foot">
+      <span class="skel-num">${String(number).padStart(2, "0")}</span>
+      <span class="skel-bar"></span>
+    </div>`;
+  return el;
+}
+
 function pageUrl(pid) {
   return `/api/sessions/${state.session.id}/pages/${pid}/image`;
 }
@@ -514,11 +530,15 @@ function renderPages() {
   state.pages = pages;
   $("#page-count").textContent = pages.length
     ? `${pages.length} Seite${pages.length === 1 ? "" : "n"}`
-    : "Keine Seiten";
-  const empty = $("#empty");
-  empty.hidden = pages.length > 0;
-  wrap.hidden = pages.length === 0;
+    : (state.scanning ? "Seite wird gescannt …" : "Keine Seiten");
+  wrap.hidden = false;
   wrap.innerHTML = "";
+
+  // Waehrend des Scans eine Platzhalter-Seite, solange noch keine Seite da ist
+  if (!pages.length && state.scanning) {
+    wrap.append(skeletonPage(1));
+    return;
+  }
 
   pages.forEach((page, index) => {
     if (index > 0 || state.splits.has(page.id)) {
@@ -638,6 +658,8 @@ function renderPages() {
     el.querySelector('[data-act="delete"]').addEventListener("click", () => deletePages([page.id]));
     wrap.append(el);
   });
+
+  if (state.scanning) wrap.append(skeletonPage(pages.length + 1));
 
   const ids = pages.map((p) => p.id);
   updateToolbar();
@@ -1170,6 +1192,7 @@ function setScanBusy(busy) {
   const modeBtn = $("#btn-scan-mode");
   if (modeBtn) modeBtn.disabled = busy;
   $("#scan-split").classList.toggle("is-busy", busy);
+  if (state.session) renderPages();
 }
 
 /* ------------------------------------------------------------------ Geräte */

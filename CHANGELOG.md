@@ -15,6 +15,10 @@ Alle nennenswerten Änderungen an abzug. Format nach
   Stillgelegte Seiten fehlen in Download und Export, bleiben beim Sortieren
   aber an ihrem Platz — zwei Durchgänge (Vorderseiten, Rückseiten) sortieren
   dadurch weiterhin korrekt.
+- **Platzhalter-Seite beim Scannen**: Solange noch keine Seite da ist, steht an
+  ihrer Stelle eine Kachel mit Wellenmuster und wanderndem Scanstreifen; bei
+  einem laufenden Scan an einen bestehenden Vorgang erscheint die nächste Seite
+  als Platzhalter am Ende. Sobald das Bild da ist, wird daraus die echte Seite.
 - **Nachträgliche Prüfung** über das Drei-Punkte-Menü: „Leere Seiten erkennen"
   untersucht einen bereits gescannten Vorgang und legt leere Blätter still,
   ohne neu zu scannen.
@@ -60,6 +64,9 @@ Alle nennenswerten Änderungen an abzug. Format nach
 - **Einstellungen aufgeräumt**: „Schnittstelle" ist ein normales Label mit
   Knöpfen rechts, Beschreibung darunter; „Weitere Informationen" ist ein
   eigener Abschnitt mit zwei Knöpfen zu API-Dokumentation und Protokoll.
+- **Der leere Willkommensbereich ist weg.** Statt „Stapel einlegen, Scannen
+  drücken" mit zwei Blättern steht dort jetzt derselbe Aufbau wie bei einem
+  Vorgang mit Seiten: Seitenzahl links, Werkzeuge rechts.
 - **Meldungen sind schlichter.** Statt „Scanner bereit (ADF: ScannerAdfLoaded)"
   oder „Versuch 3 fehlgeschlagen, warte 15 s" steht dort „Scanner ist bereit",
   „Scanner wird vorbereitet", „Seite 7 gescannt" oder „Fertig – 12 Seiten".

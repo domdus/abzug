@@ -2120,3 +2120,68 @@ dialog:not([open]) { display: none; }
   .pages[data-size="s"] .page-tools,
   .pages[data-size="m"] .page-tools { display: none; }
 }
+
+/* ============================================================ Feinschliff 32 */
+/* Platzhalter-Seite während des Scans */
+.page-skeleton {
+  pointer-events: none;
+  cursor: default;
+}
+.page-skeleton .page-thumb {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--color-muted-foreground) 12%, var(--color-card)) 30%,
+    color-mix(in srgb, var(--color-muted-foreground) 4%, var(--color-card)) 50%,
+    color-mix(in srgb, var(--color-muted-foreground) 12%, var(--color-card)) 70%
+  );
+  background-size: 220% 100%;
+  animation: skelShimmer 1.5s linear infinite;
+}
+.page-skeleton .scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -30%;
+  height: 30%;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, var(--color-accent) 28%, transparent),
+    transparent
+  );
+  animation: skelScan 1.9s cubic-bezier(.45, 0, .55, 1) infinite;
+}
+.page-skeleton .page-foot { display: flex; align-items: center; gap: 8px; }
+.skel-num {
+  font-family: var(--mono);
+  font-size: .72rem;
+  color: var(--color-muted-foreground);
+}
+.skel-bar {
+  flex: 1 1 auto;
+  height: 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-muted-foreground) 18%, transparent);
+  animation: skelPulse 1.4s ease-in-out infinite;
+}
+@keyframes skelShimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+@keyframes skelScan {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(430%); opacity: 0; }
+}
+@keyframes skelPulse {
+  0%, 100% { opacity: .45; }
+  50% { opacity: .9; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-skeleton .page-thumb,
+  .page-skeleton .scanline,
+  .skel-bar { animation-duration: 2.4s !important; }
+}
