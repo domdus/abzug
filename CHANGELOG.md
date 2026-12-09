@@ -43,10 +43,14 @@ Alle nennenswerten Änderungen an abzug. Format nach
   wenn der Inhalt tatsächlich scrollt. Passt alles ins Fenster, bleibt es ohne
   Linien und ohne Scrollbalken.
 - **Schalter statt Kontrollkästchen** überall dort, wo etwas ein- oder
-  ausgeschaltet wird (Automatik-Prüfung, „Token löschen", „Vorgang ebenfalls
-  löschen"): runder Knopf auf einer Bahn, animiert beim Umschalten. Auswahl-
-  kästchen in Listen bleiben eckig, weil sie Markieren und nicht Schalten
-  bedeuten.
+  ausgeschaltet wird (Automatik-Prüfung, „Vorgang ebenfalls löschen"): runder
+  Knopf auf einer Bahn, animiert beim Umschalten. Auswahlkästchen in Listen
+  bleiben eckig, weil sie Markieren und nicht Schalten bedeuten.
+- **„Token löschen" ist ein Knopf** und löscht sofort — kein Schalter, bei dem
+  man erst beim Speichern erfährt, was passiert. Rot umrandet, ausgegraut, wenn
+  kein Token hinterlegt ist.
+- **Exportziele zeigen einen Schalter** links vom Namen (an/aus) statt eines
+  Hakens, der nur die Farbe wechselt.
 - **Labels in den Einstellungen sitzen oben** auf Höhe der ersten Bedienreihe
   statt mittig im Block.
 - **Zusammenfügen und Leerprüfung liegen im Drei-Punkte-Menü** der

@@ -2061,3 +2061,36 @@ dialog:not([open]) { display: none; }
 
 /* Wenn alles passt: kein Scrollbalken, kein Springen */
 .dialog { scrollbar-gutter: auto; }
+
+/* ============================================================ Feinschliff 29 */
+/* Token löschen: klarer Knopf statt Schalter */
+.token-clear:not(:disabled) {
+  color: var(--color-destructive);
+  border-color: color-mix(in srgb, var(--color-destructive) 45%, transparent);
+}
+.token-clear:disabled { opacity: .45; }
+
+/* Exportziele: Schalter links statt Haken */
+.menu-item .menu-switch {
+  width: 34px;
+  height: 18px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-muted-foreground) 35%, transparent);
+  position: relative;
+  transition: background .18s ease;
+}
+.menu-item .menu-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / .3);
+  transition: transform .18s cubic-bezier(.4, 0, .2, 1);
+}
+.menu-item[data-active="true"] .menu-switch { background: var(--color-accent); }
+.menu-item[data-active="true"] .menu-switch::after { transform: translateX(16px); }

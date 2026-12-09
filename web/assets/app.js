@@ -1414,8 +1414,8 @@ function fillSettings(data) {
   $("#pa-token").value = "";
   $("#pl-token").placeholder = data.has_paperless_token ? "Token hinterlegt – leer lassen zum Behalten" : "Token eintragen";
   $("#pa-token").placeholder = data.has_papra_token ? "Token hinterlegt – leer lassen zum Behalten" : "Token eintragen";
-  $("#pl-clear").checked = false;
-  $("#pa-clear").checked = false;
+  $("#pl-clear").disabled = !data.has_paperless_token;
+  $("#pa-clear").disabled = !data.has_papra_token;
   const level = Number(data.blank_level) || 5;
   $("#blank-level").value = String(level);
   $("#blank-level-value").textContent = String(level);
@@ -1458,7 +1458,7 @@ function renderExportTargets() {
     item.type = "button";
     item.className = "menu-item";
     item.dataset.active = String(state.exportTargets.has(t.id));
-    item.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>${t.label}</span>`;
+    item.innerHTML = `<span class="menu-switch" aria-hidden="true"></span><span>${t.label}</span>`;
     item.addEventListener("click", () => {
       // Mehrfachauswahl: das Menue bleibt offen.
       if (state.exportTargets.has(t.id)) state.exportTargets.delete(t.id);
@@ -1509,8 +1509,6 @@ async function saveSettings() {
     papra_org_id: $("#pa-org").value.trim(),
     paperless_token: $("#pl-token").value.trim(),
     papra_token: $("#pa-token").value.trim(),
-    clear_paperless_token: $("#pl-clear").checked,
-    clear_papra_token: $("#pa-clear").checked,
     blank_level: Number($("#blank-level").value) || 5,
     blank_auto: $("#blank-auto").checked,
   };
@@ -1559,6 +1557,23 @@ $("#btn-settings").addEventListener("click", async () => {
   $("#settings-dialog").showModal();
 });
 $("#settings-save").addEventListener("click", saveSettings);
+async function clearToken(target) {
+  const label = target === "paperless" ? "Paperless-ngx" : "Papra";
+  try {
+    const payload = target === "paperless"
+      ? { clear_paperless_token: true }
+      : { clear_papra_token: true };
+    const res = await api.call("/api/settings", { method: "PUT", body: JSON.stringify(payload) });
+    fillSettings(res);
+    toast(`Token für ${label} gelöscht`, "ok");
+  } catch (err) {
+    toast(`Token nicht gelöscht: ${err.message}`, "error");
+  }
+}
+
+$("#pl-clear").addEventListener("click", () => clearToken("paperless"));
+$("#pa-clear").addEventListener("click", () => clearToken("papra"));
+
 $("#blank-level").addEventListener("input", (ev) => {
   $("#blank-level-value").textContent = ev.target.value;
 });
