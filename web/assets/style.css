@@ -1945,3 +1945,20 @@ dialog:not([open]) { display: none; }
   color: var(--color-foreground);
 }
 .blank-block .api-hint { margin-top: 8px; }
+/* ============================================================ Feinschliff 25 */
+/* Werkzeugleiste am Desktop etwas kompakter, damit alles in eine Zeile passt */
+@media (min-width: 821px) {
+  .toolbar-actions { gap: 7px; }
+  .toolbar-actions .btn { padding-left: 11px; padding-right: 11px; }
+  .toolbar-actions .size-switch button { padding-left: 9px; padding-right: 9px; }
+}
+
+/* Drei Punkte und Export bleiben zusammen (auch wenn die Leiste umbricht) */
+.toolbar-end { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; }
+
+/* Noch etwas kompakter: eine Zeile auch auf 1366er Bildschirmen */
+@media (min-width: 821px) {
+  .toolbar-actions { gap: 6px; }
+  .toolbar-actions .btn { padding-left: 10px; padding-right: 10px; }
+  .toolbar-end { gap: 6px; }
+}
