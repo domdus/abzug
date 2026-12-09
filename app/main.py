@@ -652,6 +652,21 @@ def page_image(sid: str, pid: int) -> FileResponse:
     )
 
 
+@app.post("/api/sessions")
+def create_session(payload: dict = Body(default={})) -> dict:
+    """Leeren Vorgang anlegen (fuer "Neuer Vorgang" in der Oberflaeche)."""
+    source = str(payload.get("source") or "adf-duplex")
+    try:
+        resolution = int(payload.get("resolution") or 300)
+    except (TypeError, ValueError):
+        resolution = 300
+    mode = str(payload.get("mode") or "Color")
+    sid = store.create_session(source, resolution, mode)
+    store.set_session(sid, "done", "0 Seiten")
+    tech_log(f"Vorgang {sid} von Hand angelegt")
+    return {"id": sid}
+
+
 @app.post("/api/sessions/{sid}/detect-blank")
 def detect_blank(sid: str) -> dict:
     """Leere Seiten in einem bestehenden Vorgang suchen und stilllegen."""

@@ -54,6 +54,8 @@
     "Leere Seiten werden geprüft": "Checking blank pages",
     "Weitere Informationen": "More information",
     "Seite wird gescannt …": "Scanning page …",
+    "Neuen Vorgang anlegen": "Create a new batch",
+    "Neuer Vorgang angelegt": "New batch created",
     "Bereit": "Ready",
     "Bereit – Gerät frei": "Ready – device idle",
     "Scan läuft": "Scanning",
@@ -352,6 +354,8 @@
     "Leere Seiten werden geprüft": "Controllo delle pagine vuote",
     "Weitere Informationen": "Ulteriori informazioni",
     "Seite wird gescannt …": "Scansione della pagina …",
+    "Neuen Vorgang anlegen": "Crea un nuovo lotto",
+    "Neuer Vorgang angelegt": "Nuovo lotto creato",
     "Bereit": "Pronto",
     "Bereit – Gerät frei": "Pronto – dispositivo libero",
     "Scan läuft": "Scansione in corso",
@@ -630,6 +634,8 @@
     "Leere Seiten werden geprüft": "Comprobando páginas vacías",
     "Weitere Informationen": "Más información",
     "Seite wird gescannt …": "Escaneando la página …",
+    "Neuen Vorgang anlegen": "Crear un lote nuevo",
+    "Neuer Vorgang angelegt": "Lote nuevo creado",
     "Bereit": "Listo",
     "Bereit – Gerät frei": "Listo – dispositivo libre",
     "Scan läuft": "Escaneando",
@@ -908,6 +914,8 @@
     "Leere Seiten werden geprüft": "Vérification des pages vides",
     "Weitere Informationen": "Plus d'informations",
     "Seite wird gescannt …": "Numérisation de la page …",
+    "Neuen Vorgang anlegen": "Créer un nouveau lot",
+    "Neuer Vorgang angelegt": "Nouveau lot créé",
     "Bereit": "Prêt",
     "Bereit – Gerät frei": "Prêt – appareil libre",
     "Scan läuft": "Numérisation en cours",
@@ -1211,6 +1219,7 @@
     rule(l, "^Vorgang nicht ladbar: (.+)$", { en: "Batch could not be loaded: $1", it: "Lotto non caricabile: $1", es: "No se pudo cargar el lote: $1", fr: "Lot illisible : $1" }[l]);
     rule(l, "^Name nicht gespeichert: (.+)$", { en: "Name not saved: $1", it: "Nome non salvato: $1", es: "Nombre no guardado: $1", fr: "Nom non enregistré : $1" }[l]);
     rule(l, "^(\\d+) leere Seiten stillgelegt$", { en: "$1 blank pages disabled", it: "$1 pagine vuote disattivate", es: "$1 páginas vacías desactivadas", fr: "$1 pages vides désactivées" }[l]);
+    rule(l, "^Vorgang nicht angelegt: (.+)$", { en: "Batch not created: $1", it: "Lotto non creato: $1", es: "Lote no creado: $1", fr: "Lot non créé : $1" }[l]);
     rule(l, "^Prüfung fehlgeschlagen: (.+)$", { en: "Check failed: $1", it: "Controllo non riuscito: $1", es: "Comprobación fallida: $1", fr: "Vérification échouée : $1" }[l]);
     rule(l, "^Trenner nicht gespeichert: (.+)$", { en: "Divider not saved: $1", it: "Separatore non salvato: $1", es: "Separador no guardado: $1", fr: "Séparateur non enregistré : $1" }[l]);
     // Dialogtexte mit eingesetzten Zahlen

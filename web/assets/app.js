@@ -353,6 +353,24 @@ function updateSessionActions() {
   $("#btn-session-mark").setAttribute("aria-pressed", String(state.sessionMark));
 }
 
+$("#btn-session-new").addEventListener("click", async () => {
+  try {
+    const res = await api.call("/api/sessions", {
+      method: "POST",
+      body: JSON.stringify({
+        source: state.scan.source,
+        resolution: state.scan.resolution,
+        mode: state.scan.mode,
+      }),
+    });
+    await loadSessions();
+    await openSession(res.id);
+    toast("Neuer Vorgang angelegt", "ok");
+  } catch (err) {
+    toast(`Vorgang nicht angelegt: ${err.message}`, "error");
+  }
+});
+
 $("#btn-session-mark").addEventListener("click", () => {
   state.sessionMark = !state.sessionMark;
   if (!state.sessionMark) {

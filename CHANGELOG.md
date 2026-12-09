@@ -15,6 +15,8 @@ Alle nennenswerten Änderungen an abzug. Format nach
   Stillgelegte Seiten fehlen in Download und Export, bleiben beim Sortieren
   aber an ihrem Platz — zwei Durchgänge (Vorderseiten, Rückseiten) sortieren
   dadurch weiterhin korrekt.
+- **Plus-Knopf in der Vorgangsliste**: legt einen leeren Vorgang an, stellt ihn
+  nach oben und öffnet ihn sofort.
 - **Platzhalter-Seite beim Scannen**: Solange noch keine Seite da ist, steht an
   ihrer Stelle eine Kachel mit Wellenmuster und wanderndem Scanstreifen; bei
   einem laufenden Scan an einen bestehenden Vorgang erscheint die nächste Seite
@@ -64,6 +66,10 @@ Alle nennenswerten Änderungen an abzug. Format nach
 - **Einstellungen aufgeräumt**: „Schnittstelle" ist ein normales Label mit
   Knöpfen rechts, Beschreibung darunter; „Weitere Informationen" ist ein
   eigener Abschnitt mit zwei Knöpfen zu API-Dokumentation und Protokoll.
+- **Werkzeugleiste sitzt wieder rechts.** Ein fehlendes `</div>` nach dem
+  Umbau hatte die Seitenliste in die Werkzeugleiste geschoben; dadurch wurden
+  die Knöpfe zwischen Seitenzahl und unsichtbarem Rest verteilt und wirkten
+  mittig.
 - **Der leere Willkommensbereich ist weg.** Statt „Stapel einlegen, Scannen
   drücken" mit zwei Blättern steht dort jetzt derselbe Aufbau wie bei einem
   Vorgang mit Seiten: Seitenzahl links, Werkzeuge rechts.
