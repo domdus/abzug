@@ -677,7 +677,19 @@ function renderPages() {
     wrap.append(el);
   });
 
-  if (state.scanning) wrap.append(skeletonPage(pages.length + 1));
+  if (state.scanning) {
+    // Platz fuer den Trenner freihalten, damit die animierte Seite exakt im
+    // selben Raster steht wie die fertigen Seiten.
+    const ghost = document.createElement("span");
+    ghost.className = "split-marker split-ghost";
+    ghost.setAttribute("aria-hidden", "true");
+    const skel = skeletonPage(pages.length + 1);
+    wrap.append(ghost, skel);
+    // Höhe von einer fertigen Seite übernehmen: je nach Vorschaugröße bricht
+    // deren Fuß unterschiedlich um.
+    const ref = [...wrap.querySelectorAll(".page:not(.page-skeleton)")].pop();
+    if (ref) skel.style.minHeight = `${Math.round(ref.getBoundingClientRect().height)}px`;
+  }
 
   const ids = pages.map((p) => p.id);
   updateToolbar();

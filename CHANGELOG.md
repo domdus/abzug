@@ -21,6 +21,8 @@ Alle nennenswerten Änderungen an abzug. Format nach
   ihrer Stelle eine Kachel mit Wellenmuster und wanderndem Scanstreifen; bei
   einem laufenden Scan an einen bestehenden Vorgang erscheint die nächste Seite
   als Platzhalter am Ende. Sobald das Bild da ist, wird daraus die echte Seite.
+  Der Platzhalter übernimmt die Höhe einer fertigen Seite und lässt den Abstand
+  für den Trenner frei, damit er exakt im Raster der übrigen Seiten sitzt.
 - **Nachträgliche Prüfung** über das Drei-Punkte-Menü: „Leere Seiten erkennen"
   untersucht einen bereits gescannten Vorgang und legt leere Blätter still,
   ohne neu zu scannen.

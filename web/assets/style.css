@@ -2185,3 +2185,16 @@ dialog:not([open]) { display: none; }
   .page-skeleton .scanline,
   .skel-bar { animation-duration: 2.4s !important; }
 }
+
+/* Feinschliff 33: Platzhalter-Seite exakt so groß und ausgerichtet wie echte Seiten */
+.split-marker.split-ghost {
+  pointer-events: none;
+  background: transparent;
+}
+.split-marker.split-ghost::after { display: none; }
+
+.page-skeleton .page-foot {
+  min-height: 30px;
+  padding: 0 2px;
+  align-items: center;
+}
