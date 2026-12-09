@@ -546,6 +546,28 @@ def merge_pages(payload: dict = Body(...)) -> dict:
         raise HTTPException(404, "Vorgang nicht gefunden")
     order = [p["id"] for p in sess["pages"]]
     chosen = [p for p in order if p in ids]
+
+    # Eine einzelne Seite: eigenes Dokument, also Trenner davor und danach.
+    if len(chosen) == 1:
+        pid = chosen[0]
+        idx = order.index(pid)
+        with store._lock, store._conn() as con:  # noqa: SLF001 - single process
+            if idx > 0:
+                con.execute(
+                    "INSERT OR IGNORE INTO splits (session_id, page_id) VALUES (?,?)", (sid, pid)
+                )
+            if idx + 1 < len(order):
+                con.execute(
+                    "INSERT OR IGNORE INTO splits (session_id, page_id) VALUES (?,?)",
+                    (sid, order[idx + 1]),
+                )
+        store.push_history("split_add", "Trenner gesetzt", {"sid": sid, "page_id": pid})
+        return {
+            "pages": order,
+            "splits": store.get_splits(sid),
+            "reordered": False,
+        }
+
     rest = [p for p in order if p not in ids]
     at = order.index(chosen[0])
     new_order = rest[:at] + chosen + rest[at:]
@@ -723,8 +745,18 @@ def delete_page(pid: int, drop_session: int = 0) -> dict:
 @app.post("/api/sessions/{sid}/order")
 def reorder(sid: str, payload: dict = Body(...)) -> dict:
     ids = [int(x) for x in payload.get("page_ids", [])]
-    store.reorder(sid, ids)
-    return {"ok": True}
+    sess = store.get_session(sid)
+    if not sess:
+        raise HTTPException(404, "Vorgang nicht gefunden")
+    before = [p["id"] for p in sess["pages"]]
+    known = set(before)
+    clean = [pid for pid in ids if pid in known]
+    clean += [pid for pid in before if pid not in clean]
+    if clean == before:
+        return {"ok": True, "pages": before}
+    store.push_history("reorder", "Reihenfolge geändert", {"sid": sid, "before": before})
+    store.reorder(sid, clean)
+    return {"ok": True, "pages": clean}
 
 
 @app.post("/api/sessions/{sid}/split")

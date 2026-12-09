@@ -15,6 +15,11 @@ Alle nennenswerten Änderungen an abzug. Format nach
   Stillgelegte Seiten fehlen in Download und Export, bleiben beim Sortieren
   aber an ihrem Platz — zwei Durchgänge (Vorderseiten, Rückseiten) sortieren
   dadurch weiterhin korrekt.
+- **`U` auf einer einzelnen Seite** trennt sie als eigenes Dokument ab
+  (Trenner davor und danach), ohne Rückfrage.
+- **Seiten mit der Maus umsortieren**: Blatt greifen und ziehen; an der
+  Stelle, an der es landen würde, leuchtet eine dicke gelbe Linie — auch dann,
+  wenn dort schon ein Trenner sitzt (der bleibt blau und dünn).
 - **Plus-Knopf in der Vorgangsliste**: legt einen leeren Vorgang an, stellt ihn
   nach oben und öffnet ihn sofort.
 - **Platzhalter-Seite beim Scannen**: Solange noch keine Seite da ist, steht an
@@ -75,6 +80,8 @@ Alle nennenswerten Änderungen an abzug. Format nach
 - **Der leere Willkommensbereich ist weg.** Statt „Stapel einlegen, Scannen
   drücken" mit zwei Blättern steht dort jetzt derselbe Aufbau wie bei einem
   Vorgang mit Seiten: Seitenzahl links, Werkzeuge rechts.
+- **Export meldet sich**: während der Übertragung läuft eine Meldung mit
+  Ladeschleife, danach das Ergebnis (Erfolg oder Fehler mit Schließen-Knopf).
 - **Meldungen sind schlichter.** Statt „Scanner bereit (ADF: ScannerAdfLoaded)"
   oder „Versuch 3 fehlgeschlagen, warte 15 s" steht dort „Scanner ist bereit",
   „Scanner wird vorbereitet", „Seite 7 gescannt" oder „Fertig – 12 Seiten".

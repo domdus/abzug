@@ -522,6 +522,107 @@ function timeAgo(ts, short = false) {
   return `vor ${d} Tag${d === 1 ? "" : "en"}`;
 }
 
+/* ---------------------------------------------- Seiten mit der Maus umsortieren */
+let dragState = null;
+
+function pageNodes() {
+  return [...document.querySelectorAll("#pages .page:not(.page-skeleton)")];
+}
+
+function markerBefore(el) {
+  const prev = el.previousElementSibling;
+  return prev && prev.classList.contains("split-marker") ? prev : null;
+}
+
+function clearDropTargets() {
+  document.querySelectorAll(".split-marker.drop-target").forEach((m) => {
+    m.classList.remove("drop-target");
+    m.querySelector(".drop-line")?.remove();
+  });
+}
+
+/** Eigene Linie im Trenner: unabhängig von aktiven Trennern immer sichtbar. */
+function highlightDrop(marker) {
+  if (!marker || marker.querySelector(".drop-line")) return;
+  marker.classList.add("drop-target");
+  const line = document.createElement("span");
+  line.className = "drop-line";
+  line.setAttribute("aria-hidden", "true");
+  marker.append(line);
+}
+
+function startPageDrag(ev, pageEl) {
+  dragState = {
+    from: pageEl,
+    startX: ev.clientX,
+    startY: ev.clientY,
+    moved: false,
+    target: null,
+  };
+  const move = (e) => {
+    if (!dragState) return;
+    if (!dragState.moved) {
+      if (Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) < 8) return;
+      dragState.moved = true;
+      pageEl.classList.add("is-dragging");
+      document.body.classList.add("is-reordering");
+    }
+    e.preventDefault();
+    const nodes = pageNodes();
+    // Einfügeposition: erste Kachel, deren Mitte rechts/unter dem Zeiger liegt.
+    let index = nodes.length;
+    for (let i = 0; i < nodes.length; i += 1) {
+      const r = nodes[i].getBoundingClientRect();
+      const afterX = e.clientX < r.left + r.width / 2 && e.clientY < r.bottom;
+      if (afterX) { index = i; break; }
+    }
+    clearDropTargets();
+    if (index > 0 && index < nodes.length) {
+      const marker = markerBefore(nodes[index]);
+      if (marker) highlightDrop(marker);
+    } else if (index === nodes.length && nodes.length) {
+      // ans Ende
+      const tail = nodes[nodes.length - 1].nextElementSibling;
+      if (tail && tail.classList.contains("split-marker")) highlightDrop(tail);
+    }
+    dragState.target = index;
+  };
+  const up = async () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    clearDropTargets();
+    pageEl.classList.remove("is-dragging");
+    document.body.classList.remove("is-reordering");
+    const state_ = dragState;
+    dragState = null;
+    if (!state_ || !state_.moved) return;
+    state_.moved = false;
+    state.swallowClicks = 1; // der Klick nach dem Ziehen soll nichts auswaehlen
+    const nodes = pageNodes();
+    const ids = nodes.map((n) => Number(n.dataset.pid));
+    const fromIdx = ids.indexOf(Number(pageEl.dataset.pid));
+    let to = state_.target ?? fromIdx;
+    if (fromIdx < to) to -= 1;
+    if (to === fromIdx) return;
+    const next = [...ids];
+    next.splice(fromIdx, 1);
+    next.splice(to, 0, Number(pageEl.dataset.pid));
+    try {
+      await api.call(`/api/sessions/${state.session.id}/order`, {
+        method: "POST",
+        body: JSON.stringify({ page_ids: next }),
+      });
+      await openSession(state.session.id);
+      loadUndoMenu();
+      toast("Reihenfolge geändert", "ok");
+    } catch (err) {
+      toast(`Reihenfolge nicht geändert: ${err.message}`, "error");
+    }
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+}
+
 /** Platzhalter-Kachel, die zeigt: hier entsteht gerade eine Seite. */
 function skeletonPage(number) {
   const el = document.createElement("article");
@@ -630,6 +731,11 @@ function renderPages() {
     });
 
     el.addEventListener("pointerdown", (ev) => {
+      // Maus: Ziehen sortiert um (langer Druck bleibt der Touch-Geste vorbehalten).
+      if (ev.pointerType === "mouse" && ev.button === 0
+          && !ev.target.closest("[data-act]") && !ev.target.closest("button")) {
+        startPageDrag(ev, el);
+      }
       if (ev.pointerType !== "touch") return;
       startLongPress(ev, () => {
         state.swallowClicks = 1;
@@ -705,10 +811,21 @@ window.addEventListener("keyup", (ev) => { if (ev.key === "Shift") { state.shift
 async function mergeSelection() {
   const ids = [...state.selected];
   if (!ids.length) { toast("Erst Seiten auswählen", "info"); return; }
-  if (ids.length < 2) { toast("Mindestens zwei Seiten zum Zusammenfügen", "info"); return; }
   const order = state.pages.map((p) => p.id);
   const positions = ids.map((id) => order.indexOf(id)).sort((a, b) => a - b);
   const contiguous = positions[positions.length - 1] - positions[0] + 1 === positions.length;
+  // Eine einzelne Seite braucht keine Rueckfrage: sie wird nur eingefasst.
+  if (ids.length === 1) {
+    try {
+      await api.call("/api/pages/merge", { method: "POST", body: JSON.stringify({ ids }) });
+      await openSession(state.session.id);
+      loadUndoMenu();
+      toast("Seite als eigenes Dokument abgetrennt", "ok");
+    } catch (err) {
+      toast(`Zusammenfügen fehlgeschlagen: ${err.message}`, "error");
+    }
+    return;
+  }
   if (!contiguous) {
     const ok = await confirmDialog(
       "Reihenfolge ändern?",
@@ -919,6 +1036,10 @@ async function exportSelection() {
   if (!targets.length) { toast("Kein Archiv eingerichtet – Einstellungen", "info", 6000); return; }
   const btn = $("#btn-export");
   btn.disabled = true;
+  btn.classList.add("is-busy");
+  // Fortschritt sichtbar machen: eine Meldung mit Ladeschleife.
+  setStatus("running", "Export läuft");
+  statusToast("running", `Export nach ${targets.length === 1 ? "Archiv" : "Archive"} läuft …`);
   const done = [];
   const failed = [];
   for (const target of targets) {
@@ -934,15 +1055,24 @@ async function exportSelection() {
     }
   }
   if (done.length) {
-    toast(`${ids.length} Seite${ids.length === 1 ? "" : "n"} nach ${done.join(", ")} übertragen`, "ok", 6000);
     ids.forEach((pid) => {
       const page = state.pages.find((p) => p.id === pid);
       if (page) page.exported = 1;
     });
     renderPages();
   }
-  if (failed.length) toast(failed.join(" · "), "error", 8000);
   btn.disabled = false;
+  btn.classList.remove("is-busy");
+  if (failed.length) {
+    setStatus("error", null);
+    statusToast("error", failed.join(" · "), true);
+  } else {
+    setStatus("idle", null);
+    statusToast(
+      "done",
+      `${ids.length} Seite${ids.length === 1 ? "" : "n"} nach ${done.join(", ")} übertragen`,
+    );
+  }
   updateToolbar();
 }
 $("#btn-export").addEventListener("click", exportSelection);
