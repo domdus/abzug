@@ -1988,3 +1988,59 @@ dialog:not([open]) { display: none; }
   align-items: center;
   gap: 8px;
 }
+
+/* ============================================================ Feinschliff 27 */
+/* Label sitzt oben auf Höhe der ersten Bedienreihe, nicht mittig */
+@media (min-width: 721px) {
+  #settings-dialog .design-block { align-items: start; }
+  #settings-dialog .block-title { padding-top: 8px; line-height: 1.1; }
+}
+
+/* Schalter statt Kontrollkästchen (Standard für "aktivieren") */
+.checkline input[type="checkbox"],
+.confirm-extra input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 38px;
+  height: 22px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-muted-foreground) 35%, transparent);
+  position: relative;
+  cursor: pointer;
+  order: 2;
+  transition: background .2s ease;
+}
+.checkline input[type="checkbox"]::after,
+.confirm-extra input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .28);
+  transform: none;
+  transition: transform .2s cubic-bezier(.4, 0, .2, 1);
+}
+.checkline input[type="checkbox"]:checked,
+.confirm-extra input[type="checkbox"]:checked {
+  background: var(--color-accent);
+}
+.checkline input[type="checkbox"]:checked::after,
+.confirm-extra input[type="checkbox"]:checked::after {
+  content: "";
+  transform: translateX(16px);
+  border: 0;
+  width: 18px;
+  height: 18px;
+}
+.checkline input[type="checkbox"]:focus-visible,
+.confirm-extra input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.checkline { gap: 10px; align-items: center; }

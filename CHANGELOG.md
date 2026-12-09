@@ -38,6 +38,13 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Geändert
 
+- **Schalter statt Kontrollkästchen** überall dort, wo etwas ein- oder
+  ausgeschaltet wird (Automatik-Prüfung, „Token löschen", „Vorgang ebenfalls
+  löschen"): runder Knopf auf einer Bahn, animiert beim Umschalten. Auswahl-
+  kästchen in Listen bleiben eckig, weil sie Markieren und nicht Schalten
+  bedeuten.
+- **Labels in den Einstellungen sitzen oben** auf Höhe der ersten Bedienreihe
+  statt mittig im Block.
 - **Zusammenfügen und Leerprüfung liegen im Drei-Punkte-Menü** der
   Werkzeugleiste; es steht direkt links vom Exportieren-Knopf und bleibt bei
   einem Umbruch mit ihm zusammen. Am Desktop zeigt es nur diese beiden
