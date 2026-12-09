@@ -435,6 +435,34 @@ async function toggleBlank(pid, disabled) {
   }
 }
 
+/* Trennlinien in Dialogen nur zeigen, wenn der Inhalt scrollt. */
+function syncDialogScroll(dlg) {
+  if (!dlg || !dlg.open) return;
+  const scrolls = dlg.scrollHeight > dlg.clientHeight + 1;
+  dlg.dataset.scroll = scrolls ? "true" : "false";
+}
+
+function watchDialogs() {
+  document.querySelectorAll("dialog").forEach((dlg) => {
+    const sync = () => setTimeout(() => syncDialogScroll(dlg), 0);
+    dlg.addEventListener("toggle", sync);
+    new MutationObserver(sync).observe(dlg, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["hidden", "style"],
+    });
+  });
+  window.addEventListener("resize", () => {
+    document.querySelectorAll("dialog[open]").forEach(syncDialogScroll);
+  });
+  // Auch nach jedem Klick nachmessen: Dialoge werden oft per showModal()
+  // geoeffnet, ohne dass ein toggle-Ereignis den Inhalt schon fertig sieht.
+  document.addEventListener("click", () => {
+    setTimeout(() => document.querySelectorAll("dialog[open]").forEach(syncDialogScroll), 0);
+  }, true);
+}
+
 function paintSessions() {
   $("#history").classList.toggle("mark-mode", state.sessionMark);
   $$("#history li").forEach((li) => {
@@ -2150,6 +2178,7 @@ $$("dialog").forEach((dlg) => {
 /* ------------------------------------------------------------------ Start */
 (async function boot() {
   applyLayout();
+  watchDialogs();
   applyScanSettings();
   initLanguageMenu();
   applyScanMode(localStorage.getItem("abzug-scan-mode") || "new");

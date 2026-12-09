@@ -1328,7 +1328,6 @@ dialog:not([open]) { display: none; }
   margin: 0;
   padding: 18px 22px 12px;
   background: var(--color-card);
-  border-bottom: 1px solid var(--color-border);
 }
 .dialog > .dialog-actions {
   position: sticky;
@@ -1337,7 +1336,6 @@ dialog:not([open]) { display: none; }
   margin: 0;
   padding: 12px 22px calc(12px + env(safe-area-inset-bottom));
   background: var(--color-card);
-  border-top: 1px solid var(--color-border);
 }
 /* Alles dazwischen scrollt */
 .dialog > :not(h2):not(.dialog-actions) {
@@ -1446,8 +1444,8 @@ dialog:not([open]) { display: none; }
 
 /* Bestätigungsfenster: gleiche Innenabstände wie die anderen Dialoge */
 #confirm-dialog > h2 { padding: 18px 22px 10px; }
-#confirm-dialog > p { padding: 0 22px 18px; margin: 0; }
-#confirm-dialog > .dialog-actions { border-top: 1px solid var(--color-border); }
+#confirm-dialog > p { padding: 18px 22px 18px; margin: 0; }
+#confirm-dialog > .confirm-extra { padding-top: 0; }
 
 /* Rolllade: gleiche Höhe unabhängig von der Pfeilrichtung */
 .scan-toggle { height: 30px; padding: 0; line-height: 0; }
@@ -2044,3 +2042,22 @@ dialog:not([open]) { display: none; }
   outline-offset: 2px;
 }
 .checkline { gap: 10px; align-items: center; }
+
+/* ============================================================ Feinschliff 28 */
+/* Einheitliche Innenabstände in allen Dialogen: Inhalt oben und unten 18 px */
+.dialog > :not(h2):not(.dialog-actions) {
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+.dialog > .settings-grid { padding-bottom: 18px; }
+
+/* Trennlinien nur, wenn der Inhalt wirklich scrollt */
+.dialog[data-scroll="true"] > h2 {
+  border-bottom: 1px solid var(--color-border);
+}
+.dialog[data-scroll="true"] > .dialog-actions {
+  border-top: 1px solid var(--color-border);
+}
+
+/* Wenn alles passt: kein Scrollbalken, kein Springen */
+.dialog { scrollbar-gutter: auto; }

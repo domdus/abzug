@@ -38,6 +38,10 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Geändert
 
+- **Dialoge einheitlich**: Inhalt hat oben und unten 18 px Abstand, und die
+  dünnen Trennlinien unter dem Titel bzw. über den Knöpfen erscheinen nur noch,
+  wenn der Inhalt tatsächlich scrollt. Passt alles ins Fenster, bleibt es ohne
+  Linien und ohne Scrollbalken.
 - **Schalter statt Kontrollkästchen** überall dort, wo etwas ein- oder
   ausgeschaltet wird (Automatik-Prüfung, „Token löschen", „Vorgang ebenfalls
   löschen"): runder Knopf auf einer Bahn, animiert beim Umschalten. Auswahl-
