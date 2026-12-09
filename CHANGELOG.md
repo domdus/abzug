@@ -15,14 +15,42 @@ Alle nennenswerten Änderungen an abzug. Format nach
   Stillgelegte Seiten fehlen in Download und Export, bleiben beim Sortieren
   aber an ihrem Platz — zwei Durchgänge (Vorderseiten, Rückseiten) sortieren
   dadurch weiterhin korrekt.
+- **Nachträgliche Prüfung** über das Drei-Punkte-Menü: „Leere Seiten erkennen"
+  untersucht einen bereits gescannten Vorgang und legt leere Blätter still,
+  ohne neu zu scannen.
+- **Empfindlichkeit einstellbar** (Einstellungen → „Leere Seiten"): Regler von
+  1 bis 10, Standard 5 mit Empfehlungshinweis. Höher = mehr Seiten gelten als
+  leer; greift die Erkennung zu hart zu, Stufe senken.
 - **HTTP-Schnittstelle mit Dokumentation** unter `/docs` (Swagger) und
   `/openapi.json`. Alle Funktionen sind von außen aufrufbar.
-- **API-Schlüssel**: in den Einstellungen erzeugen, einmal sichtbar,
-  danach nur „hinterlegt". Fremde Clients senden ihn als `X-API-Key` oder
+- **API-Schlüssel**: in den Einstellungen erzeugen, einmal sichtbar, danach nur
+  „hinterlegt". Fremde Clients senden ihn als `X-API-Key` oder
   `Authorization: Bearer`. Die eigene Oberfläche arbeitet über ein
   HttpOnly-Cookie weiter.
 - **Technisches Protokoll** unter `/api/log` und als Link in den Einstellungen:
   dort stehen die vollständigen Scanner-Meldungen für die Fehlersuche.
+
+### Geändert
+
+- **Zusammenfügen und Leerprüfung liegen im Drei-Punkte-Menü** der
+  Werkzeugleiste. Am Desktop zeigt es nur diese beiden Einträge, am Handy
+  zusätzlich Drehen und Löschen.
+- **Meldungen sind schlichter.** Statt „Scanner bereit (ADF: ScannerAdfLoaded)"
+  oder „Versuch 3 fehlgeschlagen, warte 15 s" steht dort „Scanner ist bereit",
+  „Scanner wird vorbereitet", „Seite 7 gescannt" oder „Fertig – 12 Seiten".
+  Technische Details wandern ins Protokoll.
+- Ein Scan ohne jede Seite hinterlässt keinen leeren Vorgang mehr; die Liste
+  meldet stattdessen kurz „Kein Papier im Einzug".
+
+### Behoben
+
+- **Tastenkürzel wirken überall.** Bei fokussiertem Radio- oder
+  Kontrollkästchen (etwa nach dem Umschalten des Einzugs) wurden `S` und `A`
+  verschluckt; jetzt fangen nur noch echte Textfelder die Tasten ab.
+
+## [1.1.0] – 2026-12-09
+
+### Hinzugefügt
 
 - **Fünf Sprachen**: Deutsch, Englisch, Italienisch, Spanisch, Französisch.
   Die Oberfläche übersetzt sich sofort, inklusive Dialoge, Menüs, Fehler- und
@@ -55,20 +83,7 @@ Alle nennenswerten Änderungen an abzug. Format nach
   Sprache und Design sind normale Feldlabels. Mehr Luft zwischen „Einzug" und
   „Auflösung/Farbe".
 
-### Geändert
-
-- **Meldungen sind schlichter.** Statt „Scanner bereit (ADF: ScannerAdfLoaded)"
-  oder „Versuch 3 fehlgeschlagen, warte 15 s" steht dort „Scanner ist bereit",
-  „Scanner wird vorbereitet", „Seite 7 gescannt" oder „Fertig – 12 Seiten".
-  Technische Details wandern ins Protokoll.
-- Ein Scan ohne jede Seite hinterlässt keinen leeren Vorgang mehr; die Liste
-  meldet stattdessen kurz „Kein Papier im Einzug".
-
 ### Behoben
-
-- **Tastenkürzel wirken überall.** Bei fokussiertem Radio- oder
-  Kontrollkästchen (etwa nach dem Umschalten des Einzugs) wurden `S` und `A`
-  verschluckt; jetzt fangen nur noch echte Textfelder die Tasten ab.
 
 - **Anhängen überschrieb vorhandene Seiten**: jeder Scan-Lauf schrieb wieder
   `p-0001.jpg` in denselben Ordner. Jetzt bekommt jeder Lauf einen eigenen

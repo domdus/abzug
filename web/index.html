@@ -209,7 +209,7 @@
         <button id="btn-sort" class="btn" disabled>
           <svg class="ico" aria-hidden="true"><use href="#i-arrow-up-down"/></svg> Sortieren
         </button>
-        <button id="btn-merge" class="btn" disabled>
+        <button id="btn-merge" class="btn" hidden disabled>
           <svg class="ico" aria-hidden="true"><use href="#i-merge"/></svg> Zusammenfügen <kbd>U</kbd>
         </button>
         <div class="export-split" id="export-split">
@@ -230,14 +230,17 @@
             <svg class="ico" aria-hidden="true"><use href="#i-more-horizontal"/></svg>
           </button>
           <div id="more-menu-list" class="device-menu" role="menu" hidden>
-            <button class="menu-item" type="button" data-more="rotate">
+            <button class="menu-item only-mobile" type="button" data-more="rotate">
               <svg class="ico" aria-hidden="true"><use href="#i-rotate-cw"/></svg><span>Drehen</span>
             </button>
-            <button class="menu-item" type="button" data-more="delete">
+            <button class="menu-item only-mobile" type="button" data-more="delete">
               <svg class="ico" aria-hidden="true"><use href="#i-trash-2"/></svg><span>Löschen</span>
             </button>
             <button class="menu-item" type="button" data-more="merge">
               <svg class="ico" aria-hidden="true"><use href="#i-merge"/></svg><span>Zusammenfügen</span>
+            </button>
+            <button class="menu-item" type="button" data-more="blank">
+              <svg class="ico" aria-hidden="true"><use href="#i-file-text"/></svg><span>Leere Seiten erkennen</span>
             </button>
 
           </div>
@@ -405,6 +408,18 @@
         <label class="checkline"><input type="checkbox" id="pa-clear"> Token löschen</label>
         <span id="pa-state" class="doc-state"></span>
       </div>
+    </fieldset>
+
+    <fieldset class="field archive-block blank-block">
+      <legend class="label">Leere Seiten</legend>
+      <label class="label" for="blank-level">Empfindlichkeit</label>
+      <div class="blank-level">
+        <input id="blank-level" class="range" type="range" min="1" max="10" step="1" value="5"
+               aria-describedby="blank-hint">
+        <output id="blank-level-value" for="blank-level">5</output>
+      </div>
+      <p id="blank-hint" class="api-hint">Empfohlen: 5 (Standard). Höher = mehr Seiten gelten als leer.
+        Niedriger, wenn echte Seiten fälschlich stillgelegt werden.</p>
     </fieldset>
 
     <fieldset class="field archive-block api-block">

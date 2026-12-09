@@ -39,6 +39,16 @@
     "Andere Programme können scannen, Seiten verwalten und exportieren. Dafür ist ein API-Schlüssel nötig.":
       "Other programs can scan, manage pages and export. An API key is required for that.",
 
+    "Leere Seiten erkennen": "Detect blank pages",
+    "Leere Seiten": "Blank pages",
+    "Empfindlichkeit": "Sensitivity",
+    "Empfohlen: 5 (Standard). Höher = mehr Seiten gelten als leer. Niedriger, wenn echte Seiten fälschlich stillgelegt werden.":
+      "Recommended: 5 (default). Higher = more pages count as blank. Lower if real pages are wrongly disabled.",
+    "Prüfe Seiten auf leere Blätter …": "Checking pages for blank sheets …",
+    "Keine leeren Seiten gefunden": "No blank pages found",
+    "{n} leere Seiten stillgelegt": "$1 blank pages disabled",
+    "1 leere Seite stillgelegt": "1 blank page disabled",
+    "Prüfung fehlgeschlagen: {msg}": "Check failed: $1",
     "Bereit": "Ready",
     "Bereit – Gerät frei": "Ready – device idle",
     "Scan läuft": "Scanning",
@@ -322,6 +332,16 @@
     "Andere Programme können scannen, Seiten verwalten und exportieren. Dafür ist ein API-Schlüssel nötig.":
       "Altri programmi possono scansionare, gestire pagine ed esportare. Serve una chiave API.",
 
+    "Leere Seiten erkennen": "Rileva pagine vuote",
+    "Leere Seiten": "Pagine vuote",
+    "Empfindlichkeit": "Sensibilità",
+    "Empfohlen: 5 (Standard). Höher = mehr Seiten gelten als leer. Niedriger, wenn echte Seiten fälschlich stillgelegt werden.":
+      "Consigliato: 5 (predefinito). Più alto = più pagine risultano vuote. Più basso se pagine vere vengono disattivate per errore.",
+    "Prüfe Seiten auf leere Blätter …": "Controllo delle pagine vuote …",
+    "Keine leeren Seiten gefunden": "Nessuna pagina vuota trovata",
+    "{n} leere Seiten stillgelegt": "$1 pagine vuote disattivate",
+    "1 leere Seite stillgelegt": "1 pagina vuota disattivata",
+    "Prüfung fehlgeschlagen: {msg}": "Controllo non riuscito: $1",
     "Bereit": "Pronto",
     "Bereit – Gerät frei": "Pronto – dispositivo libero",
     "Scan läuft": "Scansione in corso",
@@ -585,6 +605,16 @@
     "Andere Programme können scannen, Seiten verwalten und exportieren. Dafür ist ein API-Schlüssel nötig.":
       "Otros programas pueden escanear, gestionar páginas y exportar. Hace falta una clave de API.",
 
+    "Leere Seiten erkennen": "Detectar páginas vacías",
+    "Leere Seiten": "Páginas vacías",
+    "Empfindlichkeit": "Sensibilidad",
+    "Empfohlen: 5 (Standard). Höher = mehr Seiten gelten als leer. Niedriger, wenn echte Seiten fälschlich stillgelegt werden.":
+      "Recomendado: 5 (estándar). Más alto = más páginas cuentan como vacías. Más bajo si se desactivan páginas reales por error.",
+    "Prüfe Seiten auf leere Blätter …": "Comprobando páginas vacías …",
+    "Keine leeren Seiten gefunden": "No se encontraron páginas vacías",
+    "{n} leere Seiten stillgelegt": "$1 páginas vacías desactivadas",
+    "1 leere Seite stillgelegt": "1 página vacía desactivada",
+    "Prüfung fehlgeschlagen: {msg}": "Comprobación fallida: $1",
     "Bereit": "Listo",
     "Bereit – Gerät frei": "Listo – dispositivo libre",
     "Scan läuft": "Escaneando",
@@ -848,6 +878,16 @@
     "Andere Programme können scannen, Seiten verwalten und exportieren. Dafür ist ein API-Schlüssel nötig.":
       "D'autres programmes peuvent numériser, gérer des pages et exporter. Une clé d'API est nécessaire.",
 
+    "Leere Seiten erkennen": "Détecter les pages vides",
+    "Leere Seiten": "Pages vides",
+    "Empfindlichkeit": "Sensibilité",
+    "Empfohlen: 5 (Standard). Höher = mehr Seiten gelten als leer. Niedriger, wenn echte Seiten fälschlich stillgelegt werden.":
+      "Recommandé : 5 (par défaut). Plus haut = plus de pages comptent comme vides. Plus bas si de vraies pages sont désactivées à tort.",
+    "Prüfe Seiten auf leere Blätter …": "Vérification des pages vides …",
+    "Keine leeren Seiten gefunden": "Aucune page vide trouvée",
+    "{n} leere Seiten stillgelegt": "$1 pages vides désactivées",
+    "1 leere Seite stillgelegt": "1 page vide désactivée",
+    "Prüfung fehlgeschlagen: {msg}": "Vérification échouée : $1",
     "Bereit": "Prêt",
     "Bereit – Gerät frei": "Prêt – appareil libre",
     "Scan läuft": "Numérisation en cours",
@@ -1144,6 +1184,8 @@
     rule(l, "^Einstellungen nicht ladbar: (.+)$", { en: "Settings could not be loaded: $1", it: "Impostazioni non caricabili: $1", es: "No se pudieron cargar los ajustes: $1", fr: "Réglages illisibles : $1" }[l]);
     rule(l, "^Vorgang nicht ladbar: (.+)$", { en: "Batch could not be loaded: $1", it: "Lotto non caricabile: $1", es: "No se pudo cargar el lote: $1", fr: "Lot illisible : $1" }[l]);
     rule(l, "^Name nicht gespeichert: (.+)$", { en: "Name not saved: $1", it: "Nome non salvato: $1", es: "Nombre no guardado: $1", fr: "Nom non enregistré : $1" }[l]);
+    rule(l, "^(\\d+) leere Seiten stillgelegt$", { en: "$1 blank pages disabled", it: "$1 pagine vuote disattivate", es: "$1 páginas vacías desactivadas", fr: "$1 pages vides désactivées" }[l]);
+    rule(l, "^Prüfung fehlgeschlagen: (.+)$", { en: "Check failed: $1", it: "Controllo non riuscito: $1", es: "Comprobación fallida: $1", fr: "Vérification échouée : $1" }[l]);
     rule(l, "^Trenner nicht gespeichert: (.+)$", { en: "Divider not saved: $1", it: "Separatore non salvato: $1", es: "Separador no guardado: $1", fr: "Séparateur non enregistré : $1" }[l]);
     // Dialogtexte mit eingesetzten Zahlen
     rule(l, "^Für Stapel mit zwei Durchläufen: erst alle Vorderseiten scannen, Stapel umdrehen, dann alle Rückseiten scannen\\. Diese Funktion ordnet die Seiten dann abwechselnd: 1 vorne, 1 hinten, 2 vorne, 2 hinten – bei (\\d+) Seiten also (\\d+) Blätter\\.$",

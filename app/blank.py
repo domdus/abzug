@@ -20,20 +20,36 @@ try:  # Pillow ist optional; ohne sie bleibt jede Seite aktiv.
 except Exception:  # pragma: no cover - nur wenn das Paket fehlt
     Image = None  # type: ignore[assignment]
 
-# Anteil dunkler Pixel, ab dem eine Seite als bedruckt gilt.
-INK_LIMIT = 0.0025        # 0,25 % der Fläche
-# Mittlere Helligkeit unter diesem Wert: gleichmässig dunkler Untergrund.
-DARK_LIMIT = 150
-# Streuung, ab der Struktur (Text, Grafik) angenommen wird.
-SPREAD_LIMIT = 12.0
+# Grundwerte für Stufe 5 (Standard). Stufe 1 ist halb so empfindlich,
+# Stufe 10 doppelt so empfindlich.
+BASE_INK = 0.0025         # Anteil dunkler Pixel, ab dem eine Seite bedruckt wirkt
+BASE_SPREAD = 12.0        # Streuung, ab der Struktur (Text, Grafik) angenommen wird
+DARK_LIMIT = 150          # mittlere Helligkeit eines leeren Blattes
+DEFAULT_LEVEL = 5
 
 
-def analyse(path: Path) -> dict:
+def thresholds(level: int = DEFAULT_LEVEL) -> tuple[float, float]:
+    """Schwellen für eine Empfindlichkeitsstufe 1..10.
+
+    Höhere Stufe = mehr Seiten gelten als leer. Faktor 0,5 bei Stufe 1,
+    1,0 bei Stufe 5, 2,0 bei Stufe 10.
+    """
+    try:
+        step = int(level)
+    except (TypeError, ValueError):
+        step = DEFAULT_LEVEL
+    step = max(1, min(10, step))
+    factor = 2 ** ((step - 5) / 5)
+    return BASE_INK * factor, BASE_SPREAD * factor
+
+
+def analyse(path: Path, level: int = DEFAULT_LEVEL) -> dict:
     """Liefert {"blank": bool, "ink": float, "spread": float}.
 
     Ohne Pillow oder bei einem Lesefehler gilt die Seite als bedruckt, damit
     nichts versehentlich aus dem Export fällt.
     """
+    ink_limit, spread_limit = thresholds(level)
     if Image is None:
         return {"blank": False, "ink": 1.0, "spread": 99.0}
 
@@ -53,9 +69,9 @@ def analyse(path: Path) -> dict:
     var = sum(((i - mean) ** 2) * n for i, n in enumerate(hist)) / total
     spread = var ** 0.5
 
-    blank = ink < INK_LIMIT and mean > DARK_LIMIT and spread < SPREAD_LIMIT
+    blank = ink < ink_limit and mean > DARK_LIMIT and spread < spread_limit
     return {"blank": blank, "ink": round(ink, 5), "spread": round(spread, 2)}
 
 
-def is_blank(path: Path) -> bool:
-    return analyse(path)["blank"]
+def is_blank(path: Path, level: int = DEFAULT_LEVEL) -> bool:
+    return analyse(path, level)["blank"]

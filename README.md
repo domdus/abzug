@@ -52,7 +52,9 @@ Sortierung passiert danach am Bildschirm — auf dem Desktop und auf dem Handy.
 - **Leere Seiten erkennt abzug selbst**: Rückseiten ohne Inhalt werden
   automatisch stillgelegt, bleiben aber sichtbar und lassen sich mit einem
   Klick zurückholen. Sie fehlen in Download und Export, zählen beim Sortieren
-  aber weiter mit.
+  aber weiter mit. Für bereits gescannte Stapel gibt es dieselbe Prüfung
+  manuell im Drei-Punkte-Menü; die Empfindlichkeit (1–10, Standard 5) steht in
+  den Einstellungen.
 - **Ohne Build-Kette**: Vanilla JS, eine SQLite-Datei, ein systemd-Dienst.
 
 ## Installation

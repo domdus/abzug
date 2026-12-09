@@ -247,7 +247,13 @@ class Store:
             row = con.execute("SELECT * FROM pages WHERE id=?", (pid,)).fetchone()
             return dict(row) if row else None
 
-    def update_page(self, pid: int, rotation: int | None = None, position: int | None = None) -> None:
+    def update_page(
+        self,
+        pid: int,
+        rotation: int | None = None,
+        position: int | None = None,
+        blank: int | None = None,
+    ) -> None:
         sets, args = [], []
         if rotation is not None:
             sets.append("rotation=?")
@@ -255,6 +261,9 @@ class Store:
         if position is not None:
             sets.append("position=?")
             args.append(position)
+        if blank is not None:
+            sets.append("blank=?")
+            args.append(1 if blank else 0)
         if not sets:
             return
         args.append(pid)

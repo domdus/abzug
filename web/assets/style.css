@@ -1925,4 +1925,23 @@ dialog:not([open]) { display: none; }
 .api-links { margin: 10px 0 0; font-size: .8rem; }
 .api-links a { color: var(--color-accent); text-decoration: none; }
 .api-links a:hover { text-decoration: underline; }
-.dot-sep { margin: 0 6px; color: var(--color-muted-foreground); }
+.dot-sep { margin: 0 6px; color: var(--color-muted-foreground); }/* ============================================================ Feinschliff 24 */
+/* Drei-Punkte-Menü auch am Desktop; Zusammenfügen und Leerprüfung liegen darin */
+@media (min-width: 821px) {
+  #more-menu { display: block; }
+  #more-menu-list .only-mobile { display: none; }
+  #more-menu .menu-item .ico { opacity: 1; color: var(--color-muted-foreground); }
+  #more-menu .device-menu { min-width: 200px; }
+}
+
+/* Empfindlichkeit der Leerenerkennung */
+.blank-level { display: flex; align-items: center; gap: 12px; }
+.blank-level .range { flex: 1 1 auto; accent-color: var(--color-accent); }
+.blank-level output {
+  min-width: 24px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--color-foreground);
+}
+.blank-block .api-hint { margin-top: 8px; }

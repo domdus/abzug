@@ -80,6 +80,15 @@ _PLAIN = (
 )
 
 
+def blank_level() -> int:
+    """Empfindlichkeit der Leerenerkennung (1..10, Standard 5)."""
+    raw = store.all_settings().get("blank_level")
+    try:
+        return max(1, min(10, int(raw))) if raw else blankcheck.DEFAULT_LEVEL
+    except (TypeError, ValueError):
+        return blankcheck.DEFAULT_LEVEL
+
+
 def plain_status(msg: str) -> str:
     """Technische Scanner-Meldung auf einen kurzen Satz reduzieren."""
     low = (msg or "").lower()
@@ -166,7 +175,7 @@ def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int)
             path.rename(target)
         except OSError:
             shutil.copyfile(path, target)
-        info = blankcheck.analyse(target)
+        info = blankcheck.analyse(target, blank_level())
         pid = store.add_page(sid, target, blank=info["blank"])
         tech_log(
             f"Seite {counter['n']}: ink={info['ink']} spread={info['spread']} "
@@ -608,6 +617,35 @@ def page_image(sid: str, pid: int) -> FileResponse:
     )
 
 
+@app.post("/api/sessions/{sid}/detect-blank")
+def detect_blank(sid: str) -> dict:
+    """Leere Seiten in einem bestehenden Vorgang suchen und stilllegen."""
+    sess = store.get_session(sid)
+    if not sess:
+        raise HTTPException(404, "Sitzung nicht gefunden")
+    level = blank_level()
+    blank_ids: list[int] = []
+    checked = 0
+    for page in sess["pages"]:
+        path = store.session_dir(sid) / page["file"]
+        if not path.exists():
+            continue
+        checked += 1
+        info = blankcheck.analyse(path, level)
+        was = bool(page.get("blank"))
+        now = info["blank"]
+        if now or was or page.get("disabled"):
+            store.update_page(page["id"], blank=1 if now else 0)
+            store.set_page_disabled(page["id"], now)
+        if now:
+            blank_ids.append(page["id"])
+        tech_log(
+            f"Leerpruefung Seite {page['id']}: ink={info['ink']} spread={info['spread']} "
+            f"leer={now} (Stufe {level})"
+        )
+    return {"checked": checked, "blank": blank_ids, "level": level}
+
+
 @app.post("/api/pages/{pid}/disabled")
 def set_page_disabled(pid: int, payload: dict = Body(...)) -> dict:
     """Seite stilllegen (leere Rueckseite) - sie bleibt erhalten."""
@@ -751,6 +789,7 @@ def get_settings() -> dict:
         "papra_org_id": s.get("papra_org_id") or os.environ.get("PAPRA_ORG_ID", ""),
         # Tokens werden nie zurueckgegeben, nur ob einer hinterlegt ist.
         "has_api_key": bool(api_key()),
+        "blank_level": blank_level(),
         "has_paperless_token": bool(s.get("paperless_token") or os.environ.get("PAPERLESS_TOKEN")),
         "has_papra_token": bool(s.get("papra_token") or os.environ.get("PAPRA_TOKEN")),
         "targets": [
@@ -777,6 +816,11 @@ def delete_api_key() -> dict:
 @app.put("/api/settings")
 def put_settings(payload: dict = Body(...)) -> dict:
     values: dict[str, str] = {}
+    if "blank_level" in payload:
+        try:
+            values["blank_level"] = str(max(1, min(10, int(payload["blank_level"]))))
+        except (TypeError, ValueError):
+            pass
     for key in ("paperless_url", "papra_url", "papra_org_id"):
         if key in payload:
             values[key] = str(payload.get(key) or "").strip()

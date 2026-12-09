@@ -392,6 +392,29 @@ $("#btn-session-trash").addEventListener("click", async () => {
   }
 });
 
+async function detectBlankPages() {
+  if (!state.session) return;
+  const sid = state.session.id;
+  toast("Prüfe Seiten auf leere Blätter …", "info");
+  try {
+    const res = await api.call(`/api/sessions/${sid}/detect-blank`, { method: "POST", body: "{}" });
+    const fresh = await api.call(`/api/sessions/${sid}`);
+    state.session = fresh;
+    state.pages = fresh.pages || [];
+    renderPages();
+    renderSessions();
+    const n = (res.blank || []).length;
+    toast(
+      n === 0
+        ? "Keine leeren Seiten gefunden"
+        : `${n} leere Seite${n === 1 ? "" : "n"} stillgelegt`,
+      "ok",
+    );
+  } catch (err) {
+    toast(`Prüfung fehlgeschlagen: ${err.message}`, "error");
+  }
+}
+
 async function toggleBlank(pid, disabled) {
   const page = state.pages.find((p) => p.id === pid);
   if (page) page.disabled = disabled;
@@ -1360,6 +1383,9 @@ function fillSettings(data) {
   $("#pa-token").placeholder = data.has_papra_token ? "Token hinterlegt – leer lassen zum Behalten" : "Token eintragen";
   $("#pl-clear").checked = false;
   $("#pa-clear").checked = false;
+  const level = Number(data.blank_level) || 5;
+  $("#blank-level").value = String(level);
+  $("#blank-level-value").textContent = String(level);
   const apiState = $("#api-state");
   if (apiState) {
     apiState.dataset.state = data.has_api_key ? "accepted" : "";
@@ -1451,6 +1477,7 @@ async function saveSettings() {
     papra_token: $("#pa-token").value.trim(),
     clear_paperless_token: $("#pl-clear").checked,
     clear_papra_token: $("#pa-clear").checked,
+    blank_level: Number($("#blank-level").value) || 5,
   };
   try {
     fillSettings(await api.call("/api/settings", { method: "PUT", body: JSON.stringify(payload) }));
@@ -1497,6 +1524,10 @@ $("#btn-settings").addEventListener("click", async () => {
   $("#settings-dialog").showModal();
 });
 $("#settings-save").addEventListener("click", saveSettings);
+$("#blank-level").addEventListener("input", (ev) => {
+  $("#blank-level-value").textContent = ev.target.value;
+});
+
 $("#btn-api-create").addEventListener("click", async () => {
   try {
     const res = await api.call("/api/settings/api-key", { method: "POST", body: "{}" });
@@ -1978,6 +2009,7 @@ $$("#more-menu-list .menu-item").forEach((item) => {
     $("#btn-more").setAttribute("aria-expanded", "false");
     const action = item.dataset.more;
     if (action === "merge") mergeSelection();
+    else if (action === "blank") detectBlankPages();
     else if (action === "rotate") $("#btn-rotate").click();
     else if (action === "delete") $("#btn-delete").click();
   });
