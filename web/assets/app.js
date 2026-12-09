@@ -2027,12 +2027,15 @@ let dimFrame = null;
 
 /** Mattglas-Stärke für den Inhalt: 0 = klar, 1 = volle Wirkung. */
 function paintContentDim(t) {
-  const panel = document.querySelector(".panel");
-  if (!panel) return;
   const v = Math.max(0, Math.min(1, t));
-  panel.style.filter = v < 0.02
+  const value = v < 0.02
     ? ""
     : `brightness(${(1 - 0.38 * v).toFixed(3)}) blur(${(1.2 * v).toFixed(2)}px)`;
+  // Scanbereich (.panel) und Seitenbereich (.workspace) sind Geschwister:
+  // beide muessen gedimmt werden, sonst bleibt die Seite klar.
+  document.querySelectorAll(".panel, .workspace").forEach((el) => {
+    el.style.filter = value;
+  });
 }
 
 function animateContentDim(from, to, ms = 260) {

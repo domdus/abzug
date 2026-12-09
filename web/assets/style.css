@@ -1207,8 +1207,6 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
 
   /* Inhalt leicht abdunkeln statt Schleier */
   .topbar, .layout { transition: transform .26s cubic-bezier(.4, 0, .2, 1), filter .26s ease; }
-  body.drawer-open .topbar,
-  body.drawer-open .layout { filter: brightness(.82); }
 
   /* Burger-Symbol wechselt zum Pfeil */
   .burger .burger-close { display: none; }

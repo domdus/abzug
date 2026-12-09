@@ -91,6 +91,10 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Behoben
 
+- **Mattglas liegt über dem ganzen Inhalt.** Der Weichzeichner saß nur auf der
+  Scan-Spalte (`.panel`); Seiten und Werkzeuge (`.workspace`) blieben klar.
+  Jetzt werden beide gemeinsam und abhängig vom Öffnungsgrad gedimmt, die
+  Kopfzeile bleibt scharf.
 - **Tastenkürzel wirken überall.** Bei fokussiertem Radio- oder
   Kontrollkästchen (etwa nach dem Umschalten des Einzugs) wurden `S` und `A`
   verschluckt; jetzt fangen nur noch echte Textfelder die Tasten ab.
