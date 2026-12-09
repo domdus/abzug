@@ -1,6 +1,6 @@
 [Unit]
 Description=Abzug — web scanning for eSCL/AirScan devices
-Documentation=https://github.com/caspar/abzug
+Documentation=https://github.com/momentum24111/abzug
 After=network-online.target
 Wants=network-online.target
 

@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS pages (
     deleted     INTEGER NOT NULL DEFAULT 0,
     exported    INTEGER NOT NULL DEFAULT 0,
     exported_at REAL,
+    blank       INTEGER NOT NULL DEFAULT 0,
+    disabled    INTEGER NOT NULL DEFAULT 0,
     created     REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS documents (
@@ -80,6 +82,10 @@ class Store:
                 con.execute("ALTER TABLE pages ADD COLUMN exported INTEGER NOT NULL DEFAULT 0")
             if "exported_at" not in cols:
                 con.execute("ALTER TABLE pages ADD COLUMN exported_at REAL")
+            if "blank" not in cols:
+                con.execute("ALTER TABLE pages ADD COLUMN blank INTEGER NOT NULL DEFAULT 0")
+            if "disabled" not in cols:
+                con.execute("ALTER TABLE pages ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0")
             scols = {r["name"] for r in con.execute("PRAGMA table_info(sessions)")}
             if "deleted" not in scols:
                 con.execute("ALTER TABLE sessions ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
@@ -179,18 +185,25 @@ class Store:
             ]
 
     # -- pages ------------------------------------------------------------
-    def add_page(self, sid: str, path: Path) -> int:
+    def add_page(self, sid: str, path: Path, blank: bool = False) -> int:
+        """Seite eintragen. Leere Seiten werden sofort stillgelegt."""
         with self._lock, self._conn() as con:
             nxt = con.execute(
                 "SELECT COALESCE(MAX(position),0)+1 FROM pages WHERE session_id=?",
                 (sid,),
             ).fetchone()[0]
             cur = con.execute(
-                "INSERT INTO pages (session_id, position, file, created)"
-                " VALUES (?,?,?,?)",
-                (sid, nxt, path.name, time.time()),
+                "INSERT INTO pages (session_id, position, file, created, blank, disabled)"
+                " VALUES (?,?,?,?,?,?)",
+                (sid, nxt, path.name, time.time(), 1 if blank else 0, 1 if blank else 0),
             )
             return int(cur.lastrowid)
+
+    def set_page_disabled(self, pid: int, disabled: bool) -> None:
+        with self._lock, self._conn() as con:
+            con.execute(
+                "UPDATE pages SET disabled=? WHERE id=?", (1 if disabled else 0, pid)
+            )
 
     def set_split(self, sid: str, pid: int, active: bool) -> None:
         with self._lock, self._conn() as con:

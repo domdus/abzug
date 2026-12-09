@@ -392,6 +392,23 @@ $("#btn-session-trash").addEventListener("click", async () => {
   }
 });
 
+async function toggleBlank(pid, disabled) {
+  const page = state.pages.find((p) => p.id === pid);
+  if (page) page.disabled = disabled;
+  renderPages();
+  try {
+    await api.call(`/api/pages/${pid}/disabled`, {
+      method: "POST",
+      body: JSON.stringify({ disabled }),
+    });
+    toast(disabled ? "Seite stillgelegt" : "Seite wieder aktiv", "ok");
+  } catch (err) {
+    if (page) page.disabled = !disabled;
+    renderPages();
+    toast(`Nicht gespeichert: ${err.message}`, "error");
+  }
+}
+
 function paintSessions() {
   $("#history").classList.toggle("mark-mode", state.sessionMark);
   $$("#history li").forEach((li) => {
@@ -471,6 +488,7 @@ function renderPages() {
     el.dataset.pid = String(page.id);
     el.setAttribute("role", "option");
     el.setAttribute("aria-selected", String(state.selected.has(page.id)));
+    el.dataset.disabled = String(Boolean(page.disabled));
     el.dataset.ghost = String(state.pageHover.has(page.id));
     el.innerHTML = `
       <div class="page-thumb">
@@ -487,6 +505,10 @@ function renderPages() {
             <svg class="ico" aria-hidden="true"><use href="#i-trash-2"/></svg>
           </button>
         </span>
+        ${page.blank ? `<button type="button" class="page-blank" data-act="blank"
+            title="${page.disabled ? "Leere Seite wieder verwenden" : "Leere Seite stilllegen"}"
+            aria-label="${page.disabled ? "Leere Seite wieder verwenden" : "Leere Seite stilllegen"}"
+            ><svg class="ico" aria-hidden="true"><use href="#i-file-text"/></svg>${page.disabled ? "leer" : "leer?"}</button>` : ""}
         ${page.exported ? `<span class="page-exported" title="Bereits exportiert – ${timeAgo(page.exported_at)}"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span class="rel">${timeAgo(page.exported_at)}</span></span>` : ""}
       </div>`;
 
@@ -541,6 +563,9 @@ function renderPages() {
       state.pageHover.clear();
       $$(".page", wrap).forEach((node) => { node.dataset.ghost = "false"; });
     });
+
+    const blankBtn = el.querySelector('[data-act="blank"]');
+    if (blankBtn) blankBtn.addEventListener("click", () => toggleBlank(page.id, !page.disabled));
 
     el.querySelector('[data-act="rotate"]').addEventListener("click", () => rotatePage(page.id));
     el.querySelector('[data-act="delete"]').addEventListener("click", () => deletePages([page.id]));
@@ -860,6 +885,15 @@ async function openSession(sid) {
       setStatus("idle", "Bereit");
     }
   } catch (err) {
+    if (/nicht gefunden|not found/i.test(err.message)) {
+      // Scan ohne Seiten: der leere Vorgang wurde verworfen.
+      state.session = null;
+      renderPages();
+      toast("Kein Papier im Einzug", "info");
+      await loadSessions();
+      renderSessions();
+      return;
+    }
     toast(`Vorgang nicht ladbar: ${err.message}`, "error");
   }
 }
@@ -897,8 +931,18 @@ function startPolling(sid) {
         loadSessions();
         loadUndoMenu();
       }
-    } catch {
+    } catch (err) {
       stopPolling();
+      setScanBusy(false);
+      if (/nicht gefunden|not found/i.test(err?.message || "")) {
+        // Der Lauf hat keine Seite erwischt; der leere Vorgang wurde verworfen.
+        state.session = null;
+        renderPages();
+        setStatus("idle", null);
+        statusToast("info", "Kein Papier im Einzug");
+        loadSessions();
+        return;
+      }
       setStatus("error", "Verbindung verloren");
     }
   }, 700);
@@ -1316,6 +1360,13 @@ function fillSettings(data) {
   $("#pa-token").placeholder = data.has_papra_token ? "Token hinterlegt – leer lassen zum Behalten" : "Token eintragen";
   $("#pl-clear").checked = false;
   $("#pa-clear").checked = false;
+  const apiState = $("#api-state");
+  if (apiState) {
+    apiState.dataset.state = data.has_api_key ? "accepted" : "";
+    apiState.textContent = data.has_api_key ? "Schlüssel hinterlegt" : "kein Schlüssel";
+  }
+  $("#btn-api-delete").disabled = !data.has_api_key;
+  $("#api-reveal").hidden = true;
   renderExportTargets();
 }
 
@@ -1446,6 +1497,42 @@ $("#btn-settings").addEventListener("click", async () => {
   $("#settings-dialog").showModal();
 });
 $("#settings-save").addEventListener("click", saveSettings);
+$("#btn-api-create").addEventListener("click", async () => {
+  try {
+    const res = await api.call("/api/settings/api-key", { method: "POST", body: "{}" });
+    $("#api-key-value").textContent = res.api_key;
+    $("#api-reveal").hidden = false;
+    $("#api-state").dataset.state = "accepted";
+    $("#api-state").textContent = "Schlüssel hinterlegt";
+    $("#btn-api-delete").disabled = false;
+    toast("API-Schlüssel erzeugt", "ok");
+  } catch (err) {
+    toast(`Nicht erzeugt: ${err.message}`, "error");
+  }
+});
+
+$("#btn-api-delete").addEventListener("click", async () => {
+  try {
+    await api.call("/api/settings/api-key", { method: "DELETE" });
+    $("#api-reveal").hidden = true;
+    $("#api-state").dataset.state = "";
+    $("#api-state").textContent = "kein Schlüssel";
+    $("#btn-api-delete").disabled = true;
+    toast("API-Schlüssel gelöscht", "ok");
+  } catch (err) {
+    toast(`Nicht gelöscht: ${err.message}`, "error");
+  }
+});
+
+$("#btn-api-copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("#api-key-value").textContent);
+    toast("Kopiert", "ok");
+  } catch {
+    toast("Kopieren nicht erlaubt – bitte von Hand markieren", "info");
+  }
+});
+
 $("#pl-test").addEventListener("click", () => testTarget("paperless", $("#pl-state")));
 $("#pa-test").addEventListener("click", () => testTarget("papra", $("#pa-state")));
 
@@ -1462,8 +1549,18 @@ async function refreshDevicePill() {
 }
 
 /* ------------------------------------------------------------------ Tastatur */
+const TEXT_INPUTS = new Set([
+  "text", "search", "url", "email", "password", "tel", "number", "date", "time", "datetime-local",
+]);
+
 document.addEventListener("keydown", (ev) => {
-  const typing = /^(input|select|textarea)$/i.test(ev.target.tagName);
+  // Tastenkürzel gelten überall - nur echte Textfelder fangen die Taste ab.
+  // Ein fokussierter Radio-/Checkbox-Knopf darf S und A nicht blockieren.
+  const el = ev.target;
+  const tag = (el.tagName || "").toUpperCase();
+  const type = (el.getAttribute?.("type") || "text").toLowerCase();
+  const typing =
+    (tag === "INPUT" && TEXT_INPUTS.has(type)) || tag === "TEXTAREA" || el.isContentEditable;
   if (typing) return;
   if (ev.key === "Escape") {
     state.selected.clear();

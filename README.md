@@ -49,6 +49,10 @@ Sortierung passiert danach am Bildschirm — auf dem Desktop und auf dem Handy.
 - **Fünf Sprachen**: Deutsch, English, Italiano, Español, Français — beim ersten
   Start automatisch die Sprache des Browsers, jederzeit in den Einstellungen
   umschaltbar. Die Oberfläche wechselt sofort, ohne Neuladen.
+- **Leere Seiten erkennt abzug selbst**: Rückseiten ohne Inhalt werden
+  automatisch stillgelegt, bleiben aber sichtbar und lassen sich mit einem
+  Klick zurückholen. Sie fehlen in Download und Export, zählen beim Sortieren
+  aber weiter mit.
 - **Ohne Build-Kette**: Vanilla JS, eine SQLite-Datei, ein systemd-Dienst.
 
 ## Installation
@@ -139,6 +143,26 @@ SQLite. Umgebungsvariablen sind nur Rückfall bzw. für Sonderfälle:
 
 ## API
 
+Die vollständige, immer aktuelle Beschreibung steht unter **`/docs`** (auch
+`/api/docs`), maschinenlesbar unter `/openapi.json`. Dort lässt sich jeder
+Aufruf direkt ausprobieren.
+
+**Zugriff von außen:** In den Einstellungen unter „Schnittstelle" einen
+API-Schlüssel erzeugen. Er wird genau einmal angezeigt und danach nur noch als
+„hinterlegt" geführt. Fremde Clients schicken ihn als Header:
+
+```bash
+curl -H "X-API-Key: abz_…" https://abzug.example/api/sessions
+curl -H "Authorization: Bearer abz_…" -X POST https://abzug.example/api/scan \
+     -H "Content-Type: application/json" \
+     -d '{"source":"adf-duplex","resolution":300,"mode":"Color"}'
+```
+
+Ohne Schlüssel ist die Schnittstelle offen — gedacht für den Betrieb hinter
+einem Reverse Proxy, der den Zugriff schon begrenzt. Die eigene Oberfläche
+braucht keinen Schlüssel: sie bekommt beim Laden ein HttpOnly-Cookie und
+arbeitet damit weiter, auch wenn ein Schlüssel gesetzt ist.
+
 | Methode | Pfad | Zweck |
 |---|---|---|
 | `POST` | `/api/scan` | Scan starten (`source`, `resolution`, `mode`, `session_id`) |
@@ -146,6 +170,7 @@ SQLite. Umgebungsvariablen sind nur Rückfall bzw. für Sonderfälle:
 | `GET` | `/api/sessions/{id}` | Vorgang mit Seiten, Trennern und Splits |
 | `POST` | `/api/pages/{id}/rotate` | 90° drehen |
 | `DELETE` | `/api/pages/{id}` | Seite ausblenden (`?drop_session=1` löscht leeren Vorgang) |
+| `POST` | `/api/pages/{id}/disabled` | leere Seite stilllegen oder wieder verwenden |
 | `POST` | `/api/pages/merge` | markierte Seiten zusammenfügen |
 | `POST` | `/api/sessions/{id}/sort` | Zwei Durchgänge verschränken |
 | `POST` | `/api/sessions/{id}/splits` | Trenner setzen/entfernen |
@@ -154,6 +179,8 @@ SQLite. Umgebungsvariablen sind nur Rückfall bzw. für Sonderfälle:
 | `GET` | `/api/history` | letzte zehn Änderungen |
 | `POST` | `/api/history/{id}/undo` | Änderung rückgängig machen |
 | `GET`/`PUT` | `/api/settings` | Archiv-Ziele (Tokens werden nie zurückgegeben) |
+| `POST`/`DELETE` | `/api/settings/api-key` | Schlüssel erzeugen bzw. entfernen |
+| `GET` | `/api/log` | technisches Protokoll der letzten Scans (Klartext) |
 
 ## Export-Status
 
@@ -179,7 +206,7 @@ je Version nach „Hinzugefügt / Geändert / Behoben".
 
 ## Status
 
-Version 1.1.0 — im täglichen Einsatz mit einem Epson ET-3950 (Einzug, Flachbett,
+Version 1.2.0 — im täglichen Einsatz mit einem Epson ET-3950 (Einzug, Flachbett,
 Duplex). Andere eSCL-Geräte sollten ebenso laufen; Rückmeldungen sind willkommen.
 
 Bekannte Grenzen:
@@ -189,6 +216,9 @@ Bekannte Grenzen:
 - Löschungen bleiben zehn Schritte lang wiederherstellbar; danach werden die Dateien
   derzeit nicht automatisch entfernt.
 - Kein automatisches Zuschneiden, keine OCR — das übernimmt das Archiv.
+- Die Erkennung leerer Seiten ist eine Heuristik (Tintenanteil, Helligkeit,
+  Streuung). Bei sehr schwachen Vorlagen oder starkem Durchscheinen kann sie
+  danebenliegen; deshalb wird nichts gelöscht, nur stillgelegt.
 
 ## Lizenz
 

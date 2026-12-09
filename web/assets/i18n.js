@@ -16,6 +16,29 @@
   /* ------------------------------------------------------------------ Englisch */
   S.en = {
     // Kopfzeile, Navigation
+    "Leere Seite stilllegen": "Disable blank page",
+    "Leere Seite wieder verwenden": "Use blank page again",
+    "Seite stillgelegt": "Page disabled",
+    "Seite wieder aktiv": "Page enabled again",
+    "Nicht gespeichert: {msg}": "Not saved: {msg}",
+    "Kein Papier im Einzug": "No paper in the feeder",
+    "Schnittstelle": "Interface",
+    "API-Schlüssel erzeugen": "Create API key",
+    "API-Schlüssel erzeugt": "API key created",
+    "API-Schlüssel gelöscht": "API key deleted",
+    "Kopieren": "Copy",
+    "Kopiert": "Copied",
+    "Kopieren nicht erlaubt – bitte von Hand markieren": "Copying is blocked – select the key by hand",
+    "Nicht erzeugt: {msg}": "Not created: {msg}",
+    "Nicht gelöscht: {msg}": "Not deleted: {msg}",
+    "Schlüssel hinterlegt": "Key stored",
+    "kein Schlüssel": "no key",
+    "API-Dokumentation": "API documentation",
+    "Technisches Protokoll": "Technical log",
+    "Der Schlüssel wird nur dieses eine Mal angezeigt.": "The key is shown only this once.",
+    "Andere Programme können scannen, Seiten verwalten und exportieren. Dafür ist ein API-Schlüssel nötig.":
+      "Other programs can scan, manage pages and export. An API key is required for that.",
+
     "Bereit": "Ready",
     "Bereit – Gerät frei": "Ready – device idle",
     "Scan läuft": "Scanning",
@@ -276,6 +299,29 @@
 
   /* ------------------------------------------------------------------ Italienisch */
   S.it = {
+    "Leere Seite stilllegen": "Disattiva la pagina vuota",
+    "Leere Seite wieder verwenden": "Riattiva la pagina vuota",
+    "Seite stillgelegt": "Pagina disattivata",
+    "Seite wieder aktiv": "Pagina di nuovo attiva",
+    "Nicht gespeichert: {msg}": "Non salvato: {msg}",
+    "Kein Papier im Einzug": "Nessuna carta nell'alimentatore",
+    "Schnittstelle": "Interfaccia",
+    "API-Schlüssel erzeugen": "Crea chiave API",
+    "API-Schlüssel erzeugt": "Chiave API creata",
+    "API-Schlüssel gelöscht": "Chiave API eliminata",
+    "Kopieren": "Copia",
+    "Kopiert": "Copiato",
+    "Kopieren nicht erlaubt – bitte von Hand markieren": "Copia bloccata – seleziona la chiave a mano",
+    "Nicht erzeugt: {msg}": "Non creata: {msg}",
+    "Nicht gelöscht: {msg}": "Non eliminata: {msg}",
+    "Schlüssel hinterlegt": "Chiave salvata",
+    "kein Schlüssel": "nessuna chiave",
+    "API-Dokumentation": "Documentazione API",
+    "Technisches Protokoll": "Registro tecnico",
+    "Der Schlüssel wird nur dieses eine Mal angezeigt.": "La chiave viene mostrata solo questa volta.",
+    "Andere Programme können scannen, Seiten verwalten und exportieren. Dafür ist ein API-Schlüssel nötig.":
+      "Altri programmi possono scansionare, gestire pagine ed esportare. Serve una chiave API.",
+
     "Bereit": "Pronto",
     "Bereit – Gerät frei": "Pronto – dispositivo libero",
     "Scan läuft": "Scansione in corso",
@@ -516,6 +562,29 @@
 
   /* ------------------------------------------------------------------ Spanisch */
   S.es = {
+    "Leere Seite stilllegen": "Desactivar la página vacía",
+    "Leere Seite wieder verwenden": "Volver a usar la página vacía",
+    "Seite stillgelegt": "Página desactivada",
+    "Seite wieder aktiv": "Página activa de nuevo",
+    "Nicht gespeichert: {msg}": "No guardado: {msg}",
+    "Kein Papier im Einzug": "No hay papel en el alimentador",
+    "Schnittstelle": "Interfaz",
+    "API-Schlüssel erzeugen": "Crear clave de API",
+    "API-Schlüssel erzeugt": "Clave de API creada",
+    "API-Schlüssel gelöscht": "Clave de API eliminada",
+    "Kopieren": "Copiar",
+    "Kopiert": "Copiado",
+    "Kopieren nicht erlaubt – bitte von Hand markieren": "Copia bloqueada – selecciona la clave a mano",
+    "Nicht erzeugt: {msg}": "No creada: {msg}",
+    "Nicht gelöscht: {msg}": "No eliminada: {msg}",
+    "Schlüssel hinterlegt": "Clave guardada",
+    "kein Schlüssel": "sin clave",
+    "API-Dokumentation": "Documentación de la API",
+    "Technisches Protokoll": "Registro técnico",
+    "Der Schlüssel wird nur dieses eine Mal angezeigt.": "La clave se muestra solo esta vez.",
+    "Andere Programme können scannen, Seiten verwalten und exportieren. Dafür ist ein API-Schlüssel nötig.":
+      "Otros programas pueden escanear, gestionar páginas y exportar. Hace falta una clave de API.",
+
     "Bereit": "Listo",
     "Bereit – Gerät frei": "Listo – dispositivo libre",
     "Scan läuft": "Escaneando",
@@ -756,6 +825,29 @@
 
   /* ------------------------------------------------------------------ Französisch */
   S.fr = {
+    "Leere Seite stilllegen": "Désactiver la page vide",
+    "Leere Seite wieder verwenden": "Réutiliser la page vide",
+    "Seite stillgelegt": "Page désactivée",
+    "Seite wieder aktiv": "Page de nouveau active",
+    "Nicht gespeichert: {msg}": "Non enregistré : {msg}",
+    "Kein Papier im Einzug": "Pas de papier dans le chargeur",
+    "Schnittstelle": "Interface",
+    "API-Schlüssel erzeugen": "Créer une clé d'API",
+    "API-Schlüssel erzeugt": "Clé d'API créée",
+    "API-Schlüssel gelöscht": "Clé d'API supprimée",
+    "Kopieren": "Copier",
+    "Kopiert": "Copié",
+    "Kopieren nicht erlaubt – bitte von Hand markieren": "Copie bloquée – sélectionnez la clé à la main",
+    "Nicht erzeugt: {msg}": "Non créée : {msg}",
+    "Nicht gelöscht: {msg}": "Non supprimée : {msg}",
+    "Schlüssel hinterlegt": "Clé enregistrée",
+    "kein Schlüssel": "aucune clé",
+    "API-Dokumentation": "Documentation de l'API",
+    "Technisches Protokoll": "Journal technique",
+    "Der Schlüssel wird nur dieses eine Mal angezeigt.": "La clé n'est affichée qu'une seule fois.",
+    "Andere Programme können scannen, Seiten verwalten und exportieren. Dafür ist ein API-Schlüssel nötig.":
+      "D'autres programmes peuvent numériser, gérer des pages et exporter. Une clé d'API est nécessaire.",
+
     "Bereit": "Prêt",
     "Bereit – Gerät frei": "Prêt – appareil libre",
     "Scan läuft": "Numérisation en cours",

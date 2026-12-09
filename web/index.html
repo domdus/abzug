@@ -406,6 +406,27 @@
         <span id="pa-state" class="doc-state"></span>
       </div>
     </fieldset>
+
+    <fieldset class="field archive-block api-block">
+      <legend class="label">Schnittstelle</legend>
+      <p class="api-hint">Andere Programme können scannen, Seiten verwalten und
+        exportieren. Dafür ist ein API-Schlüssel nötig.</p>
+      <div class="settings-actions">
+        <button type="button" id="btn-api-create" class="btn btn-ghost btn-sm">API-Schlüssel erzeugen</button>
+        <button type="button" id="btn-api-delete" class="btn btn-ghost btn-sm">Löschen</button>
+        <span id="api-state" class="doc-state"></span>
+      </div>
+      <div id="api-reveal" class="api-reveal" hidden>
+        <code id="api-key-value"></code>
+        <button type="button" id="btn-api-copy" class="btn btn-ghost btn-sm">Kopieren</button>
+        <p class="api-hint">Der Schlüssel wird nur dieses eine Mal angezeigt.</p>
+      </div>
+      <p class="api-links">
+        <a href="/docs" target="_blank" rel="noopener">API-Dokumentation</a>
+        <span class="dot-sep">·</span>
+        <a href="/api/log" target="_blank" rel="noopener">Technisches Protokoll</a>
+      </p>
+    </fieldset>
   </form>
 
   <div class="dialog-actions">

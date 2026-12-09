@@ -19,10 +19,17 @@ import zipfile
 from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import (
+    FileResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+)
 from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 
+import blank as blankcheck
 import exporters
 import scanner
 from pdf import build_pdf
@@ -33,7 +40,89 @@ WEB_DIR = Path(__file__).parent.parent / "web"
 
 store = Store(DATA_DIR / "abzug.db", DATA_DIR / "sessions")
 exporters.configure(store.all_settings())
-app = FastAPI(title="Abzug", version="1.1.0")
+app = FastAPI(
+    title="abzug",
+    version="1.2.0",
+    description=(
+        "HTTP-Schnittstelle für abzug: scannen, Seiten verwalten, Dokumente "
+        "trennen und in Paperless-ngx oder Papra exportieren.\n\n"
+        "Authentifizierung: in den Einstellungen einen API-Schlüssel erzeugen "
+        "und ihn als `X-API-Key`-Header mitschicken."
+    ),
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
+)
+
+LOG_FILE = DATA_DIR / "scan.log"
+
+
+def tech_log(line: str) -> None:
+    """Technische Meldungen mitschreiben, damit man im Fehlerfall nachsehen kann."""
+    try:
+        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        if LOG_FILE.exists() and LOG_FILE.stat().st_size > 2_000_000:
+            LOG_FILE.replace(LOG_FILE.with_suffix(".1"))
+        with LOG_FILE.open("a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {str(line).rstrip()}\n")
+    except OSError:
+        pass
+
+
+# Was der Nutzer sehen soll: kurz, ohne Geraetestatus. Alles andere landet im Log.
+_PLAIN = (
+    (("magic packet", "aufwecken", "aufwach"), "Scanner wird aufgeweckt"),
+    (("nicht erreichbar",), "Scanner antwortet nicht"),
+    (("wieder erreichbar", "bereit"), "Scanner ist bereit"),
+    (("arbeitet noch", "warte"), "Scanner arbeitet noch"),
+    (("haengt", "blockiert", "keine neuen auftraege"), "Scanner ist blockiert"),
+    (("leer", "initialisier"), "Scanner wird vorbereitet"),
+)
+
+
+def plain_status(msg: str) -> str:
+    """Technische Scanner-Meldung auf einen kurzen Satz reduzieren."""
+    low = (msg or "").lower()
+    for needles, text in _PLAIN:
+        if any(n in low for n in needles):
+            return text
+    return "Scan läuft"
+
+
+UI_COOKIE = "abzug_ui"
+
+
+def api_key() -> str:
+    """Schluessel fuer fremde Clients (leer = Schnittstelle offen im LAN)."""
+    stored = (store.all_settings().get("api_key") or "").strip()
+    return stored or os.environ.get("ABZUG_API_KEY", "").strip()
+
+
+def ui_secret() -> str:
+    """Kennung der eigenen Oberflaeche; bleibt ueber Neustarts gleich."""
+    secret = (store.all_settings().get("ui_secret") or "").strip()
+    if not secret:
+        secret = uuid.uuid4().hex
+        store.set_settings({"ui_secret": secret})
+    return secret
+
+
+@app.middleware("http")
+async def api_guard(request, call_next):
+    key = api_key()
+    path = request.url.path
+    if key and path.startswith("/api"):
+        given = request.headers.get("x-api-key", "").strip()
+        auth = request.headers.get("authorization", "")
+        if not given and auth.lower().startswith("bearer "):
+            given = auth[7:].strip()
+        # Die eigene Oberflaeche schickt ein Cookie, fremde Clients den Schluessel.
+        if given != key and request.cookies.get(UI_COOKIE) != ui_secret():
+            return JSONResponse(
+                {"detail": "API-Schlüssel fehlt oder ist falsch"}, status_code=401
+            )
+    return await call_next(request)
+
 
 _scan_lock = threading.Lock()
 _scan_state = {"running": False, "session": None}
@@ -55,7 +144,10 @@ def _device_arg() -> str | None:
 
 def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int) -> None:
     def progress(msg: str) -> None:
-        store.set_session(sid, "running", msg)
+        tech_log(msg)
+        store.set_session(sid, "running", plain_status(msg))
+
+    before = len((store.get_session(sid) or {}).get("pages") or [])
 
     # Two-pass duplex turns every back side by 180 degrees. Rotating in the PDF
     # (not in the pixels) keeps the scan lossless.
@@ -74,9 +166,15 @@ def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int)
             path.rename(target)
         except OSError:
             shutil.copyfile(path, target)
-        pid = store.add_page(sid, target)
+        info = blankcheck.analyse(target)
+        pid = store.add_page(sid, target, blank=info["blank"])
+        tech_log(
+            f"Seite {counter['n']}: ink={info['ink']} spread={info['spread']} "
+            f"leer={info['blank']}"
+        )
         if rotate_back and source == "adf-duplex" and counter["n"] % 2 == 0:
             store.update_page(pid, rotation=180)
+        store.set_session(sid, "running", f"Seite {counter['n']} gescannt")
 
     try:
         result = scanner.scan(
@@ -93,17 +191,16 @@ def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int)
         store.set_session(sid, "error", f"{type(exc).__name__}: {exc}")
         shutil.rmtree(run_dir, ignore_errors=True)
     else:
-        if result["error"]:
+        total = before + result["pages"]
+        tech_log(f"Scan beendet: {result['pages']} Seite(n) in diesem Lauf, {total} gesamt")
+        if total == 0:
+            # Nichts gescannt: keinen leeren Vorgang in der Liste hinterlassen.
+            store.delete_sessions([sid])
+            tech_log("Vorgang ohne Seiten verworfen")
+        elif result["error"]:
             store.set_session(sid, "error", result["error"])
-        elif result["pages"] == 0:
-            store.set_session(
-                sid,
-                "error",
-                "Keine Seite gescannt: Der Einzug war leer. Papier einlegen und "
-                "erneut scannen.",
-            )
         else:
-            store.set_session(sid, "done", f"{result['pages']} Seite(n)")
+            store.set_session(sid, "done", "1 Seite" if total == 1 else f"{total} Seiten")
         shutil.rmtree(run_dir, ignore_errors=True)
     finally:
         with _scan_lock:
@@ -450,7 +547,7 @@ def pages_pdf(ids: str, download: int = 1) -> FileResponse:
         out = []
         for pid in group:
             page = store.get_page(pid)
-            if page and not page["deleted"]:
+            if page and not page["deleted"] and not page.get("disabled"):
                 out.append((store.session_dir(sid) / page["file"], page["rotation"]))
         return out
 
@@ -509,6 +606,17 @@ def page_image(sid: str, pid: int) -> FileResponse:
         media_type="image/jpeg",
         headers={"Cache-Control": "private, max-age=3600"},
     )
+
+
+@app.post("/api/pages/{pid}/disabled")
+def set_page_disabled(pid: int, payload: dict = Body(...)) -> dict:
+    """Seite stilllegen (leere Rueckseite) - sie bleibt erhalten."""
+    page = store.get_page(pid)
+    if not page:
+        raise HTTPException(404, "Seite nicht gefunden")
+    disabled = bool(payload.get("disabled"))
+    store.set_page_disabled(pid, disabled)
+    return {"id": pid, "disabled": disabled}
 
 
 @app.post("/api/pages/{pid}/rotate")
@@ -642,6 +750,7 @@ def get_settings() -> dict:
         "papra_url": s.get("papra_url") or os.environ.get("PAPRA_URL", ""),
         "papra_org_id": s.get("papra_org_id") or os.environ.get("PAPRA_ORG_ID", ""),
         # Tokens werden nie zurueckgegeben, nur ob einer hinterlegt ist.
+        "has_api_key": bool(api_key()),
         "has_paperless_token": bool(s.get("paperless_token") or os.environ.get("PAPERLESS_TOKEN")),
         "has_papra_token": bool(s.get("papra_token") or os.environ.get("PAPRA_TOKEN")),
         "targets": [
@@ -649,6 +758,20 @@ def get_settings() -> dict:
             for key, cfg in exporters.targets().items()
         ],
     }
+
+
+@app.post("/api/settings/api-key")
+def create_api_key() -> dict:
+    """Neuen Schluessel erzeugen - der alte wird sofort ungueltig."""
+    key = "abz_" + uuid.uuid4().hex
+    store.set_settings({"api_key": key})
+    return {"api_key": key}
+
+
+@app.delete("/api/settings/api-key")
+def delete_api_key() -> dict:
+    store.set_settings({"api_key": ""})
+    return {"ok": True}
 
 
 @app.put("/api/settings")
@@ -713,7 +836,7 @@ def export_pages(payload: dict = Body(...)) -> dict:
         out = []
         for pid in group:
             page = store.get_page(pid)
-            if page and not page["deleted"]:
+            if page and not page["deleted"] and not page.get("disabled"):
                 out.append((store.session_dir(sid) / page["file"], page["rotation"]))
         return out
 
@@ -758,6 +881,20 @@ def export_pages(payload: dict = Body(...)) -> dict:
 # --------------------------------------------------------------------------
 # static frontend
 # --------------------------------------------------------------------------
+@app.get("/api/log", include_in_schema=False)
+def api_log(lines: int = 200) -> PlainTextResponse:
+    """Technisches Protokoll der letzten Scans (nur fuer die Fehlersuche)."""
+    if not LOG_FILE.exists():
+        return PlainTextResponse("")
+    text = LOG_FILE.read_text(errors="replace").splitlines()
+    return PlainTextResponse("\n".join(text[-max(1, min(lines, 2000)):]) + "\n")
+
+
+@app.get("/api/docs", include_in_schema=False)
+def api_docs() -> RedirectResponse:
+    return RedirectResponse("/docs")
+
+
 app.mount("/assets", StaticFiles(directory=WEB_DIR / "assets"), name="assets")
 
 
@@ -779,11 +916,17 @@ def index() -> Response:
     # Ohne Versionsparameter liefern Browser nach einem Update die alte
     # app.js aus dem Cache - genau daran ist die neue Oberflaeche gescheitert.
     html = re.sub(r'"/assets/([^"?]+)"', lambda mo: f'"/assets/{mo.group(1)}?v={stamp}"', html)
-    return Response(
+    response = Response(
         html,
         media_type="text/html",
         headers={"Cache-Control": "no-cache, must-revalidate"},
     )
+    # Kennung der Oberflaeche: damit die Seite auch mit gesetztem API-Schluessel
+    # weiterarbeiten kann, ohne den Schluessel im HTML zu offenbaren.
+    response.set_cookie(
+        UI_COOKIE, ui_secret(), httponly=True, samesite="lax", max_age=60 * 60 * 24 * 30
+    )
+    return response
 
 
 @app.exception_handler(404)
