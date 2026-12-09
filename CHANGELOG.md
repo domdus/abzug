@@ -72,6 +72,10 @@ Alle nennenswerten Änderungen an abzug. Format nach
 - **Tastenkürzel wirken überall.** Bei fokussiertem Radio- oder
   Kontrollkästchen (etwa nach dem Umschalten des Einzugs) wurden `S` und `A`
   verschluckt; jetzt fangen nur noch echte Textfelder die Tasten ab.
+- **Exporthinweis zeigt wieder, wann exportiert wurde.** Die Zeitangabe war auf
+  schmalen Seitenkacheln abgeschnitten. Jetzt bricht der Seitenfuß bei Bedarf um,
+  die Pille steht rechtsbündig und bleibt vollständig innerhalb der Kachel; auf
+  kleinen Vorschauen erscheint sie kurz (`1 d`, `3 h`, `5 m`).
 
 ## [1.1.0] – 2026-12-09
 

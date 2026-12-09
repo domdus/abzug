@@ -2094,3 +2094,29 @@ dialog:not([open]) { display: none; }
 }
 .menu-item[data-active="true"] .menu-switch { background: var(--color-accent); }
 .menu-item[data-active="true"] .menu-switch::after { transform: translateX(16px); }
+
+/* ============================================================ Feinschliff 30 */
+/* Exporthinweis: immer vollständig sichtbar, rechtsbündig, bricht bei Platzmangel um */
+.page-foot {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.page-exported {
+  flex: 0 0 auto;
+  max-width: 100%;
+  margin-left: auto;
+}
+.page-exported .rel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+/* Bei kleinen Vorschauen darf der Seitenfuß zweizeilig werden */
+.page-foot .page-tools { flex: 0 0 auto; }
+
+/* Feinschliff 31: kleine Vorschauen auf dem Handy ohne Seitenwerkzeuge,
+   damit der Exporthinweis Platz hat */
+@media (max-width: 820px) {
+  .pages[data-size="s"] .page-tools,
+  .pages[data-size="m"] .page-tools { display: none; }
+}

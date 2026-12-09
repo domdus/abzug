@@ -191,11 +191,14 @@ function applySelection(set, anchor, ids, index, mods, modeOn) {
 /* ------------------------------------------------------------------ Vorschaugröße */
 function applySize(size) {
   const value = SIZES.includes(size) ? size : "m";
+  state.size = value;
   $("#pages").dataset.size = value;
   $$(".size-switch button").forEach((b) =>
     b.setAttribute("aria-pressed", String(b.dataset.size === value)),
   );
   localStorage.setItem("abzug-size", value);
+  // Kurzform der Exporthinweise haengt an der Groesse: neu zeichnen.
+  if (state.session) renderPages();
 }
 $$(".size-switch button").forEach((btn) => btn.addEventListener("click", () => applySize(btn.dataset.size)));
 applySize(localStorage.getItem("abzug-size") || "m");
@@ -483,13 +486,22 @@ function paintPages() {
 }
 
 /* ------------------------------------------------------------------ Seiten */
-function timeAgo(ts) {
+function timeAgo(ts, short = false) {
   if (!ts) return "";
   const diff = Math.max(0, Date.now() / 1000 - ts);
-  if (diff < 60) return "gerade";
-  if (diff < 3600) return `vor ${Math.round(diff / 60)} Min.`;
-  if (diff < 86400) return `vor ${Math.round(diff / 3600)} Std.`;
-  return `vor ${Math.round(diff / 86400)} Tag${Math.round(diff / 86400) === 1 ? "" : "en"}`;
+  // Kurzform in allen Sprachen gleich: 3 m / 2 h / 1 d
+  if (diff < 60) return short ? "<1 m" : "gerade";
+  if (diff < 3600) {
+    const m = Math.round(diff / 60);
+    return short ? `${m} m` : `vor ${m} Min.`;
+  }
+  if (diff < 86400) {
+    const h = Math.round(diff / 3600);
+    return short ? `${h} h` : `vor ${h} Std.`;
+  }
+  const d = Math.round(diff / 86400);
+  if (short) return `${d} d`;
+  return `vor ${d} Tag${d === 1 ? "" : "en"}`;
 }
 
 function pageUrl(pid) {
@@ -559,11 +571,12 @@ function renderPages() {
             <svg class="ico" aria-hidden="true"><use href="#i-trash-2"/></svg>
           </button>
         </span>
+        ${page.exported ? `<span class="page-exported" title="Bereits exportiert – ${timeAgo(page.exported_at)}"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span class="rel">${timeAgo(page.exported_at, mqMobile.matches && (state.size === "s" || state.size === "m"))}</span></span>` : ""}
         ${page.blank ? `<button type="button" class="page-blank" data-act="blank"
             title="${page.disabled ? "Leere Seite wieder verwenden" : "Leere Seite stilllegen"}"
             aria-label="${page.disabled ? "Leere Seite wieder verwenden" : "Leere Seite stilllegen"}"
             ><svg class="ico" aria-hidden="true"><use href="#i-file-text"/></svg>${page.disabled ? "leer" : "leer?"}</button>` : ""}
-        ${page.exported ? `<span class="page-exported" title="Bereits exportiert – ${timeAgo(page.exported_at)}"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span class="rel">${timeAgo(page.exported_at)}</span></span>` : ""}
+        
       </div>`;
 
     el.addEventListener("click", (ev) => {
