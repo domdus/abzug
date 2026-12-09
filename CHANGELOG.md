@@ -91,6 +91,10 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Behoben
 
+- **Mattglas ist kräftiger** (Helligkeit bis 0,5 statt 0,62, Weichzeichner
+  1,55 px statt 1,2 px) — auch der Schleier hinter Dialogen.
+- **Kein Aufblitzen mehr beim Loslassen**: Die Stärke läuft von der aktuellen
+  Position aus weiter, statt kurz auf null zu springen und neu einzublenden.
 - **Mattglas liegt über dem ganzen Inhalt.** Der Weichzeichner saß nur auf der
   Scan-Spalte (`.panel`); Seiten und Werkzeuge (`.workspace`) blieben klar.
   Jetzt werden beide gemeinsam und abhängig vom Öffnungsgrad gedimmt, die

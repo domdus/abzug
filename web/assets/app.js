@@ -2030,7 +2030,7 @@ function paintContentDim(t) {
   const v = Math.max(0, Math.min(1, t));
   const value = v < 0.02
     ? ""
-    : `brightness(${(1 - 0.38 * v).toFixed(3)}) blur(${(1.2 * v).toFixed(2)}px)`;
+    : `brightness(${(1 - 0.5 * v).toFixed(3)}) blur(${(1.55 * v).toFixed(2)}px)`;
   // Scanbereich (.panel) und Seitenbereich (.workspace) sind Geschwister:
   // beide muessen gedimmt werden, sonst bleibt die Seite klar.
   document.querySelectorAll(".panel, .workspace").forEach((el) => {
@@ -2049,7 +2049,7 @@ function animateContentDim(from, to, ms = 260) {
   dimFrame = requestAnimationFrame(step);
 }
 
-function openDrawer() {
+function openDrawer(from) {
   const drawerEl = $("#drawer");
   if (!mqMobile.matches) return;
   drawerEl.hidden = false;
@@ -2065,17 +2065,19 @@ function openDrawer() {
   });
   $("#btn-burger").setAttribute("aria-expanded", "true");
   document.body.classList.add("drawer-open");
-  animateContentDim(0, 1);
+  const start = Number.isFinite(from) ? from : 0;
+  animateContentDim(start, 1);
   pushLayer(closeDrawer);
 }
 
-function closeDrawer() {
+function closeDrawer(from) {
   const drawer = $("#drawer");
   drawer.dataset.open = "false";
   $("#drawer-backdrop").dataset.open = "false";
   $("#btn-burger").setAttribute("aria-expanded", "false");
   document.body.classList.remove("drawer-open");
-  animateContentDim(1, 0);
+  const start = Number.isFinite(from) ? from : 1;
+  animateContentDim(start, 0);
   setTimeout(() => {
     if (drawer.dataset.open !== "true") {
       drawer.hidden = true;
@@ -2137,8 +2139,11 @@ document.addEventListener("touchend", () => {
     ? Math.min(drawerWidth() * 0.85, drawerWidth() - 55)
     : drawerWidth() * 0.3;
   const shouldOpen = offset > threshold;
+  // Aktuellen Dim-Wert mitnehmen: sonst springt der Effekt beim Loslassen
+  // kurz auf 0 und wird neu eingeblendet (Aufblitzen).
+  const current = Math.max(0, Math.min(1, offset / Math.max(1, drawerWidth())));
   if (drag.moved) {
-    if (shouldOpen) openDrawer(); else closeDrawer();
+    if (shouldOpen) openDrawer(current); else closeDrawer(current);
   }
   drag = null;
 }, { passive: true });
