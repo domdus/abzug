@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an abzug. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [Unveröffentlicht] – 1.2.1
+
+### Behoben
+
+- **Erfolgreiche Scans wurden verworfen.** Die Seitenzählung schaute in den
+  Lauf-Ordner, aus dem jede Seite sofort in den Vorgang verschoben wird — sie
+  fand dort nichts, meldete „0 Seiten", wiederholte den Scan mehrfach und
+  löschte den Vorgang am Ende samt Bilddateien. Gezählt wird jetzt, was der
+  Scanner tatsächlich gemeldet hat.
+- **Ein leerer Lauf löscht nichts mehr hart.** Solche Vorgänge werden nur noch
+  ausgeblendet, damit ein Zählfehler keine echten Seiten vernichten kann.
+
 ## [1.2.0] – 2026-12-10
 
 ### Hinzugefügt

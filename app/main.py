@@ -237,10 +237,16 @@ def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int)
             store.set_session(sid, "running", "Leere Seiten werden geprüft")
             found = detect_session_blank(sid)
             tech_log(f"Leerpruefung nach dem Scan: {len(found)} leere Seite(n)")
-        if total == 0:
-            # Nichts gescannt: keinen leeren Vorgang in der Liste hinterlassen.
-            store.delete_sessions([sid])
-            tech_log("Vorgang ohne Seiten verworfen")
+        has_pages = len((store.get_session(sid) or {}).get("pages") or [])
+        if has_pages == 0:
+            # Nichts gescannt: leeren Vorgang nur ausblenden, nie hart löschen.
+            # Ein Zählfehler darf keine echten Seiten vernichten.
+            store.delete_session_soft(sid)
+            tech_log("Vorgang ohne Seiten ausgeblendet (weich)")
+        elif total == 0:
+            # Seiten sind da, nur die Zaehlung meldet nichts: Vorgang behalten.
+            store.set_session(sid, "done", f"{has_pages} Seiten")
+            tech_log(f"Zaehlung unplausibel, {has_pages} Seite(n) im Vorgang")
         elif result["error"]:
             store.set_session(sid, "error", result["error"])
         else:

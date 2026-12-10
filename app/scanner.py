@@ -352,7 +352,7 @@ def _scan_once(
             break
     proc.wait(timeout=180)
     report_new()
-    dbg.write(f"--- exit={proc.returncode} pages={len(list(target_dir.glob('p-*.jpg')))}\n")
+    dbg.write(f"--- exit={proc.returncode} pages={len(seen)}\n")
     dbg.close()
 
     # Der letzte stderr-Block ist bei diesem Backend oft nur zeroconf-Rauschen.
@@ -361,7 +361,10 @@ def _scan_once(
     full = " ".join(lines)
     interesting = [l for l in lines if "zeroconf" not in l.lower()]
     tail = " ".join(interesting[-2:]) or " ".join(lines[-2:])
-    pages = len(list(target_dir.glob("p-*.jpg")))
+    # Dateien liegen nach on_page() nicht mehr in target_dir (sie werden in den
+    # Vorgangsordner verschoben). Gezaehlt wird deshalb, was tatsaechlich
+    # gemeldet wurde - sonst meldet jeder erfolgreiche Scan "0 Seiten".
+    pages = len(seen)
     empty = "out of documents" in full.lower() or proc.returncode == 7
     return {
         "device": dev,
