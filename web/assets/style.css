@@ -776,16 +776,22 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
 .menu-empty { padding: 10px; margin: 0; font-size: .82rem; color: var(--color-muted-foreground); }
 
 /* Kontextmenü (Rechtsklick) */
-.ctx-menu {
+.device-menu.ctx-menu {
   position: fixed;
   top: 0;
   left: 0;
+  /* .device-menu setzt right: 0 - ohne right:auto spannt das Menü über
+     die ganze Fensterbreite. */
+  right: auto;
   min-width: 190px;
+  max-width: min(280px, calc(100vw - 16px));
+  width: max-content;
   z-index: 130;
 }
-.ctx-menu .menu-item .ico { opacity: 1; color: var(--color-muted-foreground); }
-.ctx-menu .menu-item[data-danger="true"] { color: var(--color-destructive); }
-.ctx-menu .menu-item[data-danger="true"] .ico { color: var(--color-destructive); }
+/* Muss die Regel .device-menu .menu-item .ico { opacity: 0 } schlagen. */
+.device-menu.ctx-menu .menu-item .ico { opacity: 1; color: var(--color-muted-foreground); }
+.device-menu.ctx-menu .menu-item[data-danger="true"] { color: var(--color-destructive); }
+.device-menu.ctx-menu .menu-item[data-danger="true"] .ico { color: var(--color-destructive); }
 .ctx-count { margin-left: auto; font-style: normal; color: var(--color-muted-foreground); font-variant-numeric: tabular-nums; }
 
 .device-list { display: grid; gap: 8px; margin-bottom: 18px; }

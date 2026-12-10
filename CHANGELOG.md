@@ -19,6 +19,9 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Behoben
 
+- **Kontextmenü war so breit wie das Fenster.** Es erbte `right: 0` aus der
+  Menü-Vorlage; bei fester Position spannt das über die ganze Seite. Jetzt
+  190 px breit (höchstens Textbreite) und mit Symbolen vor den Einträgen.
 - **Scan-Meldung ist jetzt eindeutig.** „Scanner ist bereit" mit Ladeschleife
   war widersprüchlich; Zustandsmeldungen erscheinen nicht mehr als laufende
   Tätigkeit. Die Meldung steht sofort beim Start, bleibt während des Scans
