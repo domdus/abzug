@@ -72,6 +72,12 @@ function statusToast(kind, text, sticky = false) {
     requestAnimationFrame(() => { statusToastEl.dataset.in = "true"; });
     statusToastEl.querySelector(".toast-close").addEventListener("click", () => hideStatusToast());
   }
+  // Gleiche Meldung nicht erneut einblenden: sonst startet die Animation
+  // bei jedem Statusabruf neu und flackert.
+  const same = statusToastEl.dataset.kind === kind
+    && statusToastEl.querySelector(".txt").textContent === text
+    && statusToastEl.dataset.in === "true";
+  if (same && !sticky) return;
   statusToastEl.dataset.kind = kind;
   statusToastEl.querySelector(".txt").textContent = text;
   const icon = statusToastEl.querySelector("svg.toast-ico");
@@ -81,7 +87,9 @@ function statusToast(kind, text, sticky = false) {
   statusToastEl.dataset.kind = kind;
   statusToastEl.querySelector(".toast-close").hidden = !sticky;
   clearTimeout(statusToastTimer);
-  if (!sticky) {
+  // Laufende Meldungen bleiben stehen, bis ein Ergebnis kommt - sonst
+  // verschwindet der Hinweis, waehrend der Scan noch arbeitet.
+  if (!sticky && kind !== "running") {
     statusToastTimer = setTimeout(() => hideStatusToast(), kind === "done" ? 3500 : 8000);
   }
 }
@@ -1164,7 +1172,10 @@ function startPolling(sid) {
         lastCount = data.pages.length;
         renderPages();
       }
-      if (data.busy && data.message) setStatus("running", data.message.slice(0, 60));
+      if (data.busy && data.message && data.message !== state.lastScanMessage) {
+        state.lastScanMessage = data.message;
+        setStatus("running", data.message.slice(0, 60));
+      }
       else if (changed) setStatus("running", `${data.pages.length} Seite(n) …`);
       if (!data.busy) {
         stopPolling();
@@ -1173,6 +1184,10 @@ function startPolling(sid) {
         if (data.status === "error") {
           setStatus("error", null);
           statusToast("error", data.message || "Scan fehlgeschlagen", true);
+        } else if (!data.pages.length) {
+          // Kein Blatt erwischt: das ist kein Ergebnis, sondern eine Info.
+          setStatus("idle", null);
+          statusToast("info", "Kein Papier im Einzug");
         } else {
           setStatus("idle", null);
           const blanks = (data.pages || []).filter((p) => p.blank).length;
@@ -1208,6 +1223,7 @@ $("#scan-form").addEventListener("submit", async (ev) => {
     return;
   }
   state.notify = true;
+  state.lastScanMessage = "Scan wird gestartet …";
   setScanBusy(true);
   setStatus("running", "Scan wird gestartet …");
   try {

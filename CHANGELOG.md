@@ -8,6 +8,10 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Behoben
 
+- **Scan-Meldung ist jetzt eindeutig.** „Scanner ist bereit" mit Ladeschleife
+  war widersprüchlich; Zustandsmeldungen erscheinen nicht mehr als laufende
+  Tätigkeit. Die Meldung steht sofort beim Start, bleibt während des Scans
+  sichtbar und endet mit „Scan fertig – n Seiten" bzw. „Kein Papier im Einzug".
 - **Erfolgreiche Scans wurden verworfen.** Die Seitenzählung schaute in den
   Lauf-Ordner, aus dem jede Seite sofort in den Vorgang verschoben wird — sie
   fand dort nichts, meldete „0 Seiten", wiederholte den Scan mehrfach und

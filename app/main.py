@@ -73,10 +73,13 @@ def tech_log(line: str) -> None:
 _PLAIN = (
     (("magic packet", "aufwecken", "aufwach"), "Scanner wird aufgeweckt"),
     (("nicht erreichbar",), "Scanner antwortet nicht"),
-    (("wieder erreichbar", "bereit"), "Scanner ist bereit"),
+    (("wieder erreichbar",), "Scanner wird vorbereitet"),
     (("arbeitet noch", "warte"), "Scanner arbeitet noch"),
     (("haengt", "blockiert", "keine neuen auftraege"), "Scanner ist blockiert"),
     (("leer", "initialisier"), "Scanner wird vorbereitet"),
+    # "Scanner bereit" ist ein Zustand, keine Taetigkeit: nicht als Meldung
+    # mit Ladeschleife zeigen.
+    (("bereit",), ""),
 )
 
 
@@ -185,7 +188,9 @@ def _device_arg() -> str | None:
 def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int) -> None:
     def progress(msg: str) -> None:
         tech_log(msg)
-        store.set_session(sid, "running", plain_status(msg))
+        plain = plain_status(msg)
+        if plain:
+            store.set_session(sid, "running", plain)
 
     before = len((store.get_session(sid) or {}).get("pages") or [])
 
