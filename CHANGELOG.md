@@ -4,7 +4,7 @@ Alle nennenswerten Änderungen an abzug. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
-## [Unveröffentlicht] – 1.2.0
+## [1.2.0] – 2026-12-10
 
 ### Hinzugefügt
 
