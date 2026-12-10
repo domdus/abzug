@@ -6,6 +6,17 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ## [Unveröffentlicht] – 1.2.1
 
+### Neu
+
+- **Löschen ohne Rückfrage.** `Entf` bei geöffnetem Vorgang ohne Seitenauswahl
+  entfernt den Vorgang; Seiten und Vorgänge verschwinden ohne Bestätigungsdialog.
+  Bestätigt wird unten rechts mit demselben Hinweisfeld wie beim Scan, mit
+  Papierkorb-Symbol: „Vorgang gelöscht", „Seite gelöscht", „Seiten gelöscht".
+  Rückgängig geht weiterhin über das Rückgängig-Menü.
+- **Rechtsklick-Menü.** Auf einer Seite: Drehen, Löschen. Auf einem Vorgang:
+  Löschen. Bei Mehrfachauswahl heißen die Einträge „Ausgewählte drehen (n)"
+  bzw. „Ausgewählte löschen (n)".
+
 ### Behoben
 
 - **Scan-Meldung ist jetzt eindeutig.** „Scanner ist bereit" mit Ladeschleife

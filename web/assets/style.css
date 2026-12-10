@@ -775,6 +775,19 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
 .menu-item:hover { background: var(--color-muted); }
 .menu-empty { padding: 10px; margin: 0; font-size: .82rem; color: var(--color-muted-foreground); }
 
+/* Kontextmenü (Rechtsklick) */
+.ctx-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  min-width: 190px;
+  z-index: 130;
+}
+.ctx-menu .menu-item .ico { opacity: 1; color: var(--color-muted-foreground); }
+.ctx-menu .menu-item[data-danger="true"] { color: var(--color-destructive); }
+.ctx-menu .menu-item[data-danger="true"] .ico { color: var(--color-destructive); }
+.ctx-count { margin-left: auto; font-style: normal; color: var(--color-muted-foreground); font-variant-numeric: tabular-nums; }
+
 .device-list { display: grid; gap: 8px; margin-bottom: 18px; }
 .device-row {
   display: flex; align-items: center; gap: 8px;

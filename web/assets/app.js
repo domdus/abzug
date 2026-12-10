@@ -83,7 +83,7 @@ function statusToast(kind, text, sticky = false) {
   const icon = statusToastEl.querySelector("svg.toast-ico");
   icon.style.display = kind === "running" ? "none" : "";
   icon.querySelector("use").setAttribute("href",
-    kind === "error" ? "#i-triangle-alert" : "#i-check");
+    kind === "error" ? "#i-triangle-alert" : kind === "removed" ? "#i-trash-2" : "#i-check");
   statusToastEl.dataset.kind = kind;
   statusToastEl.querySelector(".toast-close").hidden = !sticky;
   clearTimeout(statusToastTimer);
@@ -388,37 +388,9 @@ $("#btn-session-mark").addEventListener("click", () => {
   renderSessions();
 });
 
-$("#btn-session-trash").addEventListener("click", async () => {
+$("#btn-session-trash").addEventListener("click", () => {
   const ids = [...state.sessionsSelected];
-  if (!ids.length) return;
-  const ok = await confirmDialog(
-    "Vorgänge löschen?",
-    `${ids.length} Vorgang${ids.length === 1 ? "" : "e"} und alle zugehörigen Scans werden dauerhaft entfernt.`,
-  );
-  if (!ok) return;
-  ids.forEach((sid) => {
-    const li = $(`#history li[data-sid="${sid}"]`);
-    if (li) li.classList.add("leaving");
-  });
-  await new Promise((r) => setTimeout(r, 220));
-  try {
-    await api.call("/api/sessions", { method: "DELETE", body: JSON.stringify({ ids }) });
-    if (state.session && ids.includes(state.session.id)) {
-      state.session = null;
-      state.selected.clear();
-      renderPages();
-    }
-    state.sessionsSelected.clear();
-    state.sessionAnchor = null;
-    state.sessionMark = false;
-    await loadSessions();
-    renderSessions();
-    loadUndoMenu();
-    toast(`${ids.length} Vorgang${ids.length === 1 ? "" : "e"} gelöscht`, "ok");
-  } catch (err) {
-    toast(`Löschen fehlgeschlagen: ${err.message}`, "error");
-    await loadSessions();
-  }
+  if (ids.length) deleteSessions(ids);
 });
 
 async function detectBlankPages() {
@@ -933,40 +905,138 @@ async function rotatePage(pid) {
 }
 
 async function deletePages(ids) {
-  if (!ids.length) return;
-  const total = state.pages.length;
-  const removesAll = ids.length >= total;
-  const res = await confirmDialogEx(
-    "Seiten löschen?",
-    `${ids.length} Seite${ids.length === 1 ? "" : "n"} werden aus diesem Vorgang entfernt.`,
-    "Löschen",
-    removesAll
-      ? { label: "Vorgang ebenfalls löschen – er hätte danach keine Seiten mehr", checked: true }
-      : null,
-  );
-  if (!res.ok) return;
+  if (!ids.length || !state.session) return;
+  // Ohne Rückfrage: die Meldung unten rechts bestätigt, Rückgängig holt zurück.
+  const all = state.pages.length > 0 && ids.length >= state.pages.length;
+  if (all) { await deleteSessions([state.session.id]); return; }
   ids.forEach((pid) => {
     const el = $(`.page[data-pid="${pid}"]`);
     if (el) el.classList.add("leaving");
   });
   await new Promise((r) => setTimeout(r, 200));
   try {
-    for (const pid of ids) {
-      await api.call(`/api/pages/${pid}?drop_session=${res.extra ? 1 : 0}`, { method: "DELETE" });
-    }
-    state.session.pages = state.session.pages.filter((p) => !ids.includes(p.id));
+    for (const pid of ids) await api.call(`/api/pages/${pid}`, { method: "DELETE" });
+    state.session.pages = (state.session.pages || []).filter((p) => !ids.includes(p.id));
     ids.forEach((pid) => { state.selected.delete(pid); state.splits.delete(pid); });
     renderPages();
     await loadSessions();
     loadUndoMenu();
-    if (res.extra) {
+    statusToast("removed", ids.length === 1 ? "Seite gelöscht" : "Seiten gelöscht");
+  } catch (err) {
+    statusToast("error", `Löschen fehlgeschlagen: ${err.message}`, true);
+  }
+}
+
+/* ------------------------------------------------------------ Kontextmenü */
+const ctxMenu = $("#ctx-menu");
+
+function closeCtx() {
+  if (ctxMenu) ctxMenu.hidden = true;
+}
+
+function openCtx(ev, items) {
+  if (!ctxMenu) return;
+  closeCtx();
+  ctxMenu.innerHTML = "";
+  items.forEach((it) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "menu-item";
+    if (it.danger) b.dataset.danger = "true";
+    const span = document.createElement("span");
+    span.textContent = it.label;
+    b.innerHTML = `<svg class="ico" aria-hidden="true"><use href="#${it.icon}"/></svg>`;
+    b.append(span);
+    if (it.count > 1) {
+      const n = document.createElement("em");
+      n.className = "ctx-count";
+      n.textContent = `(${it.count})`;
+      b.append(n);
+    }
+    b.addEventListener("click", () => { closeCtx(); it.run(); });
+    ctxMenu.append(b);
+  });
+  ctxMenu.hidden = false;
+  const r = ctxMenu.getBoundingClientRect();
+  ctxMenu.style.left = `${Math.max(8, Math.min(ev.clientX, window.innerWidth - r.width - 8))}px`;
+  ctxMenu.style.top = `${Math.max(8, Math.min(ev.clientY, window.innerHeight - r.height - 8))}px`;
+}
+
+document.addEventListener("click", (ev) => {
+  if (ctxMenu && !ctxMenu.hidden && !ctxMenu.contains(ev.target)) closeCtx();
+}, true);
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeCtx(); });
+window.addEventListener("resize", closeCtx);
+
+// Seiten: Drehen und Löschen, bei Mehrfachauswahl mit Anzahl
+$("#pages").addEventListener("contextmenu", (ev) => {
+  const card = ev.target.closest(".page[data-pid]");
+  if (!card) return;
+  ev.preventDefault();
+  const pid = Number(card.dataset.pid);
+  const sel = state.selected.has(pid) ? [...state.selected] : [pid];
+  const many = sel.length > 1;
+  openCtx(ev, [
+    {
+      icon: "i-rotate-cw",
+      label: many ? "Ausgewählte drehen" : "Drehen",
+      count: sel.length,
+      run: () => sel.forEach((id) => rotatePage(id)),
+    },
+    {
+      icon: "i-trash-2",
+      label: many ? "Ausgewählte löschen" : "Löschen",
+      count: sel.length,
+      danger: true,
+      run: () => deletePages(sel),
+    },
+  ]);
+});
+
+// Vorgänge: nur Löschen
+$("#history").addEventListener("contextmenu", (ev) => {
+  const li = ev.target.closest("li[data-sid]");
+  if (!li) return;
+  ev.preventDefault();
+  const sid = li.dataset.sid;
+  const sel = state.sessionsSelected.has(sid) ? [...state.sessionsSelected] : [sid];
+  const many = sel.length > 1;
+  openCtx(ev, [{
+    icon: "i-trash-2",
+    label: many ? "Ausgewählte löschen" : "Löschen",
+    count: sel.length,
+    danger: true,
+    run: () => deleteSessions(sel),
+  }]);
+});
+
+async function deleteSessions(ids) {
+  if (!ids.length) return;
+  ids.forEach((sid) => {
+    const li = $(`#history li[data-sid="${sid}"]`);
+    if (li) li.classList.add("leaving");
+  });
+  await new Promise((r) => setTimeout(r, 220));
+  try {
+    await api.call("/api/sessions", { method: "DELETE", body: JSON.stringify({ ids }) });
+    if (state.session && ids.includes(state.session.id)) {
+      stopPolling();
       state.session = null;
+      state.selected.clear();
+      state.splits.clear();
       state.pages = [];
       renderPages();
-      toast("Vorgang gelöscht", "ok");
     }
+    state.sessionsSelected.clear();
+    state.sessionAnchor = null;
+    state.sessionMark = false;
+    await loadSessions();
+    renderSessions();
+    loadUndoMenu();
+    statusToast("removed", ids.length === 1 ? "Vorgang gelöscht" : "Vorgänge gelöscht");
   } catch (err) {
-    toast(`Löschen fehlgeschlagen: ${err.message}`, "error");
+    statusToast("error", `Löschen fehlgeschlagen: ${err.message}`, true);
+    await loadSessions();
   }
 }
 
@@ -1886,7 +1956,9 @@ document.addEventListener("keydown", (ev) => {
   else if (key === "r") { [...state.selected].forEach((pid) => rotatePage(pid)); }
   else if (key === "u") { ev.preventDefault(); mergeSelection(); }
   else if (ev.key === "Delete") {
+    ev.preventDefault();
     if (state.selected.size) deletePages([...state.selected]);
+    else if (state.session) deleteSessions([state.session.id]);
   }
 });
 
