@@ -8,6 +8,10 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Neu
 
+- **Adresse merkt sich den Vorgang.** Beim Öffnen steht `?vorgang=<id>` in der
+  Adresse, ein Neuladen landet wieder im selben Vorgang. Der Zurück-Knopf
+  wechselt zum vorher geöffneten Vorgang, Vorwärts entsprechend zurück.
+  Adressen mit unbekanntem Vorgang räumen sich auf („Vorgang nicht gefunden").
 - **Löschen ohne Rückfrage.** `Entf` bei geöffnetem Vorgang ohne Seitenauswahl
   entfernt den Vorgang; Seiten und Vorgänge verschwinden ohne Bestätigungsdialog.
   Bestätigt wird unten rechts mit demselben Hinweisfeld wie beim Scan, mit

@@ -1020,12 +1020,8 @@ async function deleteSessions(ids) {
   try {
     await api.call("/api/sessions", { method: "DELETE", body: JSON.stringify({ ids }) });
     if (state.session && ids.includes(state.session.id)) {
-      stopPolling();
-      state.session = null;
-      state.selected.clear();
-      state.splits.clear();
-      state.pages = [];
-      renderPages();
+      closeSessionView();
+      setUrlSession(null, "replace");
     }
     state.sessionsSelected.clear();
     state.sessionAnchor = null;
@@ -1187,7 +1183,41 @@ const sortBtn = $("#btn-sort");
 if (sortBtn) sortBtn.addEventListener("click", sortPages);
 
 /* ------------------------------------------------------------------ Sitzung laden */
-async function openSession(sid) {
+function sessionFromUrl() {
+  return new URL(location.href).searchParams.get("vorgang") || null;
+}
+
+/** Hält die Adresse mit dem offenen Vorgang synchron. */
+function setUrlSession(sid, mode = "push") {
+  if (mode === "none") return;
+  const url = new URL(location.href);
+  if (sid) url.searchParams.set("vorgang", sid);
+  else url.searchParams.delete("vorgang");
+  const next = url.pathname + url.search;
+  const cur = location.pathname + location.search;
+  const data = { abzug: sid ? "session" : "root", sid: sid || null };
+  if (next === cur) {
+    history.replaceState(data, "");
+  } else if (mode === "replace") {
+    history.replaceState(data, "", next);
+  } else {
+    history.pushState(data, "", next);
+  }
+}
+
+function closeSessionView() {
+  stopPolling();
+  state.session = null;
+  state.selected.clear();
+  state.splits.clear();
+  state.pages = [];
+  renderPages();
+  renderSessions();
+  setStatus("idle", "Bereit");
+}
+
+async function openSession(sid, opts = {}) {
+  const mode = opts.history || "push";
   stopPolling();
   try {
     const data = await api.call(`/api/sessions/${sid}`);
@@ -1195,6 +1225,7 @@ async function openSession(sid) {
     state.selected.clear();
     state.pageAnchor = null;
     state.splits = new Set(data.splits || []);
+    setUrlSession(sid, mode);
     renderSessions();
     renderPages();
     if (data.busy) {
@@ -1215,8 +1246,9 @@ async function openSession(sid) {
     if (/nicht gefunden|not found/i.test(err.message)) {
       // Scan ohne Seiten: der leere Vorgang wurde verworfen.
       state.session = null;
+      setUrlSession(null, "replace");
       renderPages();
-      toast("Kein Papier im Einzug", "info");
+      toast("Vorgang nicht gefunden", "info");
       await loadSessions();
       renderSessions();
       return;
@@ -2463,7 +2495,15 @@ function closeFn_(fn) {
   try { fn(); } catch { /* Layer war schon zu */ }
 }
 
-window.addEventListener("popstate", () => {
+window.addEventListener("popstate", (ev) => {
+  // Zurück/Vorwärts wechselt den Vorgang, wenn die Adresse einen nennt.
+  const target = (ev.state && ev.state.sid) || sessionFromUrl();
+  const current = state.session?.id || null;
+  if (target !== current) {
+    if (target) openSession(target, { history: "none" });
+    else closeSessionView();
+    return;
+  }
   if (layers.length) { dropLayer(); return; }
   if (Date.now() - lastBack < 2500) {
     lastBack = 0;
@@ -2492,16 +2532,16 @@ $$("dialog").forEach((dlg) => {
   loadUndoMenu();
   // Ein Wachposten im Verlauf: damit die Zurueck-Taste zuerst hier landet
   // und wir sie abfangen koennen, statt die Seite zu verlassen.
+  const fromUrl = sessionFromUrl();
   if (!history.state || history.state.abzug === undefined) {
-    history.replaceState({ abzug: "root" }, "");
-    history.pushState({ abzug: "guard" }, "");
+    history.replaceState({ abzug: fromUrl ? "session" : "root", sid: fromUrl }, "");
   }
   await loadTargets();
   await loadSettings();
   await loadDevices();
   await loadSessions();
-  const latest = state.sessions[0];
-  if (latest) await openSession(latest.id);
+  const wanted = fromUrl || state.sessions[0]?.id || null;
+  if (wanted) await openSession(wanted, { history: "replace" });
   renderPages();
   refreshDevicePill();
 })();
