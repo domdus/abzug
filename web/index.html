@@ -304,6 +304,28 @@
   </div>
 </dialog>
 
+<dialog id="skew-dialog" class="dialog dialog-narrow">
+  <h2>Seite begradigen</h2>
+  <div class="skew-preview">
+    <img id="skew-preview" alt="" draggable="false">
+    <span class="skew-line" aria-hidden="true"></span>
+  </div>
+  <div class="skew-controls">
+    <button id="skew-auto" class="btn btn-ghost btn-sm" type="button">
+      <svg class="ico" aria-hidden="true"><use href="#i-refresh-cw"/></svg><span>Automatisch</span>
+    </button>
+    <input id="skew-range" type="range" min="-8" max="8" step="0.1" value="0"
+           aria-label="Winkel in Grad">
+    <output id="skew-value">0,0°</output>
+  </div>
+  <p class="muted skew-hint">Die Seite bleibt im A4-Format, freie Ecken werden weiß gefüllt.</p>
+  <div class="dialog-actions">
+    <button id="skew-reset" class="btn btn-ghost" type="button">Zurücksetzen</button>
+    <button id="skew-cancel" class="btn btn-ghost" type="button">Abbrechen</button>
+    <button id="skew-ok" class="btn" type="button">Übernehmen</button>
+  </div>
+</dialog>
+
 <dialog id="device-dialog" class="dialog dialog-wide">
   <h2>Scanner</h2>
   <p class="muted dialog-intro">Ein Scanner wird über seine eSCL-Adresse angesprochen, meist
@@ -418,6 +440,16 @@
         </div>
         <p id="blank-hint" class="api-hint">Empfohlen: 5 (Standard). Höher = mehr Seiten
           gelten als leer. Niedriger, wenn echte Seiten fälschlich stillgelegt werden.</p>
+      </div>
+    </div>
+
+    <div class="field archive-block design-block deskew-block">
+      <div class="block-title">Begradigen</div>
+      <div class="block-body">
+        <label class="checkline"><input type="checkbox" id="deskew-auto">
+          Schiefe Seiten nach jedem Scan automatisch begradigen</label>
+        <p id="deskew-hint" class="api-hint">Gerade gezogen werden nur kleine
+          Schieflagen (bis 8°). Das A4-Format bleibt erhalten, freie Ecken werden weiß gefüllt.</p>
       </div>
     </div>
 

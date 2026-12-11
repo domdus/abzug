@@ -30,6 +30,7 @@ from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
 
 import blank as blankcheck
+import deskew
 import exporters
 import scanner
 from pdf import build_pdf
@@ -96,6 +97,54 @@ def blank_auto() -> bool:
     """Leere Seiten nach jedem Scan automatisch pruefen?"""
     raw = store.all_settings().get("blank_auto")
     return True if raw is None else raw == "1"
+
+
+def deskew_auto() -> bool:
+    """Schiefe Seiten nach jedem Scan automatisch begradigen?"""
+    raw = store.all_settings().get("deskew_auto")
+    return False if raw is None else raw == "1"
+
+
+def page_path(page: dict) -> Path:
+    return store.session_dir(page["session_id"]) / page["file"]
+
+
+def set_page_skew(pid: int, angle: float) -> dict:
+    page = store.get_page(pid)
+    if not page:
+        raise HTTPException(404, "Seite nicht gefunden")
+    angle = max(-deskew.MAX_ANGLE, min(deskew.MAX_ANGLE, round(float(angle), 2)))
+    if abs(angle) < 0.05:
+        angle = 0.0
+    deskew.clear_cache(page_path(page))
+    store.update_page(pid, skew=angle)
+    return {"id": pid, "skew": angle}
+
+
+def auto_skew_page(pid: int) -> float:
+    page = store.get_page(pid)
+    if not page:
+        return 0.0
+    path = page_path(page)
+    if not path.exists():
+        return 0.0
+    angle = deskew.estimate(path)
+    set_page_skew(pid, angle)
+    tech_log(f"Begradigung Seite {pid}: {angle:+.2f} Grad")
+    return angle
+
+
+def detect_session_skew(sid: str) -> list[tuple[int, float]]:
+    """Alle Seiten eines Vorgangs begradigen. Gibt (Seiten-ID, Winkel) zurueck."""
+    sess = store.get_session(sid)
+    if not sess:
+        return []
+    out = []
+    for page in sess["pages"]:
+        angle = auto_skew_page(page["id"])
+        if abs(angle) >= 0.05:
+            out.append((page["id"], angle))
+    return out
 
 
 def detect_session_blank(sid: str) -> list[int]:
@@ -238,6 +287,10 @@ def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int)
     else:
         total = before + result["pages"]
         tech_log(f"Scan beendet: {result['pages']} Seite(n) in diesem Lauf, {total} gesamt")
+        if total and deskew_auto():
+            store.set_session(sid, "running", "Seiten werden begradigt")
+            gerade = detect_session_skew(sid)
+            tech_log(f"Begradigung nach dem Scan: {len(gerade)} Seite(n)")
         if total and blank_auto():
             store.set_session(sid, "running", "Leere Seiten werden geprüft")
             found = detect_session_blank(sid)
@@ -625,7 +678,8 @@ def pages_pdf(ids: str, download: int = 1) -> FileResponse:
         for pid in group:
             page = store.get_page(pid)
             if page and not page["deleted"] and not page.get("disabled"):
-                out.append((store.session_dir(sid) / page["file"], page["rotation"]))
+                raw = store.session_dir(sid) / page["file"]
+                out.append((deskew.apply(raw, float(page.get("skew") or 0)), page["rotation"]))
         return out
 
     groups = [g for g in _split_groups(sid, page_ids) if g] or [page_ids]
@@ -678,8 +732,9 @@ def page_image(sid: str, pid: int) -> FileResponse:
     path = store.session_dir(sid) / page["file"]
     if not path.exists():
         raise HTTPException(404, "Datei fehlt")
+    shown = deskew.apply(path, float(page.get("skew") or 0))
     return FileResponse(
-        path,
+        shown,
         media_type="image/jpeg",
         headers={"Cache-Control": "private, max-age=3600"},
     )
@@ -719,6 +774,47 @@ def set_page_disabled(pid: int, payload: dict = Body(...)) -> dict:
     disabled = bool(payload.get("disabled"))
     store.set_page_disabled(pid, disabled)
     return {"id": pid, "disabled": disabled}
+
+
+@app.post("/api/pages/{pid}/skew")
+def set_skew(pid: int, payload: dict = Body(...)) -> dict:
+    """Seite begradigen (Grad, positiv = gegen den Uhrzeigersinn)."""
+    try:
+        angle = float(payload.get("angle", 0))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Ungültiger Winkel") from None
+    return set_page_skew(pid, angle)
+
+
+@app.post("/api/pages/{pid}/skew-estimate")
+def estimate_skew(pid: int) -> dict:
+    """Schieflage nur messen, nichts speichern (fuer den Regler)."""
+    page = store.get_page(pid)
+    if not page:
+        raise HTTPException(404, "Seite nicht gefunden")
+    path = page_path(page)
+    if not path.exists():
+        raise HTTPException(404, "Datei fehlt")
+    return {"id": pid, "skew": deskew.estimate(path)}
+
+
+@app.post("/api/pages/{pid}/skew-auto")
+def set_skew_auto(pid: int) -> dict:
+    """Schieflage schaetzen und uebernehmen."""
+    return {"id": pid, "skew": auto_skew_page(pid)}
+
+
+@app.post("/api/sessions/{sid}/detect-skew")
+def detect_skew(sid: str) -> dict:
+    """Alle Seiten eines bestehenden Vorgangs begradigen."""
+    sess = store.get_session(sid)
+    if not sess:
+        raise HTTPException(404, "Sitzung nicht gefunden")
+    found = detect_session_skew(sid)
+    return {
+        "checked": len(sess["pages"]),
+        "straight": [{"id": pid, "skew": angle} for pid, angle in found],
+    }
 
 
 @app.post("/api/pages/{pid}/rotate")
@@ -865,6 +961,7 @@ def get_settings() -> dict:
         "has_api_key": bool(api_key()),
         "blank_level": blank_level(),
         "blank_auto": blank_auto(),
+        "deskew_auto": deskew_auto(),
         "has_paperless_token": bool(s.get("paperless_token") or os.environ.get("PAPERLESS_TOKEN")),
         "has_papra_token": bool(s.get("papra_token") or os.environ.get("PAPRA_TOKEN")),
         "targets": [
@@ -893,6 +990,8 @@ def put_settings(payload: dict = Body(...)) -> dict:
     values: dict[str, str] = {}
     if "blank_auto" in payload:
         values["blank_auto"] = "1" if payload.get("blank_auto") else "0"
+    if "deskew_auto" in payload:
+        values["deskew_auto"] = "1" if payload.get("deskew_auto") else "0"
     if "blank_level" in payload:
         try:
             values["blank_level"] = str(max(1, min(10, int(payload["blank_level"]))))
@@ -958,7 +1057,8 @@ def export_pages(payload: dict = Body(...)) -> dict:
         for pid in group:
             page = store.get_page(pid)
             if page and not page["deleted"] and not page.get("disabled"):
-                out.append((store.session_dir(sid) / page["file"], page["rotation"]))
+                raw = store.session_dir(sid) / page["file"]
+                out.append((deskew.apply(raw, float(page.get("skew") or 0)), page["rotation"]))
         return out
 
     groups = [g for g in _split_groups(sid, ids) if g] or [ids]

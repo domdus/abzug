@@ -620,7 +620,11 @@ function skeletonPage(number) {
 }
 
 function pageUrl(pid) {
-  return `/api/sessions/${state.session.id}/pages/${pid}/image`;
+  const page = state.pages.find((p) => p.id === pid);
+  // Der Winkel steckt im Dateinamen des Servers, der Browser braucht einen
+  // eigenen Schluessel - sonst zeigt er nach dem Begradigen das alte Bild.
+  const key = page && page.skew ? `?s=${page.skew}` : "";
+  return `/api/sessions/${state.session.id}/pages/${pid}/image${key}`;
 }
 
 function renderPages() {
@@ -682,7 +686,11 @@ function renderPages() {
       </div>
       <div class="page-foot">
         <span>${String(index + 1).padStart(2, "0")}</span>
+        ${page.skew ? `<span class="page-skew" title="Begradigt um ${page.skew > 0 ? "+" : ""}${page.skew.toFixed(1).replace(".", ",")}°">${page.skew > 0 ? "+" : ""}${page.skew.toFixed(1).replace(".", ",")}°</span>` : ""}
         <span class="page-tools">
+          <button type="button" data-act="skew" title="Begradigen" aria-label="Seite begradigen">
+            <svg class="ico" aria-hidden="true"><use href="#i-ruler"/></svg>
+          </button>
           <button type="button" data-act="rotate" title="90° drehen" aria-label="Seite drehen">
             <svg class="ico" aria-hidden="true"><use href="#i-rotate-cw"/></svg>
           </button>
@@ -758,6 +766,7 @@ function renderPages() {
     const blankBtn = el.querySelector('[data-act="blank"]');
     if (blankBtn) blankBtn.addEventListener("click", () => toggleBlank(page.id, !page.disabled));
 
+    el.querySelector('[data-act="skew"]').addEventListener("click", () => openSkewDialog(page));
     el.querySelector('[data-act="rotate"]').addEventListener("click", () => rotatePage(page.id));
     el.querySelector('[data-act="delete"]').addEventListener("click", () => deletePages([page.id]));
     wrap.append(el);
@@ -893,6 +902,71 @@ $("#btn-download").addEventListener("click", () => {
   window.location.href = `/api/pages/pdf?ids=${ids.join(",")}`;
 });
 
+/* ------------------------------------------------------------ Begradigen */
+const skewDialog = $("#skew-dialog");
+let skewPage = null;
+let skewBase = 0;
+
+function paintSkew() {
+  const angle = Number($("#skew-range").value);
+  // Vorschau relativ zum gespeicherten Bild: der Server liefert die Seite
+  // bereits mit dem alten Winkel.
+  $("#skew-preview").style.transform = `rotate(${(angle - skewBase).toFixed(2)}deg)`;
+  const shown = `${angle > 0 ? "+" : ""}${angle.toFixed(1).replace(".", ",")}°`;
+  $("#skew-value").textContent = shown;
+}
+
+function openSkewDialog(page) {
+  skewPage = page;
+  skewBase = Number(page.skew || 0);
+  const img = $("#skew-preview");
+  img.src = pageUrl(page.id);
+  img.style.transform = "none";
+  $("#skew-range").value = skewBase;
+  paintSkew();
+  skewDialog.showModal();
+}
+
+$("#skew-range").addEventListener("input", paintSkew);
+$("#skew-reset").addEventListener("click", () => {
+  $("#skew-range").value = 0;
+  paintSkew();
+});
+$("#skew-cancel").addEventListener("click", () => skewDialog.close());
+$("#skew-auto").addEventListener("click", async () => {
+  if (!skewPage) return;
+  const btn = $("#skew-auto");
+  btn.disabled = true;
+  btn.classList.add("is-busy");
+  try {
+    // Nur messen: gespeichert wird erst mit "Übernehmen".
+    const res = await api.call(`/api/pages/${skewPage.id}/skew-estimate`, { method: "POST" });
+    $("#skew-range").value = res.skew;
+    skewBase = Number(skewPage.skew || 0);
+    paintSkew();
+  } catch (err) {
+    toast(`Erkennung fehlgeschlagen: ${err.message}`, "error");
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove("is-busy");
+  }
+});
+$("#skew-ok").addEventListener("click", async () => {
+  if (!skewPage) return;
+  const angle = Number($("#skew-range").value);
+  try {
+    const res = await api.call(`/api/pages/${skewPage.id}/skew`, {
+      method: "POST", body: JSON.stringify({ angle }),
+    });
+    skewPage.skew = res.skew;
+    skewDialog.close();
+    renderPages();
+    statusToast("done", Math.abs(res.skew) < 0.05 ? "Seite gerade" : "Seite begradigt");
+  } catch (err) {
+    toast(`Nicht gespeichert: ${err.message}`, "error");
+  }
+});
+
 async function rotatePage(pid) {
   try {
     await api.call(`/api/pages/${pid}/rotate`, { method: "POST", body: JSON.stringify({ delta: 90 }) });
@@ -976,7 +1050,13 @@ $("#pages").addEventListener("contextmenu", (ev) => {
   const pid = Number(card.dataset.pid);
   const sel = state.selected.has(pid) ? [...state.selected] : [pid];
   const many = sel.length > 1;
+  const skewTarget = sel.length === 1 ? state.pages.find((p) => p.id === sel[0]) : null;
   openCtx(ev, [
+    ...(skewTarget ? [{
+      icon: "i-ruler",
+      label: "Begradigen",
+      run: () => openSkewDialog(skewTarget),
+    }] : []),
     {
       icon: "i-rotate-cw",
       label: many ? "Ausgewählte drehen" : "Drehen",
@@ -1734,6 +1814,8 @@ function fillSettings(data) {
   $("#blank-level").value = String(level);
   $("#blank-level-value").textContent = String(level);
   $("#blank-auto").checked = data.blank_auto !== false;
+  const deskewBox = $("#deskew-auto");
+  if (deskewBox) deskewBox.checked = Boolean(data.deskew_auto);
   const apiState = $("#api-state");
   if (apiState) {
     apiState.dataset.state = data.has_api_key ? "accepted" : "";
@@ -1825,6 +1907,7 @@ async function saveSettings() {
     papra_token: $("#pa-token").value.trim(),
     blank_level: Number($("#blank-level").value) || 5,
     blank_auto: $("#blank-auto").checked,
+    deskew_auto: $("#deskew-auto")?.checked || false,
   };
   try {
     fillSettings(await api.call("/api/settings", { method: "PUT", body: JSON.stringify(payload) }));

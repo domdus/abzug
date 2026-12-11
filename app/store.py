@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS pages (
     exported_at REAL,
     blank       INTEGER NOT NULL DEFAULT 0,
     disabled    INTEGER NOT NULL DEFAULT 0,
+    skew        REAL NOT NULL DEFAULT 0,
     created     REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS documents (
@@ -86,6 +87,8 @@ class Store:
                 con.execute("ALTER TABLE pages ADD COLUMN blank INTEGER NOT NULL DEFAULT 0")
             if "disabled" not in cols:
                 con.execute("ALTER TABLE pages ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0")
+            if "skew" not in cols:
+                con.execute("ALTER TABLE pages ADD COLUMN skew REAL NOT NULL DEFAULT 0")
             scols = {r["name"] for r in con.execute("PRAGMA table_info(sessions)")}
             if "deleted" not in scols:
                 con.execute("ALTER TABLE sessions ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
@@ -253,6 +256,7 @@ class Store:
         rotation: int | None = None,
         position: int | None = None,
         blank: int | None = None,
+        skew: float | None = None,
     ) -> None:
         sets, args = [], []
         if rotation is not None:
@@ -264,6 +268,9 @@ class Store:
         if blank is not None:
             sets.append("blank=?")
             args.append(1 if blank else 0)
+        if skew is not None:
+            sets.append("skew=?")
+            args.append(round(float(skew), 2))
         if not sets:
             return
         args.append(pid)

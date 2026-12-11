@@ -55,6 +55,10 @@ Sortierung passiert danach am Bildschirm — auf dem Desktop und auf dem Handy.
   aber weiter mit. Für bereits gescannte Stapel gibt es dieselbe Prüfung
   manuell im Drei-Punkte-Menü; die Empfindlichkeit (1–10, Standard 5) steht in
   den Einstellungen.
+- **Gerade Seiten**: leicht schief eingezogene Blätter werden per Regler
+  begradigt (−8° bis +8°, Vorschau mit Führungslinie). Auf Wunsch schätzt abzug
+  den Winkel nach jedem Scan selbst — einschaltbar in den Einstellungen. Das
+  A4-Format bleibt erhalten, freie Ecken werden weiß gefüllt.
 - **Ohne Build-Kette**: Vanilla JS, eine SQLite-Datei, ein systemd-Dienst.
 
 ## Installation

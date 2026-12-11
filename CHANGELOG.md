@@ -8,6 +8,15 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Neu
 
+- **Schiefe Seiten begradigen.** Unter jeder Seite gibt es einen Regler-Knopf
+  (Lineal-Symbol) und im Rechtsklick-Menü „Begradigen": Vorschau mit
+  Führungslinie, Regler von −8° bis +8°, „Automatisch" misst die Schieflage,
+  „Übernehmen" speichert. Der Winkel steht als Kennzeichen an der Seite
+  (z. B. `+1,8°`) und lässt sich jederzeit nachjustieren.
+- **Automatisch begradigen** in den Einstellungen (Standard aus): nach jedem
+  Scan wird der Winkel geschätzt und gespeichert. Erkannt werden Schieflagen
+  bis 8°; das A4-Format bleibt erhalten, freie Ecken werden weiß gefüllt.
+  Die Begradigung wirkt auch in Download, PDF und Export.
 - **Adresse merkt sich den Vorgang.** Beim Öffnen steht `?vorgang=<id>` in der
   Adresse, ein Neuladen landet wieder im selben Vorgang. Der Zurück-Knopf
   wechselt zum vorher geöffneten Vorgang, Vorwärts entsprechend zurück.
