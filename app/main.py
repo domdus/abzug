@@ -99,6 +99,26 @@ def blank_auto() -> bool:
     return True if raw is None else raw == "1"
 
 
+SCAN_SOURCES = ("adf-duplex", "adf", "flatbed")
+
+
+def scan_settings() -> dict:
+    s = store.all_settings()
+    source = s.get("scan_source") or "adf-duplex"
+    if source not in SCAN_SOURCES:
+        source = "adf-duplex"
+    try:
+        resolution = int(s.get("scan_resolution") or 300)
+    except (TypeError, ValueError):
+        resolution = 300
+    if resolution not in (150, 200, 300, 600):
+        resolution = 300
+    mode = s.get("scan_mode") or "Color"
+    if mode.lower() not in ("color", "gray"):
+        mode = "Color"
+    return {"source": source, "resolution": resolution, "mode": mode}
+
+
 def deskew_auto() -> bool:
     """Schiefe Seiten nach jedem Scan automatisch begradigen?"""
     raw = store.all_settings().get("deskew_auto")
@@ -962,6 +982,9 @@ def get_settings() -> dict:
         "blank_level": blank_level(),
         "blank_auto": blank_auto(),
         "deskew_auto": deskew_auto(),
+        # Scaneinstellungen gehoeren zum Geraet, nicht zum Browser:
+        # auf dem Handy sollen dieselben Werte stehen wie am Rechner.
+        "scan": scan_settings(),
         "has_paperless_token": bool(s.get("paperless_token") or os.environ.get("PAPERLESS_TOKEN")),
         "has_papra_token": bool(s.get("papra_token") or os.environ.get("PAPRA_TOKEN")),
         "targets": [
@@ -992,6 +1015,14 @@ def put_settings(payload: dict = Body(...)) -> dict:
         values["blank_auto"] = "1" if payload.get("blank_auto") else "0"
     if "deskew_auto" in payload:
         values["deskew_auto"] = "1" if payload.get("deskew_auto") else "0"
+    scan = payload.get("scan")
+    if isinstance(scan, dict):
+        if scan.get("source") in SCAN_SOURCES:
+            values["scan_source"] = scan["source"]
+        if str(scan.get("resolution", "")).isdigit():
+            values["scan_resolution"] = str(int(scan["resolution"]))
+        if str(scan.get("mode") or "").lower() in ("color", "gray"):
+            values["scan_mode"] = "Gray" if str(scan["mode"]).lower() == "gray" else "Color"
     if "blank_level" in payload:
         try:
             values["blank_level"] = str(max(1, min(10, int(payload["blank_level"]))))

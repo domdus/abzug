@@ -1500,15 +1500,34 @@ function initLanguageMenu() {
   }
 }
 
+let scanSaveTimer = null;
+
+/** Scaneinstellungen liegen auf dem Server: Rechner und Handy teilen sie. */
 function saveScanSettings() {
-  localStorage.setItem("abzug-scan", JSON.stringify(state.scan));
+  clearTimeout(scanSaveTimer);
+  scanSaveTimer = setTimeout(async () => {
+    try {
+      await api.call("/api/settings", {
+        method: "PUT", body: JSON.stringify({ scan: state.scan }),
+      });
+    } catch (err) {
+      toast(`Einstellung nicht gespeichert: ${err.message}`, "error");
+    }
+  }, 250);
 }
 
-function applyScanSettings() {
-  const raw = localStorage.getItem("abzug-scan");
-  if (raw) {
-    try { state.scan = { ...state.scan, ...JSON.parse(raw) }; } catch { /* egal */ }
-  }
+/** Werte vom Server uebernehmen (nach dem Laden der Einstellungen). */
+function setScanSettings(scan) {
+  if (!scan) return;
+  if (SCAN_SOURCES.includes(scan.source)) state.scan.source = scan.source;
+  if (Number(scan.resolution)) state.scan.resolution = Number(scan.resolution);
+  if (typeof scan.mode === "string") state.scan.mode = scan.mode;
+  renderScanControls();
+}
+
+const SCAN_SOURCES = ["adf-duplex", "adf", "flatbed"];
+
+function renderScanControls() {
   const radio = $(`input[name="source"][value="${state.scan.source}"]`);
   if (radio) radio.checked = true;
 
@@ -1524,6 +1543,10 @@ function applyScanSettings() {
     state.scan.mode = value;
     saveScanSettings();
   });
+}
+
+function applyScanSettings() {
+  renderScanControls();
 
   $$('input[name="source"]').forEach((input) => {
     input.addEventListener("change", () => {
@@ -1816,6 +1839,8 @@ function fillSettings(data) {
   $("#blank-auto").checked = data.blank_auto !== false;
   const deskewBox = $("#deskew-auto");
   if (deskewBox) deskewBox.checked = Boolean(data.deskew_auto);
+  // Einzug, Auflösung und Farbe gelten für alle Geräte.
+  setScanSettings(data.scan);
   const apiState = $("#api-state");
   if (apiState) {
     apiState.dataset.state = data.has_api_key ? "accepted" : "";

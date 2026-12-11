@@ -8,6 +8,11 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Neu
 
+- **Scaneinstellungen gelten für alle Geräte.** Einzug, Auflösung und Farbe
+  lagen im Browser und waren damit auf jedem Gerät anders. Sie werden jetzt
+  zusammen mit den übrigen Einstellungen gespeichert — was am Rechner
+  eingestellt ist, steht auch am Handy. Sprache und Design bleiben bewusst
+  geräteabhängig.
 - **Schiefe Seiten begradigen.** Unter jeder Seite gibt es einen Regler-Knopf
   (Lineal-Symbol) und im Rechtsklick-Menü „Begradigen": Vorschau mit
   Führungslinie, Regler von −8° bis +8°, „Automatisch" misst die Schieflage,
