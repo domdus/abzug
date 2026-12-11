@@ -376,6 +376,22 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
 .page-tools button:hover { background: var(--color-muted); color: var(--color-foreground); }
 .page-tools svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
 
+/* Touch: ohne Maus gibt es kein "hover" - die Werkzeuge müssen sichtbar sein,
+   sonst tippt man blind auf unsichtbare Knöpfe (Drehen, Begradigen, Löschen). */
+@media (hover: none), (pointer: coarse) {
+  .page-tools { opacity: 1; }
+}
+
+/* Auf schmalen Schirmen bleibt rundherum ein Rand, auch wenn der Dialog
+   fast die ganze Höhe nutzt. */
+@media (max-width: 520px) {
+  .dialog,
+  .dialog-wide {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+  }
+}
+
 /* ---------------------------------------------------------------- split marker */
 .split-marker {
   align-self: stretch;
@@ -2186,11 +2202,18 @@ dialog:not([open]) { display: none; }
 /* Bei kleinen Vorschauen darf der Seitenfuß zweizeilig werden */
 .page-foot .page-tools { flex: 0 0 auto; }
 
-/* Feinschliff 31: kleine Vorschauen auf dem Handy ohne Seitenwerkzeuge,
-   damit der Exporthinweis Platz hat */
+/* Feinschliff 31: kleine Vorschauen auf dem Handy.
+   Die Werkzeuge bleiben sichtbar - versteckt tippt man blind auf Flächen,
+   deren Knöpfe man nicht sieht. Stattdessen kleiner und in eigener Zeile. */
 @media (max-width: 820px) {
-  .pages[data-size="s"] .page-tools,
-  .pages[data-size="m"] .page-tools { display: none; }
+  .page-foot .page-tools { margin-left: 0; }
+  .pages[data-size="m"] .page-tools button { width: 22px; height: 22px; }
+  .pages[data-size="m"] .page-tools .ico { width: 13px; height: 13px; }
+}
+/* Bei der kleinsten Vorschau ist die Kachel schmaler als drei Knöpfe -
+   dort bleiben die Werkzeuge im Drei-Punkte-Menü. */
+@media (max-width: 820px) {
+  .pages[data-size="s"] .page-tools { display: none; }
 }
 
 /* ============================================================ Feinschliff 32 */

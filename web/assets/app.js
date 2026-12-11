@@ -2467,6 +2467,11 @@ $$("#more-menu-list .menu-item").forEach((item) => {
     const action = item.dataset.more;
     if (action === "merge") mergeSelection();
     else if (action === "blank") detectBlankPages();
+    else if (action === "skew") {
+      const targets = state.selected.size ? [...state.selected] : state.pages.map((p) => p.id);
+      const page = state.pages.find((p) => p.id === targets[0]);
+      if (page) openSkewDialog(page);
+    }
     else if (action === "rotate") $("#btn-rotate").click();
     else if (action === "delete") $("#btn-delete").click();
   });

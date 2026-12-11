@@ -32,6 +32,13 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Behoben
 
+- **Seitenwerkzeuge am Handy sichtbar.** Drehen, Begradigen und Löschen unter
+  den Seiten waren bei kleinen Vorschauen ausgeblendet und sonst nur bei
+  Mausberührung sichtbar — am Handy also unsichtbar, aber antippbar. Jetzt
+  dauerhaft zu sehen (mittlere bis größte Vorschau); bei der kleinsten
+  Vorschau stehen sie im Drei-Punkte-Menü.
+- **Dialoge halten Abstand zum Bildschirmrand.** Auf schmalen Schirmen liefen
+  sie bis an beide Kanten; jetzt bleiben 12 px Rand.
 - **Kontextmenü war so breit wie das Fenster.** Es erbte `right: 0` aus der
   Menü-Vorlage; bei fester Position spannt das über die ganze Seite. Jetzt
   190 px breit (höchstens Textbreite) und mit Symbolen vor den Einträgen.
