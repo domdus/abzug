@@ -8,6 +8,12 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Neu
 
+- **Automatische Ausrichtung.** Ein Blatt, das quer oder auf dem Kopf
+  eingezogen wurde, wird nach dem Scan gedreht — einschaltbar in den
+  Einstellungen (Standard aus). Erkannt wird über die Textzeilen; Fotos,
+  Grafiken und leere Seiten bleiben unangetastet, ebenso Rückseiten, deren
+  Drehung schon vom Duplex-Scan stammt. Im Rechtsklick-Menü gibt es zusätzlich
+  „Ausrichten" für eine einzelne Seite.
 - **Scaneinstellungen gelten für alle Geräte.** Einzug, Auflösung und Farbe
   lagen im Browser und waren damit auf jedem Gerät anders. Sie werden jetzt
   zusammen mit den übrigen Einstellungen gespeichert — was am Rechner

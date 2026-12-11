@@ -967,6 +967,22 @@ $("#skew-ok").addEventListener("click", async () => {
   }
 });
 
+async function orientPage(pid) {
+  try {
+    const res = await api.call(`/api/pages/${pid}/orient`, { method: "POST" });
+    if (!res.delta) {
+      statusToast("info", "Keine klare Ausrichtung erkannt");
+      return;
+    }
+    const page = state.pages.find((p) => p.id === pid);
+    if (page) page.rotation = Number(res.rotation ?? res.delta) % 360;
+    renderPages();
+    statusToast("done", "Seite ausgerichtet");
+  } catch (err) {
+    toast(`Ausrichten fehlgeschlagen: ${err.message}`, "error");
+  }
+}
+
 async function rotatePage(pid) {
   try {
     await api.call(`/api/pages/${pid}/rotate`, { method: "POST", body: JSON.stringify({ delta: 90 }) });
@@ -1056,6 +1072,10 @@ $("#pages").addEventListener("contextmenu", (ev) => {
       icon: "i-ruler",
       label: "Begradigen",
       run: () => openSkewDialog(skewTarget),
+    }, {
+      icon: "i-refresh-cw",
+      label: "Ausrichten",
+      run: () => orientPage(skewTarget.id),
     }] : []),
     {
       icon: "i-rotate-cw",
@@ -1839,6 +1859,8 @@ function fillSettings(data) {
   $("#blank-auto").checked = data.blank_auto !== false;
   const deskewBox = $("#deskew-auto");
   if (deskewBox) deskewBox.checked = Boolean(data.deskew_auto);
+  const orientBox = $("#orient-auto");
+  if (orientBox) orientBox.checked = Boolean(data.orient_auto);
   // Einzug, Auflösung und Farbe gelten für alle Geräte.
   setScanSettings(data.scan);
   const apiState = $("#api-state");
@@ -1933,6 +1955,7 @@ async function saveSettings() {
     blank_level: Number($("#blank-level").value) || 5,
     blank_auto: $("#blank-auto").checked,
     deskew_auto: $("#deskew-auto")?.checked || false,
+    orient_auto: $("#orient-auto")?.checked || false,
   };
   try {
     fillSettings(await api.call("/api/settings", { method: "PUT", body: JSON.stringify(payload) }));

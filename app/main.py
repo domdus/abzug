@@ -32,6 +32,7 @@ from fastapi.staticfiles import StaticFiles
 import blank as blankcheck
 import deskew
 import exporters
+import orient
 import scanner
 from pdf import build_pdf
 from store import Store
@@ -123,6 +124,42 @@ def deskew_auto() -> bool:
     """Schiefe Seiten nach jedem Scan automatisch begradigen?"""
     raw = store.all_settings().get("deskew_auto")
     return False if raw is None else raw == "1"
+
+
+def orient_auto() -> bool:
+    """Querformat und Kopfstand nach jedem Scan automatisch drehen?"""
+    raw = store.all_settings().get("orient_auto")
+    return False if raw is None else raw == "1"
+
+
+def auto_orient_page(pid: int) -> int:
+    page = store.get_page(pid)
+    if not page:
+        return 0
+    path = page_path(page)
+    if not path.exists():
+        return 0
+    delta = orient.detect(path)
+    if not delta:
+        tech_log(f"Ausrichtung Seite {pid}: keine sichere Lage erkannt")
+        return 0
+    # Der Winkel gilt fuer die Rohdatei, nicht fuer die schon gedrehte Anzeige:
+    # eine Rueckseite mit rotation=180 wird erkannt und bleibt bei 180.
+    store.update_page(pid, rotation=delta)
+    tech_log(f"Ausrichtung Seite {pid}: {delta}° (vorher {page.get('rotation')}°)")
+    return delta
+
+
+def detect_session_orient(sid: str) -> list[tuple[int, int]]:
+    sess = store.get_session(sid)
+    if not sess:
+        return []
+    out = []
+    for page in sess["pages"]:
+        delta = auto_orient_page(page["id"])
+        if delta:
+            out.append((page["id"], delta))
+    return out
 
 
 def page_path(page: dict) -> Path:
@@ -307,6 +344,10 @@ def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int)
     else:
         total = before + result["pages"]
         tech_log(f"Scan beendet: {result['pages']} Seite(n) in diesem Lauf, {total} gesamt")
+        if total and orient_auto():
+            store.set_session(sid, "running", "Ausrichtung wird geprüft")
+            gedreht = detect_session_orient(sid)
+            tech_log(f"Ausrichtung nach dem Scan: {len(gedreht)} Seite(n)")
         if total and deskew_auto():
             store.set_session(sid, "running", "Seiten werden begradigt")
             gerade = detect_session_skew(sid)
@@ -796,6 +837,27 @@ def set_page_disabled(pid: int, payload: dict = Body(...)) -> dict:
     return {"id": pid, "disabled": disabled}
 
 
+@app.post("/api/sessions/{sid}/detect-orient")
+def detect_orient(sid: str) -> dict:
+    """Querformat und Kopfstand in einem bestehenden Vorgang korrigieren."""
+    sess = store.get_session(sid)
+    if not sess:
+        raise HTTPException(404, "Sitzung nicht gefunden")
+    turned = detect_session_orient(sid)
+    return {
+        "checked": len(sess["pages"]),
+        "turned": [{"id": pid, "delta": delta} for pid, delta in turned],
+    }
+
+
+@app.post("/api/pages/{pid}/orient")
+def orient_page(pid: int) -> dict:
+    """Eine Seite automatisch ausrichten (Querformat/Kopfstand)."""
+    delta = auto_orient_page(pid)
+    page = store.get_page(pid) or {}
+    return {"id": pid, "delta": delta, "rotation": int(page.get("rotation") or 0)}
+
+
 @app.post("/api/pages/{pid}/skew")
 def set_skew(pid: int, payload: dict = Body(...)) -> dict:
     """Seite begradigen (Grad, positiv = gegen den Uhrzeigersinn)."""
@@ -982,6 +1044,7 @@ def get_settings() -> dict:
         "blank_level": blank_level(),
         "blank_auto": blank_auto(),
         "deskew_auto": deskew_auto(),
+        "orient_auto": orient_auto(),
         # Scaneinstellungen gehoeren zum Geraet, nicht zum Browser:
         # auf dem Handy sollen dieselben Werte stehen wie am Rechner.
         "scan": scan_settings(),
@@ -1015,6 +1078,8 @@ def put_settings(payload: dict = Body(...)) -> dict:
         values["blank_auto"] = "1" if payload.get("blank_auto") else "0"
     if "deskew_auto" in payload:
         values["deskew_auto"] = "1" if payload.get("deskew_auto") else "0"
+    if "orient_auto" in payload:
+        values["orient_auto"] = "1" if payload.get("orient_auto") else "0"
     scan = payload.get("scan")
     if isinstance(scan, dict):
         if scan.get("source") in SCAN_SOURCES:

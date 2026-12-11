@@ -55,6 +55,10 @@ Sortierung passiert danach am Bildschirm — auf dem Desktop und auf dem Handy.
   aber weiter mit. Für bereits gescannte Stapel gibt es dieselbe Prüfung
   manuell im Drei-Punkte-Menü; die Empfindlichkeit (1–10, Standard 5) steht in
   den Einstellungen.
+- **Richtige Lage**: quer oder kopfüber eingezogene Blätter dreht abzug auf
+  Wunsch selbst (Einstellung „Ausrichtung") — erkannt an den Textzeilen, bei
+  Fotos und leeren Seiten passiert nichts. Dieselbe Prüfung gibt es pro Seite
+  im Rechtsklick-Menü.
 - **Gerade Seiten**: leicht schief eingezogene Blätter werden per Regler
   begradigt (−8° bis +8°, Vorschau mit Führungslinie). Auf Wunsch schätzt abzug
   den Winkel nach jedem Scan selbst — einschaltbar in den Einstellungen. Das
