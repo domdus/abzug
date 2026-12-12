@@ -46,6 +46,12 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Behoben
 
+- **Gedrehte Seiten wurden im PDF gestreckt.** Bei 90° und 270° tauschte der
+  PDF-Bauer zusätzlich die Seitengröße, obwohl `/Rotate` das schon übernimmt —
+  ein A4-quer-Blatt erschien dadurch in die Hochkant-Seite gequetscht. Jetzt
+  bleibt die Seitengröße die des Bildes, gedreht wird nur die Ansicht: das
+  Blatt wird gedreht, nicht verzerrt (betrifft Download, Dokument-PDF und
+  Export nach Paperless/Papra).
 - **Laufender Scan ist nach dem Neuladen sichtbar.** Bisher zeigte die Seite
   nach einem Reload oder auf einem zweiten Gerät wieder „Scannen", obwohl ein
   Lauf aktiv war. Jetzt erscheint sofort die rote Stopptaste mit der laufenden

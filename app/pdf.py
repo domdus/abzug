@@ -72,8 +72,9 @@ def build_pdf(pages: list[tuple[Path, int]]) -> bytes:
         w_pt = width * 72.0 / xdpi
         h_pt = height * 72.0 / ydpi
         rot = rotation % 360
-        if rot in (90, 270):
-            w_pt, h_pt = h_pt, w_pt
+        # MediaBox bleibt die Groesse des Bildes: /Rotate dreht die Seite fuer
+        # die Anzeige. Wer hier zusaetzlich tauscht, zeichnet das Bild in einen
+        # verkehrten Kasten und der Betrachter streckt es (A4 quer -> A4 hoch).
         head = (
             b"<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace "
             + space
