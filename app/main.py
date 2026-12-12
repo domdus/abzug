@@ -259,6 +259,15 @@ def ui_secret() -> str:
 
 
 @app.middleware("http")
+async def static_revalidate(request, call_next):
+    """Assets immer nachfragen: sonst zeigt der Browser nach einem Update altes CSS."""
+    response = await call_next(request)
+    if request.url.path.startswith("/assets/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@app.middleware("http")
 async def api_guard(request, call_next):
     key = api_key()
     path = request.url.path
@@ -526,7 +535,7 @@ def scanner_status() -> dict:
     state = scanner.state()
     dev = next((d for d in _devices() if d["id"] == _active_id()), None)
     state["device"] = dev["name"] if dev else ""
-    return {"scanner": state, "busy": _scan_state["running"]}
+    return {"scanner": state, "busy": _scan_state["running"], "session": _scan_state["session"]}
 
 
 @app.get("/api/targets")

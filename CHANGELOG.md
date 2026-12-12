@@ -46,6 +46,11 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Behoben
 
+- **Laufender Scan ist nach dem Neuladen sichtbar.** Bisher zeigte die Seite
+  nach einem Reload oder auf einem zweiten Gerät wieder „Scannen", obwohl ein
+  Lauf aktiv war. Jetzt erscheint sofort die rote Stopptaste mit der laufenden
+  Meldung; startet ein Scan auf einem anderen Gerät, während die Seite offen
+  ist, wechselt der Knopf innerhalb weniger Sekunden ebenfalls.
 - **Flachbett scannte endlos.** Ein Flachbett-Scan lief mit dem Seitenlimit des
   Einzugs (200) und nahm dieselbe Auflage immer wieder auf. Er holt jetzt genau
   eine Seite und endet.

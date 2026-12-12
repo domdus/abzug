@@ -1329,7 +1329,11 @@ async function openSession(sid, opts = {}) {
     renderSessions();
     renderPages();
     if (data.busy) {
-      setStatus("running", "Scan läuft …");
+      // Nach einem Neuladen muss der Knopf wieder die Stopptaste sein.
+      state.notify = true;
+      setScanBusy(true);
+      state.lastScanMessage = data.message || "Scan läuft …";
+      setStatus("running", state.lastScanMessage);
       startPolling(sid);
     } else if (data.status === "error") {
       const live = await api.call("/api/status").catch(() => null);
@@ -1607,7 +1611,15 @@ function setScanBusy(busy) {
     if (stopIco) stopIco.removeAttribute("hidden");
     if (label) label.textContent = "Stoppen";
     if (kbd) kbd.hidden = true;
+    // Direkt am Element: die Kaskade der Knopf-Varianten hat hier sonst
+    // Vorrang und der Knopf bliebe blau.
+    btn.style.background = "var(--color-destructive)";
+    btn.style.borderColor = "var(--color-destructive)";
+    btn.style.color = "#fff";
   } else {
+    btn.style.removeProperty("background");
+    btn.style.removeProperty("border-color");
+    btn.style.removeProperty("color");
     icon.removeAttribute("hidden");
     spin.setAttribute("hidden", "");
     if (stopIco) stopIco.setAttribute("hidden", "");
@@ -1618,6 +1630,33 @@ function setScanBusy(busy) {
   if (modeBtn) modeBtn.disabled = busy;
   $("#scan-split").classList.toggle("is-busy", busy);
   if (state.session) renderPages();
+}
+
+let foreignWatch = null;
+
+/** Ein Scan laeuft in einem anderen Vorgang: Knopf trotzdem als Stopptaste zeigen. */
+async function watchForeignScan() {
+  if (state.scanning || foreignWatch) return;
+  let st;
+  try { st = await api.call("/api/status"); } catch { return; }
+  if (!st || !st.busy || st.session === state.session?.id) return;
+  state.notify = true;
+  setScanBusy(true);
+  setStatus("running", "Scan läuft …");
+  clearInterval(foreignWatch);
+  foreignWatch = setInterval(async () => {
+    let busy = false;
+    try { busy = Boolean((await api.call("/api/status")).busy); } catch { /* egal */ }
+    if (busy) return;
+    clearInterval(foreignWatch);
+    foreignWatch = null;
+    setScanBusy(false);
+    setStatus("idle", null);
+    statusToast("done", "Scan fertig");
+    await loadSessions();
+    renderSessions();
+    loadUndoMenu();
+  }, 2000);
 }
 
 async function stopScan() {
@@ -2716,6 +2755,14 @@ $$("dialog").forEach((dlg) => {
   await loadSessions();
   const wanted = fromUrl || state.sessions[0]?.id || null;
   if (wanted) await openSession(wanted, { history: "replace" });
+  // Laeuft ein Scan in einem anderen Vorgang, muss der Knopf auch dort
+  // die Stopptaste sein (z. B. nach dem Oeffnen auf einem zweiten Geraet).
+  await watchForeignScan();
+  // Auch waehrend die Seite offen ist: startet ein Scan auf einem anderen
+  // Geraet, wird der Knopf hier ebenfalls zur Stopptaste.
+  setInterval(() => {
+    if (!state.scanning && !state.polling) watchForeignScan();
+  }, 3000);
   renderPages();
   refreshDevicePill();
 })();
