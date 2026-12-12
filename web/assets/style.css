@@ -1754,8 +1754,20 @@ dialog:not([open]) { display: none; }
   animation: spin .8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
-#btn-scan.is-busy { cursor: progress; }
-#btn-scan.is-busy kbd { opacity: .5; }
+/* Waehrend des Scans ist der Knopf die Stopptaste: dunkles Rot, Stopp-Symbol. */
+#btn-scan.is-busy {
+  cursor: pointer;
+  background: var(--color-destructive);
+  border-color: var(--color-destructive);
+  color: #fff;
+  opacity: 1;
+  filter: none;
+}
+#btn-scan.is-busy:hover { background: color-mix(in srgb, var(--color-destructive) 86%, #000); border-color: color-mix(in srgb, var(--color-destructive) 86%, #000); }
+#btn-scan.is-busy kbd { opacity: 0; }
+#btn-scan.is-busy .spinner { display: none; }
+#btn-scan.is-busy .stop-ico { display: inline-block; width: 15px; height: 15px; }
+#btn-scan .stop-ico { display: none; }
 
 /* Statuspunkt: nur der Punkt, links vom Drucker */
 .device-status { order: -1; margin: 0 8px 0 0; padding: 0; border: 0; }
@@ -1874,6 +1886,14 @@ dialog:not([open]) { display: none; }
 #scan-split.is-busy #btn-scan .spinner {
   border-color: rgb(255 255 255 / .35);
   border-top-color: #fff;
+}
+/* Der Knopf ist im Lauf die Stopptaste: eigenes Rot, auch gegen die
+   allgemeine is-busy-Regel darueber. */
+#scan-split.is-busy #btn-scan.is-busy,
+#scan-split.is-busy #btn-scan.is-busy:hover {
+  background: var(--color-destructive);
+  border-color: var(--color-destructive);
+  color: #fff;
 }
 
 /* Animation der Schleifen nicht von der Bewegungs-Einstellung abschalten */

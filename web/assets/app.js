@@ -1383,6 +1383,15 @@ function startPolling(sid) {
         stopPolling();
         refreshDevicePill();
         setScanBusy(false);
+        const aborted = /^Abgebrochen/i.test(data.message || "");
+        if (aborted) {
+          state.aborting = false;
+          setStatus("idle", null);
+          statusToast("info", data.message || "Scan abgebrochen");
+          loadSessions();
+          loadUndoMenu();
+          return;
+        }
         if (data.status === "error") {
           setStatus("error", null);
           statusToast("error", data.message || "Scan fehlgeschlagen", true);
@@ -1401,13 +1410,17 @@ function startPolling(sid) {
       }
     } catch (err) {
       stopPolling();
+      const wasStopped = state.aborting === true;
       setScanBusy(false);
+      state.aborting = false;
       if (/nicht gefunden|not found/i.test(err?.message || "")) {
-        // Der Lauf hat keine Seite erwischt; der leere Vorgang wurde verworfen.
+        // Der Lauf hat keine Seite erwischt (oder wurde abgebrochen und der
+        // leere Vorgang verworfen).
         state.session = null;
+        setUrlSession(null, "replace");
         renderPages();
         setStatus("idle", null);
-        statusToast("info", "Kein Papier im Einzug");
+        statusToast("info", wasStopped ? "Scan abgebrochen" : "Kein Papier im Einzug");
         loadSessions();
         return;
       }
@@ -1419,6 +1432,7 @@ function startPolling(sid) {
 /* ------------------------------------------------------------------ Scan starten */
 $("#scan-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
+  if (state.scanning) { stopScan(); return; }
   if (!state.activeDevice) {
     toast("Zuerst einen Scanner auswählen", "info", 6000);
     openDeviceDialog();
@@ -1580,20 +1594,44 @@ function setScanBusy(busy) {
   state.scanning = busy;
   const btn = $("#btn-scan");
   btn.classList.toggle("is-busy", busy);
-  btn.disabled = busy;
+  // Im Lauf bleibt der Knopf bedienbar: er wird zur Stopptaste.
+  btn.disabled = false;
   const icon = btn.querySelector(".scan-ico");
   const spin = btn.querySelector(".spinner");
+  const stopIco = btn.querySelector(".stop-ico");
+  const label = btn.querySelector(".scan-label");
+  const kbd = $("#scan-kbd");
   if (busy) {
     icon.setAttribute("hidden", "");
-    spin.removeAttribute("hidden");
+    spin.setAttribute("hidden", "");
+    if (stopIco) stopIco.removeAttribute("hidden");
+    if (label) label.textContent = "Stoppen";
+    if (kbd) kbd.hidden = true;
   } else {
     icon.removeAttribute("hidden");
     spin.setAttribute("hidden", "");
+    if (stopIco) stopIco.setAttribute("hidden", "");
+    if (label) label.textContent = state.scanMode === "append" ? "Anhängen" : "Scannen";
+    if (kbd) kbd.hidden = false;
   }
   const modeBtn = $("#btn-scan-mode");
   if (modeBtn) modeBtn.disabled = busy;
   $("#scan-split").classList.toggle("is-busy", busy);
   if (state.session) renderPages();
+}
+
+async function stopScan() {
+  const btn = $("#btn-scan");
+  btn.disabled = true;
+  state.aborting = true;
+  try {
+    await api.call("/api/scan/stop", { method: "POST" });
+    statusToast("info", "Scan wird abgebrochen …");
+  } catch (err) {
+    toast(`Abbruch fehlgeschlagen: ${err.message}`, "error");
+  } finally {
+    btn.disabled = false;
+  }
 }
 
 /* ------------------------------------------------------------------ Geräte */

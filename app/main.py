@@ -42,6 +42,8 @@ WEB_DIR = Path(__file__).parent.parent / "web"
 
 store = Store(DATA_DIR / "abzug.db", DATA_DIR / "sessions")
 exporters.configure(store.all_settings())
+# Ein Neustart beendet jeden Lauf: alte "running"-Vorgaenge sind Geschichte.
+store.fail_running_sessions("Abgebrochen (Neustart)")
 app = FastAPI(
     title="abzug",
     version="1.2.0",
@@ -274,7 +276,7 @@ async def api_guard(request, call_next):
 
 
 _scan_lock = threading.Lock()
-_scan_state = {"running": False, "session": None}
+_scan_state = {"running": False, "session": None, "handle": None, "stop": None}
 
 
 # --------------------------------------------------------------------------
@@ -291,7 +293,15 @@ def _device_arg() -> str | None:
     return scanner.resolve_sane_id(dev["name"]) or None
 
 
-def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int) -> None:
+def _run_scan(
+    sid: str,
+    source: str,
+    resolution: int,
+    mode: str,
+    max_pages: int,
+    stop: threading.Event | None = None,
+    handle: dict | None = None,
+) -> None:
     def progress(msg: str) -> None:
         tech_log(msg)
         plain = plain_status(msg)
@@ -337,12 +347,26 @@ def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int)
             device=_device_arg(),
             on_page=on_page,
             log=progress,
+            stop=stop,
+            handle=handle,
         )
     except Exception as exc:  # noqa: BLE001 - surfaced to the UI
         store.set_session(sid, "error", f"{type(exc).__name__}: {exc}")
         shutil.rmtree(run_dir, ignore_errors=True)
     else:
         total = before + result["pages"]
+        if (stop is not None and stop.is_set()) or result.get("aborted"):
+            tech_log(f"Scan abgebrochen: {total} Seite(n) behalten")
+            has = len((store.get_session(sid) or {}).get("pages") or [])
+            if has:
+                store.set_session(sid, "done", f"Abgebrochen – {has} Seite" + ("n" if has != 1 else ""))
+            else:
+                store.set_session(sid, "done", "Abgebrochen")
+                store.delete_session_soft(sid)
+            shutil.rmtree(run_dir, ignore_errors=True)
+            with _scan_lock:
+                _scan_state.update({"running": False, "session": None, "handle": None, "stop": None})
+            return
         tech_log(f"Scan beendet: {result['pages']} Seite(n) in diesem Lauf, {total} gesamt")
         if total and orient_auto():
             store.set_session(sid, "running", "Ausrichtung wird geprüft")
@@ -373,8 +397,7 @@ def _run_scan(sid: str, source: str, resolution: int, mode: str, max_pages: int)
         shutil.rmtree(run_dir, ignore_errors=True)
     finally:
         with _scan_lock:
-            _scan_state["running"] = False
-            _scan_state["session"] = None
+            _scan_state.update({"running": False, "session": None, "handle": None, "stop": None})
 
 
 # --------------------------------------------------------------------------
@@ -546,11 +569,32 @@ def start_scan(payload: dict = Body(...)) -> dict:
             store.set_session(sid, "running", None)
         else:
             sid = store.create_session(source, resolution, mode)
-        _scan_state = {"running": True, "session": sid}
+        stop_event = threading.Event()
+        handle: dict = {}
+        _scan_state = {"running": True, "session": sid, "handle": handle, "stop": stop_event}
     threading.Thread(
-        target=_run_scan, args=(sid, source, resolution, mode, max_pages), daemon=True
+        target=_run_scan,
+        args=(sid, source, resolution, mode, max_pages, stop_event, handle),
+        daemon=True,
     ).start()
     return {"session": sid}
+
+
+@app.post("/api/scan/stop")
+def stop_scan() -> dict:
+    """Laufenden Scanvorgang abbrechen; gescannte Seiten bleiben erhalten."""
+    with _scan_lock:
+        if not _scan_state["running"]:
+            return {"stopped": False, "reason": "kein Lauf aktiv"}
+        stop = _scan_state.get("stop")
+        handle = _scan_state.get("handle") or {}
+    if stop is not None:
+        stop.set()
+    proc = handle.get("proc")
+    if proc is not None and proc.poll() is None:
+        scanner._kill(proc)
+    tech_log("Scan vom Benutzer abgebrochen")
+    return {"stopped": True}
 
 
 @app.get("/api/sessions")

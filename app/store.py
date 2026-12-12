@@ -289,6 +289,15 @@ class Store:
         with self._lock, self._conn() as con:
             con.execute(f"UPDATE pages SET deleted=0 WHERE id IN ({marks})", ids)
 
+    def fail_running_sessions(self, message: str) -> int:
+        """Nach einem Neustart haengt kein Vorgang mehr im Zustand "running"."""
+        with self._lock, self._conn() as con:
+            cur = con.execute(
+                "UPDATE sessions SET status='error', message=? WHERE status='running'",
+                (message,),
+            )
+            return cur.rowcount
+
     def delete_session_soft(self, sid: str) -> None:
         with self._lock, self._conn() as con:
             con.execute("UPDATE sessions SET deleted=1 WHERE id=?", (sid,))

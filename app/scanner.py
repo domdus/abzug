@@ -27,6 +27,10 @@ import urllib.request
 from pathlib import Path
 from typing import Callable
 
+class ScanAborted(Exception):
+    """Der Benutzer hat den Scan abgebrochen."""
+
+
 SOURCES = {
     "flatbed": "Flatbed",
     "adf": "ADF",
@@ -218,7 +222,7 @@ def clear_stale_jobs() -> int:
     return removed
 
 
-def _dummy_flatbed_scan(device: str) -> None:
+def _dummy_flatbed_scan(device: str, stop: threading.Event | None = None) -> None:
     """One tiny flatbed scan: initialises the scanner so the ADF state is correct."""
     cmd = [
         scanimage(),
@@ -231,18 +235,34 @@ def _dummy_flatbed_scan(device: str) -> None:
         "-y", "10",
         "-o", "/dev/null",
     ]
-    try:
-        subprocess.run(cmd, capture_output=True, timeout=60)
-    except (subprocess.SubprocessError, OSError):
-        pass
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            start_new_session=True)
+    # Auch dieses Vorab-Bild muss sich abbrechen lassen: es dauert ~15 s.
+    for _ in range(600):
+        if proc.poll() is not None:
+            return
+        if stop is not None and stop.is_set():
+            _kill(proc)
+            raise ScanAborted
+        time.sleep(0.1)
+    _kill(proc)
 
 
-def ensure_ready(device: str, source: str, log: Callable[[str], None] | None = None) -> None:
+def ensure_ready(
+    device: str,
+    source: str,
+    log: Callable[[str], None] | None = None,
+    stop: threading.Event | None = None,
+) -> None:
     """Block until the device answers, and prime the ADF if needed."""
 
     def say(msg: str) -> None:
         if log:
             log(msg)
+
+    def check() -> None:
+        if stop is not None and stop.is_set():
+            raise ScanAborted
 
     info = state()
     if not info["reachable"]:
@@ -250,6 +270,7 @@ def ensure_ready(device: str, source: str, log: Callable[[str], None] | None = N
         if wake_on_lan():
             say("Magic Packet gesendet")
         for _ in range(12):  # up to ~60 s
+            check()
             time.sleep(5)
             info = state()
             if info["reachable"]:
@@ -263,6 +284,7 @@ def ensure_ready(device: str, source: str, log: Callable[[str], None] | None = N
     # A printer that just aborted a job stays "Processing" for a while and
     # answers the next open with "Error during device I/O". Wait it out.
     for _ in range(15):
+        check()
         info = state()
         if info.get("state") in ("Idle", None):
             break
@@ -270,9 +292,13 @@ def ensure_ready(device: str, source: str, log: Callable[[str], None] | None = N
         time.sleep(2.0)
     # "Idle" heisst bei diesem Geraet nicht, dass die Engine schon bereit ist:
     # ein direkt folgender Auftrag wird sonst mit "Error during device I/O"
-    # abgewiesen. Kurz sacken lassen.
-    time.sleep(3.0)
+    # abgewiesen. Kurz sacken lassen - in kleinen Schritten, damit ein Abbruch
+    # sofort greift.
+    for _ in range(30):
+        check()
+        time.sleep(0.1)
     clear_stale_jobs()
+    check()
 
     if source != "flatbed":
         # The ET-3950 keeps a stale ADF sensor state after being woken over the
@@ -280,11 +306,12 @@ def ensure_ready(device: str, source: str, log: Callable[[str], None] | None = N
         # is loaded, and then hands out a single page. A minimal flatbed pass
         # initialises the scanner and corrects the state.
         for _ in range(3):
+            check()
             info = state()
             if info.get("adf") == "ScannerAdfLoaded":
                 break
             say("Einzug meldet leer - Scanner wird initialisiert")
-            _dummy_flatbed_scan(device)
+            _dummy_flatbed_scan(device, stop)
             time.sleep(2.0)
         info = state()
         if info.get("adf") != "ScannerAdfLoaded":
@@ -299,6 +326,23 @@ def ensure_ready(device: str, source: str, log: Callable[[str], None] | None = N
 # --------------------------------------------------------------------------
 # scan
 # --------------------------------------------------------------------------
+def _kill(proc: subprocess.Popen) -> None:
+    """Scanvorgang beenden: erst freundlich, dann bestimmt."""
+    try:
+        os.killpg(os.getpgid(proc.pid), 15)
+    except (ProcessLookupError, PermissionError):
+        proc.terminate()
+    try:
+        proc.wait(timeout=5)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        os.killpg(os.getpgid(proc.pid), 9)
+    except (ProcessLookupError, PermissionError):
+        proc.kill()
+
+
 def _scan_once(
     target_dir: Path,
     source: str,
@@ -308,6 +352,7 @@ def _scan_once(
     dev: str,
     on_page: Callable[[Path], None] | None,
     stop: threading.Event | None,
+    handle: dict | None = None,
 ) -> dict:
     cmd = [
         scanimage(),
@@ -326,8 +371,22 @@ def _scan_once(
 
     seen: set[str] = set()
     proc = subprocess.Popen(
-        cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, bufsize=1
+        cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, bufsize=1,
+        start_new_session=True,
     )
+    if handle is not None:
+        handle["proc"] = proc
+    if stop is not None:
+        # Nicht auf die naechste stderr-Zeile warten: beim Flachbett schweigt
+        # scanimage minutenlang, ein Abbruch muss sofort greifen.
+        def watch() -> None:
+            while proc.poll() is None:
+                if stop.is_set():
+                    _kill(proc)
+                    return
+                time.sleep(0.25)
+
+        threading.Thread(target=watch, daemon=True).start()
 
     def report_new() -> None:
         for path in sorted(target_dir.glob("p-*.jpg")):
@@ -348,7 +407,7 @@ def _scan_once(
         if _line_re.search(line):
             report_new()
         if stop is not None and stop.is_set():
-            proc.terminate()
+            _kill(proc)
             break
     proc.wait(timeout=180)
     report_new()
@@ -387,6 +446,7 @@ def scan(
     stop: threading.Event | None = None,
     log: Callable[[str], None] | None = None,
     attempts: int = 5,
+    handle: dict | None = None,
 ) -> dict:
     """Run one scan job, waking and re-trying when nothing came through.
 
@@ -397,14 +457,26 @@ def scan(
     if dev.startswith("escl:") and log:
         log("Warnung: escl-Backend liefert nur eine Seite – airscan wird empfohlen")
 
+    # Flachbett: eine Seite, ein Versuch. Ohne Blattwechsel wuerde scanimage
+    # sonst dieselbe Seite immer wieder aufnehmen.
+    if source == "flatbed":
+        max_pages = 1
+        attempts = 1
+
     last: dict = {"pages": 0}
     for attempt in range(1, attempts + 1):
-        if attempt == 1:
-            ensure_ready(dev, source, log)
-        elif log:
-            log(f"Versuch {attempt}: Scanner erneut aufwecken")
+        if stop is not None and stop.is_set():
+            break
+        try:
+            if attempt == 1:
+                ensure_ready(dev, source, log, stop)
+            elif log:
+                log(f"Versuch {attempt}: Scanner erneut aufwecken")
+        except ScanAborted:
+            return {"device": dev, "pages": 0, "aborted": True, "returncode": None,
+                    "error": None, "empty_feeder": False, "log": ""}
 
-        last = _scan_once(target_dir, source, resolution, mode, max_pages, dev, on_page, stop)
+        last = _scan_once(target_dir, source, resolution, mode, max_pages, dev, on_page, stop, handle)
         if last["pages"] > 0:
             last["attempts"] = attempt
             return last

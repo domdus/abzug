@@ -8,6 +8,9 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Neu
 
+- **Scan abbrechen.** Während eines Laufs wird der Scan-Knopf zur roten
+  Stopptaste (Stopp-Symbol, Beschriftung „Stoppen", auch am Handy). Ein Druck
+  beendet den Vorgang; bereits gescannte Seiten bleiben erhalten.
 - **Automatische Ausrichtung.** Ein Blatt, das quer oder auf dem Kopf
   eingezogen wurde, wird nach dem Scan gedreht — einschaltbar in den
   Einstellungen (Standard aus). Erkannt wird über die Textzeilen; Fotos,
@@ -43,6 +46,11 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Behoben
 
+- **Flachbett scannte endlos.** Ein Flachbett-Scan lief mit dem Seitenlimit des
+  Einzugs (200) und nahm dieselbe Auflage immer wieder auf. Er holt jetzt genau
+  eine Seite und endet.
+- **Kein hängendes „läuft" nach einem Neustart.** Vorgänge, die beim Beenden
+  des Dienstes noch liefen, werden als abgebrochen markiert.
 - **Seitenwerkzeuge am Handy sichtbar.** Drehen, Begradigen und Löschen unter
   den Seiten waren bei kleinen Vorschauen ausgeblendet und sonst nur bei
   Mausberührung sichtbar — am Handy also unsichtbar, aber antippbar. Jetzt

@@ -55,6 +55,8 @@ Sortierung passiert danach am Bildschirm — auf dem Desktop und auf dem Handy.
   aber weiter mit. Für bereits gescannte Stapel gibt es dieselbe Prüfung
   manuell im Drei-Punkte-Menü; die Empfindlichkeit (1–10, Standard 5) steht in
   den Einstellungen.
+- **Abbrechbar**: während des Scans wird der Knopf zur roten Stopptaste —
+  ein Druck beendet den Lauf, gescannte Seiten bleiben.
 - **Richtige Lage**: quer oder kopfüber eingezogene Blätter dreht abzug auf
   Wunsch selbst (Einstellung „Ausrichtung") — erkannt an den Textzeilen, bei
   Fotos und leeren Seiten passiert nichts. Dieselbe Prüfung gibt es pro Seite
