@@ -33,6 +33,7 @@
     "Nicht gelöscht: {msg}": "Not deleted: {msg}",
     "Schlüssel hinterlegt": "Key stored",
     "kein Schlüssel": "no key",
+    "wird nicht angezeigt": "not shown",
     "API-Dokumentation": "API documentation",
     "Technisches Protokoll": "Technical log",
     "Der Schlüssel wird nur dieses eine Mal angezeigt.": "The key is shown only this once.",
@@ -338,6 +339,7 @@
 
   /* ------------------------------------------------------------------ Italienisch */
   S.it = {
+    "wird nicht angezeigt": "non mostrato",
     "Leere Seite stilllegen": "Disattiva la pagina vuota",
     "Leere Seite wieder verwenden": "Riattiva la pagina vuota",
     "Seite stillgelegt": "Pagina disattivata",
@@ -640,6 +642,7 @@
 
   /* ------------------------------------------------------------------ Spanisch */
   S.es = {
+    "wird nicht angezeigt": "no se muestra",
     "Leere Seite stilllegen": "Desactivar la página vacía",
     "Leere Seite wieder verwenden": "Volver a usar la página vacía",
     "Seite stillgelegt": "Página desactivada",
@@ -942,6 +945,7 @@
 
   /* ------------------------------------------------------------------ Französisch */
   S.fr = {
+    "wird nicht angezeigt": "non affiché",
     "Leere Seite stilllegen": "Désactiver la page vide",
     "Leere Seite wieder verwenden": "Réutiliser la page vide",
     "Seite stillgelegt": "Page désactivée",

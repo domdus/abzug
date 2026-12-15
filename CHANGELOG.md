@@ -46,6 +46,13 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Behoben
 
+- **Die Auflösung wurde im Scan-Bereich abgeschnitten.** „300 dpi · Standard"
+  stand als „300 dpi · Stan…" da, weil sich Auflösung und Farbe die Zeile
+  hälftig teilten. Die Auflösung bekommt jetzt die breitere Spalte, „Farbe"
+  braucht kaum Platz.
+- **Der Platzhalter im Token-Feld blieb deutsch.** „wird nicht angezeigt" stand
+  auch in der englischen, italienischen, spanischen und französischen
+  Oberfläche im Eingabefeld; jetzt ist er übersetzt.
 - **Gedrehte Seiten wurden im PDF gestreckt.** Bei 90° und 270° tauschte der
   PDF-Bauer zusätzlich die Seitengröße, obwohl `/Rotate` das schon übernimmt —
   ein A4-quer-Blatt erschien dadurch in die Hochkant-Seite gequetscht. Jetzt

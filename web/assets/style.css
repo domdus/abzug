@@ -161,6 +161,9 @@ kbd {
 .stack { display: flex; flex-direction: column; gap: 24px; }
 .field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* Auflösung traegt den laengsten Wert ("300 dpi · Standard"), Farbe braucht kaum Platz:
+   ungleiche Spalten, damit das Label nicht mit "…" abgeschnitten wird. */
+.scan-fields .field-row { grid-template-columns: 1.35fr 1fr; }
 .label {
   font-size: 11px;
   font-weight: 600;
