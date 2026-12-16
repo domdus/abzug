@@ -6,7 +6,7 @@ or Papra directly.
 
 **English** · [Deutsch](README.de.md)
 
-![abzug on the desktop](docs/screenshot-desktop.png)
+![abzug teaser](docs/teaser.gif)
 
 ## The problem
 
@@ -29,6 +29,8 @@ afterwards in the browser instead of scanning again**:
 
 The difference to classic scan tools: the scanner runs exactly once, and the
 sorting happens afterwards on screen, on the desktop and on the phone.
+
+![abzug on the desktop](docs/screenshot-desktop.png)
 
 | Phone | Menu |
 |---|---|

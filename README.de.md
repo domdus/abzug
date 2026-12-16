@@ -6,7 +6,7 @@ Paperless-ngx oder Papra ablegt.
 
 [English](README.md) · **Deutsch**
 
-![abzug am Desktop](docs/screenshot-desktop.png)
+![abzug Teaser](docs/teaser.gif)
 
 ## Das Problem
 
@@ -29,6 +29,8 @@ Browser **aufteilen, statt sie neu zu scannen**:
 
 Der Unterschied zu klassischen Scan-Tools: der Scanner läuft genau einmal, die
 Sortierung passiert danach am Bildschirm — auf dem Desktop und auf dem Handy.
+
+![abzug am Desktop](docs/screenshot-desktop.png)
 
 | Handy | Menü |
 |---|---|
