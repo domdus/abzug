@@ -8,7 +8,8 @@ CONF=/etc/abzug
 SRC=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
 apt-get install -y -qq python3-fastapi python3-uvicorn python3-pydantic \
-  python3-pil sane-utils sane-airscan curl ca-certificates >/dev/null
+  python3-pil sane-utils sane-airscan curl ca-certificates \
+  tesseract-ocr tesseract-ocr-osd >/dev/null
 
 id -u abzug >/dev/null 2>&1 || useradd --system --home "$DATA" --shell /usr/sbin/nologin abzug
 

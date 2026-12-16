@@ -1,111 +1,141 @@
 """Erkennt, ob ein Scan quer oder auf dem Kopf liegt.
 
 Die Schieflage (wenige Grad) macht ``deskew``; hier geht es nur um die vier
-Hauptrichtungen. Grundlage sind die Textzeilen: bei aufrechtem Text liegen sie
-waagerecht, dicht beieinander und unten abgeschlossen (Grundlinie). Für jede
-der vier moeglichen Lagen wird geprueft, wie gut das passt - passt keine
-eindeutig, bleibt die Seite wie sie ist (Foto, Grafik, leere Seite).
+Hauptrichtungen 0/90/180/270.
+
+Zwei Schritte, weil kein Verfahren allein sicher ist:
+
+1. **Laengs oder quer** - verglichen werden die Helligkeitsschwankungen
+   zeilenweise und spaltenweise. Waagerechte Textzeilen ergeben ein starkes
+   Zeilenprofil, senkrechte ein starkes Spaltenprofil. Das bleibt auch bei
+   Tabellen und Formularen stabil, wo die fruehrere Grundlinien-Heuristik
+   falsch lag.
+2. **Richtig oder kopfstehend** - dafuer entscheidet Tesseract-OSD (rein
+   geometrisch, ohne Text zu erkennen). Es liefert eine Drehung und eine
+   Vertrauenszahl; nur bei klarer Ansage wird gedreht.
+
+Ist keine sichere Aussage moeglich (Foto, Grafik, fast leere Seite), bleibt
+die Seite, wie sie ist: ``detect`` gibt dann ``None`` zurueck.
 """
 
 from __future__ import annotations
 
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
 from PIL import Image
 
 RESAMPLING = getattr(Image, "Resampling", Image)
 
-MIN_INK = 0.002      # darunter ist nichts zu erkennen
-MIN_BANDS = 5        # weniger Zeilen ist kein Text
-MIN_MARGIN = 0.04    # so deutlich muss die Grundlinie sitzen
-MIN_LEAD = 0.02      # so weit muss die beste Lage vor der zweitbesten liegen
+MIN_INK = 0.002        # darunter ist nichts zu erkennen
+MIN_RATIO = 1.5        # so eindeutig muss eine Richtung vorne liegen
+GOOD_CONF = 55.0       # so sicher liest aufrechter Text
+FLIP_RATIO = 1.5       # so viel besser muss die kopfstehende Lage lesen
 
 
 def _small(path: Path) -> Image.Image:
     with Image.open(path) as raw:
         img = raw.convert("L")
-    factor = 700 / max(img.size)
+    factor = 900 / max(img.size)
     if factor < 1:
         img = img.resize((max(1, int(img.width * factor)), max(1, int(img.height * factor))), RESAMPLING.BILINEAR)
-    return img.point(lambda v: 255 if v < 190 else 0)  # Tinte = weiss
+    return img
 
 
-def _row_profile(img: Image.Image) -> list[int]:
+def _profile_variance(img: Image.Image) -> float:
+    """Streuung der Zeilenmittel: hoch, wenn Textzeilen waagerecht liegen."""
     w, h = img.size
     data = img.tobytes()
-    return [data[y * w:(y + 1) * w].count(255) for y in range(h)]
+    prof = []
+    for y in range(h):
+        row = data[y * w:(y + 1) * w]
+        prof.append(sum(row) / w)
+    mean = sum(prof) / len(prof)
+    return sum((v - mean) ** 2 for v in prof) / len(prof)
 
 
-def _bands(profile: list[int], share: float = 0.12) -> list[tuple[int, int]]:
-    peak = max(profile) or 1
-    th = peak * share
-    out: list[tuple[int, int]] = []
-    start = None
-    for y, v in enumerate(profile):
-        if v > th and start is None:
-            start = y
-        elif v <= th and start is not None:
-            if y - start >= 5:
-                out.append((start, y))
-            start = None
-    if start is not None and len(profile) - start >= 5:
-        out.append((start, len(profile)))
-    return out
+def _axis(img: Image.Image) -> int | None:
+    """0 = Text laeuft waagerecht, 90 = muss um 90 Grad (im Uhrzeigersinn) gedreht werden."""
+    rows = _profile_variance(img)
+    cols = _profile_variance(img.transpose(Image.Transpose.ROTATE_90))
+    if rows >= cols * MIN_RATIO:
+        return 0
+    if cols >= rows * MIN_RATIO:
+        return 90
+    return None
 
 
-def _line_score(profile: list[int]) -> tuple[float, int]:
-    """Wie stark ist die Unterkante jeder Zeile gegenueber der Oberkante?
+def _ocr_confidence(source: Path, axis: int, flip: bool) -> float | None:
+    """Mittlere Wort-Sicherheit von Tesseract fuer diese Lage (0..100).
 
-    Aufrechter Text endet unten hart an der Grundlinie, oben laufen die
-    Buchstaben unterschiedlich hoch aus. Der Wert ist deshalb negativ
-    (oben schwaecher als unten), bei kopfstehendem Text positiv.
+    Texterkennung ist ein weit stabileres Mass fuer "richtig oder kopfstehend"
+    als die reine Lagemessung: aufrechter Text erreicht 70-90, kopfstehender
+    etwa 30. Sie wird nur zum Vergleichen benutzt, nicht gespeichert.
     """
-    bands = _bands(profile)
-    if not bands:
-        return 0.0, 0
-    total = 0.0
-    used = 0
-    for a, b in bands:
-        seg = profile[a:b]
-        n = len(seg)
-        if n < 6:
+    exe = shutil.which("tesseract")
+    if not exe:
+        return None
+    with tempfile.NamedTemporaryFile(suffix=".jpg", dir="/tmp", delete=False) as tmp:
+        path = Path(tmp.name)
+    try:
+        with Image.open(source) as raw:
+            copy = raw.convert("RGB")
+        turn = axis + (180 if flip else 0)
+        if turn:
+            copy = copy.rotate(-turn, expand=True, fillcolor=(255, 255, 255))
+        factor = 1200 / max(copy.size)
+        if factor < 1:
+            copy = copy.resize((int(copy.width * factor), int(copy.height * factor)), RESAMPLING.BILINEAR)
+        copy.save(path, "JPEG", quality=85)
+        res = subprocess.run(
+            [exe, str(path), "-", "-l", "eng", "--psm", "3", "tsv"],
+            capture_output=True, text=True, timeout=120,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    finally:
+        path.unlink(missing_ok=True)
+    values = []
+    for line in (res.stdout or "").splitlines()[1:]:
+        parts = line.split("\t")
+        if len(parts) < 12:
             continue
-        k = max(2, n // 5)
-        top = sum(seg[:k]) / k
-        bottom = sum(seg[-k:]) / k
-        middle = sum(seg[k:n - k]) / max(1, n - 2 * k)
-        if middle < 1:
+        try:
+            conf = float(parts[10])
+        except ValueError:
             continue
-        total += (top - bottom) / middle
-        used += 1
-    if not used:
-        return 0.0, len(bands)
-    return total / used, len(bands)
+        if conf >= 0 and parts[11].strip():
+            values.append(conf)
+    if not values:
+        return 0.0
+    return sum(values) / len(values)
 
 
-def detect(path: Path) -> int:
-    """Gradzahl (0, 90, 180, 270), um die die Seite im Uhrzeigersinn gedreht wird."""
+def detect(path: Path) -> int | None:
+    """Gradzahl (0/90/180/270), um die die Seite im Uhrzeigersinn gedreht wird.
+
+    ``None`` heisst: keine sichere Aussage, Seite unveraendert lassen.
+    """
     img = _small(path)
-    hist = img.histogram()
-    ink = hist[255] / max(1, img.width * img.height)
+    ink = img.point(lambda v: 255 if v < 190 else 0).histogram()[255] / max(1, img.width * img.height)
     if ink < MIN_INK:
-        return 0
+        return None
 
-    results: list[tuple[float, int, int]] = []
-    for angle in (0, 90, 180, 270):
-        # So sähe die Seite aus, wenn sie um `angle` im Uhrzeigersinn gedreht würde.
-        upright = img.rotate(-angle, expand=True, fillcolor=0)
-        score, bands = _line_score(_row_profile(upright))
-        results.append((score, bands, angle))
+    axis = _axis(img)
+    if axis is None:
+        return None
 
-    # Quer liegende Kandidaten haben kaum Zeilenbaender und liefern deshalb
-    # absurde Werte - sie dürfen nicht gewinnen.
-    usable = sorted(r for r in results if r[1] >= MIN_BANDS)
-    if not usable:
-        return 0
-    best_score, _bands, best_angle = usable[0]
-    if best_score > -MIN_MARGIN:
-        return 0
-    if len(usable) > 1 and usable[1][0] - best_score < MIN_LEAD:
-        return 0
-    return best_angle
+    upright = _ocr_confidence(path, axis, False)
+    if upright is None:
+        return None
+    if upright >= GOOD_CONF:
+        return axis
+    flipped = _ocr_confidence(path, axis, True)
+    if flipped is None:
+        return None
+    # Nur kippen, wenn die andere Lage deutlich besser liest.
+    if flipped >= GOOD_CONF and flipped >= upright * FLIP_RATIO:
+        return (axis + 180) % 360
+    return None

@@ -48,6 +48,19 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Behoben
 
+- **Automatische Ausrichtung drehte Seiten falsch.** Die bisherige Schätzung
+  („wo sitzt die Grundlinie einer Zeile") lag bei dichten Listen und
+  Formularen daneben — fünf Seiten eines Vorgangs wurden ohne Anlass gedreht.
+  Neu: die Richtung (längs/quer) kommt aus dem Zeilen- gegen Spaltenprofil,
+  „richtig oder kopfstehend" aus einem Texterkennungs-Vergleich beider Lagen
+  (Tesseract; aufrecht liest 75–85, kopfstehend 25–30). Ist der Unterschied
+  nicht deutlich, bleibt die Seite unverändert. Geprüft an 104 Lagen
+  (26 Seiten × 4 Drehungen): 91 richtig, 13 ohne Entscheidung, 0 falsch.
+- **Bilder nach einem Scan nicht ladbar.** Die begradigten Fassungen wurden
+  erst beim ersten Abruf gerechnet (rund 1 s je Seite, ein Vorgang nach dem
+  anderen) — fiel in diese Zeit ein Neustart, blieben die Kacheln leer. Sie
+  werden jetzt beim Scan vorbereitet, bei einem Fehler wird das Originalbild
+  geliefert, und der Browser versucht es zweimal erneut.
 - **Die Auflösung wurde im Scan-Bereich abgeschnitten.** „300 dpi · Standard"
   stand als „300 dpi · Stan…" da, weil sich Auflösung und Farbe die Zeile
   hälftig teilten. Die Auflösung bekommt jetzt die breitere Spalte, „Farbe"

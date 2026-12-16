@@ -619,6 +619,18 @@ function skeletonPage(number) {
   return el;
 }
 
+// Bild nicht ladbar (z. B. Neustart waehrend des Ladens): kurz spaeter
+// noch zweimal mit frischer Adresse versuchen, dann erst aufgeben.
+document.addEventListener("error", (ev) => {
+  const img = ev.target;
+  if (!(img instanceof HTMLImageElement) || !img.dataset.retry) return;
+  const tries = Number(img.dataset.retry || 0);
+  if (tries >= 2) return;
+  img.dataset.retry = String(tries + 1);
+  const base = img.src.split("&r=")[0];
+  setTimeout(() => { img.src = `${base}&r=${tries + 1}`; }, 1200 * (tries + 1));
+}, true);
+
 function pageUrl(pid) {
   const page = state.pages.find((p) => p.id === pid);
   // Der Winkel steckt im Dateinamen des Servers, der Browser braucht einen
@@ -682,6 +694,7 @@ function renderPages() {
     el.innerHTML = `
       <div class="page-thumb">
         <img src="${pageUrl(page.id)}" alt="Seite ${index + 1}" loading="lazy"
+             data-retry="0"
              style="transform: rotate(${page.rotation}deg)">
       </div>
       <div class="page-foot">

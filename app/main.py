@@ -142,25 +142,37 @@ def auto_orient_page(pid: int) -> int:
     if not path.exists():
         return 0
     delta = orient.detect(path)
-    if not delta:
+    if delta is None:
+        # Keine sichere Aussage (Foto, Grafik, wenig Text): nicht anfassen.
         tech_log(f"Ausrichtung Seite {pid}: keine sichere Lage erkannt")
+        return 0
+    current = int(page.get("rotation") or 0) % 360
+    if delta == current:
         return 0
     # Der Winkel gilt fuer die Rohdatei, nicht fuer die schon gedrehte Anzeige:
     # eine Rueckseite mit rotation=180 wird erkannt und bleibt bei 180.
     store.update_page(pid, rotation=delta)
-    tech_log(f"Ausrichtung Seite {pid}: {delta}° (vorher {page.get('rotation')}°)")
-    return delta
+    tech_log(f"Ausrichtung Seite {pid}: {delta}° (vorher {current}°)")
+    return delta if delta else 0
 
 
 def detect_session_orient(sid: str) -> list[tuple[int, int]]:
+    """Alle Seiten eines Vorgangs ausrichten.
+
+    Die Texterkennung braucht rund fuenf Sekunden je Seite - deshalb laufen
+    drei Seiten gleichzeitig; die Reihenfolge der Ergebnisse bleibt egal.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
     sess = store.get_session(sid)
     if not sess:
         return []
-    out = []
-    for page in sess["pages"]:
-        delta = auto_orient_page(page["id"])
-        if delta:
-            out.append((page["id"], delta))
+    ids = [page["id"] for page in sess["pages"]]
+    out: list[tuple[int, int]] = []
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for pid, delta in zip(ids, pool.map(auto_orient_page, ids)):
+            if delta:
+                out.append((pid, delta))
     return out
 
 
@@ -177,6 +189,12 @@ def set_page_skew(pid: int, angle: float) -> dict:
         angle = 0.0
     deskew.clear_cache(page_path(page))
     store.update_page(pid, skew=angle)
+    # Sofort vorrechnen, damit die Seite beim naechsten Aufruf ohne Wartezeit kommt.
+    if abs(angle) >= 0.05:
+        try:
+            deskew.apply(page_path(page), angle)
+        except Exception as exc:  # noqa: BLE001 - Anzeige rechnet sonst selbst nach
+            tech_log(f"Begradigung Seite {pid} nicht vorberechnet: {exc}")
     return {"id": pid, "skew": angle}
 
 
@@ -846,7 +864,11 @@ def page_image(sid: str, pid: int) -> FileResponse:
     path = store.session_dir(sid) / page["file"]
     if not path.exists():
         raise HTTPException(404, "Datei fehlt")
-    shown = deskew.apply(path, float(page.get("skew") or 0))
+    try:
+        shown = deskew.apply(path, float(page.get("skew") or 0))
+    except Exception as exc:  # noqa: BLE001 - lieber das Original als gar kein Bild
+        tech_log(f"Begradigung Seite {pid} fehlgeschlagen: {exc}")
+        shown = path
     return FileResponse(
         shown,
         media_type="image/jpeg",
