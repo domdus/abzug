@@ -1,77 +1,76 @@
 # abzug
 
-**Stapel rein, Dokumente raus.** Ein Web-Interface für Dokumentenscanner, das große
-Papierstapel in wenigen Minuten zu sauber getrennten PDFs macht — und sie direkt in
-Paperless-ngx oder Papra ablegt.
+**Stack in, documents out.** A web interface for document scanners that turns a
+thick pile of paper into cleanly separated PDFs — and files them in Paperless-ngx
+or Papra directly.
 
-![abzug am Desktop](docs/screenshot-desktop.png)
+**English** · [Deutsch](README.de.md)
 
-## Das Problem
+![abzug on the desktop](docs/screenshot-desktop.png)
 
-Wer Unterlagen digitalisiert, kennt die Kette: scannen, Datei suchen, Blätter einzeln
-sortieren, PDFs zuschneiden, umbenennen, ins Archiv schieben. Bei einem Stapel von
-50 Blättern ist das kein Scan mehr, sondern eine halbe Stunde Dateiverwaltung. Die
-mitgelieferten Werkzeuge der Hersteller liefern meist ein PDF pro Scanvorgang — ohne
-Bezug zu den Dokumenten, die eigentlich darin stecken.
+## The problem
 
-## Die Lösung
+Anyone who digitizes paperwork knows the chain: scan, find the file, sort the
+sheets one by one, split the PDFs, rename them, move them into the archive. For a
+stack of 50 pages that is no longer a scan, it is half an hour of file management.
+The tools that come with the scanner usually produce one PDF per scan run, with no
+idea which documents are actually inside.
 
-abzug scannt den ganzen Stapel in einem Zug und lässt dich die Dokumente danach im
-Browser **aufteilen, statt sie neu zu scannen**:
+## The solution
 
-1. **Scannen** — Einzug, Flachbett oder beidseitig, mit gespeicherten Einstellungen.
-2. **Trennen** — zwischen zwei Seiten klicken, schon beginnt ein neues Dokument.
-3. **Ansehen** — alle Seiten als Vorschau, drehen, löschen, sortieren.
-4. **Exportieren** — an ein oder mehrere Archive, jedes Dokument einzeln.
-   Oder alles als PDF bzw. ZIP herunterladen.
+abzug scans the whole stack in one go and lets you **split the documents
+afterwards in the browser instead of scanning again**:
 
-Der Unterschied zu klassischen Scan-Tools: der Scanner läuft genau einmal, die
-Sortierung passiert danach am Bildschirm — auf dem Desktop und auf dem Handy.
+1. **Scan** — feeder, flatbed or duplex, with saved settings.
+2. **Split** — click between two pages and a new document starts there.
+3. **Review** — every page as a preview; rotate, delete, reorder.
+4. **Export** — to one or more archives, each document on its own.
+   Or download everything as PDF or ZIP.
 
-| Handy | Menü |
+The difference to classic scan tools: the scanner runs exactly once, and the
+sorting happens afterwards on screen, on the desktop and on the phone.
+
+| Phone | Menu |
 |---|---|
-| ![abzug auf dem Handy](docs/screenshot-mobile.png) | ![Menü](docs/screenshot-mobile-menu.png) |
+| ![abzug on the phone](docs/screenshot-mobile.png) | ![Menu](docs/screenshot-mobile-menu.png) |
 
-## Funktionen
+## Features
 
-- **Stapelverarbeitung**: scannt, bis der Einzug leer ist — ohne Seitenlimit und ohne
-  Wiederholungsversuche auf leeren Einzug.
-- **Beidseitig**: Rückseiten aus dem Zwei-Pass-Einzug werden automatisch gedreht.
-- **Anhängen**: weitere Seiten an einen offenen Vorgang scannen, wenn der Stapel für
-  einen Durchgang zu dick war.
-- **Sortieren**: erst alle Vorderseiten, Stapel umdrehen, dann alle Rückseiten —
-  abzug verschränkt beide zu 1 vorne, 1 hinten, 2 vorne …
-- **Trenner**: beliebig viele Dokumente pro Vorgang, jederzeit änderbar.
-- **Mehrere Archive**: Paperless-ngx und/oder Papra, parallel, pro Export wählbar.
-- **Rückgängig**: die letzten zehn Änderungen, auch nach einem Neustart.
-- **Mehrere Scanner**: Geräte werden in der Oberfläche angelegt, nicht im Code.
-- **Mobil bedienbar**: eigenes Layout mit Schubladenmenü, ohne Tastatur.
-- **Fünf Sprachen**: Deutsch, English, Italiano, Español, Français — beim ersten
-  Start automatisch die Sprache des Browsers, jederzeit in den Einstellungen
-  umschaltbar. Die Oberfläche wechselt sofort, ohne Neuladen.
-- **Leere Seiten erkennt abzug selbst**: Rückseiten ohne Inhalt werden
-  automatisch stillgelegt, bleiben aber sichtbar und lassen sich mit einem
-  Klick zurückholen. Sie fehlen in Download und Export, zählen beim Sortieren
-  aber weiter mit. Für bereits gescannte Stapel gibt es dieselbe Prüfung
-  manuell im Drei-Punkte-Menü; die Empfindlichkeit (1–10, Standard 5) steht in
-  den Einstellungen.
-- **Abbrechbar**: während des Scans wird der Knopf zur roten Stopptaste —
-  ein Druck beendet den Lauf, gescannte Seiten bleiben.
-- **Richtige Lage**: quer oder kopfüber eingezogene Blätter dreht abzug auf
-  Wunsch selbst (Einstellung „Ausrichtung") — erkannt an den Textzeilen, bei
-  Fotos und leeren Seiten passiert nichts. Dieselbe Prüfung gibt es pro Seite
-  im Rechtsklick-Menü.
-- **Gerade Seiten**: leicht schief eingezogene Blätter werden per Regler
-  begradigt (−8° bis +8°, Vorschau mit Führungslinie). Auf Wunsch schätzt abzug
-  den Winkel nach jedem Scan selbst — einschaltbar in den Einstellungen. Das
-  A4-Format bleibt erhalten, freie Ecken werden weiß gefüllt.
-- **Ohne Build-Kette**: Vanilla JS, eine SQLite-Datei, ein systemd-Dienst.
+- **Batch scanning**: keeps scanning until the feeder is empty — no page limit, no
+  retry loops on an empty feeder.
+- **Both sides**: back pages from a two-pass feeder are rotated automatically.
+- **Append**: add more pages to an open batch when the stack was too thick for one run.
+- **Sort**: scan all fronts, flip the stack, scan all backs — abzug interleaves them
+  into 1 front, 1 back, 2 front …
+- **Dividers**: any number of documents per batch, changeable at any time.
+- **Several archives**: Paperless-ngx and/or Papra, in parallel, selectable per export.
+- **Undo**: the last ten changes, even after a restart.
+- **Several scanners**: devices are created in the interface, not in the code.
+- **Works on a phone**: its own layout with a drawer menu, no keyboard needed.
+- **Five languages**: German, English, Italian, Spanish, French — the browser
+  language on first start, switchable in the settings at any time. The interface
+  changes immediately, without a reload.
+- **abzug finds blank pages itself**: empty backs are disabled automatically, stay
+  visible and can be brought back with one click. They are missing from download
+  and export but still count when sorting. The same check is available manually for
+  existing batches in the three-dot menu; the sensitivity (1–10, default 5) lives in
+  the settings.
+- **Cancelable**: while scanning, the button turns into a red stop button — one press
+  ends the run and the pages already scanned stay.
+- **Right way up**: pages fed sideways or upside down are rotated on request
+  (setting "Orientation") — detected from the text lines, nothing happens with
+  photos or blank pages. The same check exists per page in the context menu.
+- **Straight pages**: slightly crooked sheets are straightened with a slider
+  (−8° to +8°, preview with a guide line). On request abzug estimates the angle
+  after every scan — switchable in the settings. The A4 format is kept, free
+  corners are filled white.
+- **No build chain**: vanilla JS, one SQLite file, one systemd service.
 
 ## Installation
 
-Voraussetzungen: ein Rechner oder Container im selben Netz wie der Scanner, Python 3.11+,
-`sane-utils`, `sane-airscan`. Der Scanner muss eSCL/AirScan sprechen — die meisten
-Epson-, Brother-, Canon- und HP-Geräte mit WLAN tun das.
+Prerequisites: a machine or container on the same network as the scanner, Python
+3.11+, `sane-utils`, `sane-airscan`. The scanner has to speak eSCL/AirScan — most
+Epson, Brother, Canon and HP devices with WiFi do.
 
 ```bash
 git clone https://github.com/momentum24111/abzug.git
@@ -79,159 +78,156 @@ cd abzug
 sudo bash deploy/install.sh
 ```
 
-Der Installer legt den Dienst `abzug.service` an, kopiert die Anwendung nach `/opt/abzug`,
-die Daten nach `/var/lib/abzug` und startet das Web-Interface auf Port **8080**. Ein
-Reverse Proxy (Caddy, nginx) davor ist empfohlen.
+The installer creates the `abzug.service` unit, copies the application to
+`/opt/abzug` and the data to `/var/lib/abzug`, and starts the web interface on port
+**8080**. A reverse proxy (Caddy, nginx) in front is recommended.
 
-Danach im Browser öffnen, oben rechts auf **Einstellungen**:
+Then open it in the browser and go to **Settings**:
 
-- **Scanner**: Adresse `https://<IP-des-Druckers>/eSCL/` eintragen, Verbindung testen.
-- **Paperless-ngx**: Adresse und API-Token.
-- **Papra**: Adresse, Organisations-ID und Token.
+- **Scanner**: enter the address `https://<printer-ip>/eSCL/`, test the connection.
+- **Paperless-ngx**: address and API token.
+- **Papra**: address, organisation ID and token.
 
-Beide Archive sind optional; mindestens eines für den Export.
+Both archives are optional; at least one for exporting.
 
-### Wichtig für den Betrieb
+### Important for operation
 
-`deploy/abzug.service` enthält `RestrictAddressFamilies=… AF_NETLINK`. Ohne diese
-Adressfamilie findet sane-airscan den Scanner nicht, und jeder Scan endet mit
-„Error during device I/O" — nur im Dienst, nie auf der Kommandozeile.
+`deploy/abzug.service` contains `RestrictAddressFamilies=… AF_NETLINK`. Without that
+address family sane-airscan does not find the scanner and every scan ends with
+"Error during device I/O" — only inside the service, never on the command line.
 
-Für Stapel ausschließlich das `airscan:`-Backend verwenden: das `escl:`-Backend
-desselben Geräts liefert nach der ersten Seite „out of documents".
+For batches use the `airscan:` backend only: the `escl:` backend of the same device
+answers "out of documents" after the first page.
 
-## Bedienung
+## Usage
 
-| Taste | Wirkung |
+| Key | Effect |
 |---|---|
-| `S` | Neuen Vorgang scannen |
-| `A` | Am offenen Vorgang anhängen und scannen (schaltet den Modus um) |
-| `Strg`+`A` | alle Seiten markieren |
-| `R` | Auswahl drehen |
-| `Entf` | Auswahl löschen |
-| `E` | Auswahl exportieren |
-| `D` | Auswahl herunterladen |
-| `U` | markierte Seiten zu einem Dokument zusammenfügen |
-| `Esc` | Auswahl aufheben |
-| `Strg`+Mausrad | Vorschaugröße ändern |
+| `S` | Scan a new batch |
+| `A` | Append to the open batch and scan (switches the mode) |
+| `Ctrl`+`A` | Select all pages |
+| `R` | Rotate the selection |
+| `Del` | Delete the selection |
+| `E` | Export the selection |
+| `D` | Download the selection |
+| `U` | Merge the selected pages into one document |
+| `Esc` | Clear the selection |
+| `Ctrl`+wheel | Change the preview size |
 
-Markieren funktioniert wie im Datei-Explorer: Klick, `Strg`+Klick, `Shift`+Klick.
-Auf dem Handy löst langes Drücken den Markiermodus aus, ein zweites langes Drücken
-zieht den Bereich auf.
+Selecting works like a file explorer: click, `Ctrl`+click, `Shift`+click. On a phone
+a long press starts mark mode, a second long press extends the range.
 
-## Architektur
+## Architecture
 
 ```
-Browser ──HTTP──► FastAPI (uvicorn) ──scanimage──► sane-airscan ──eSCL──► Scanner
+Browser ──HTTP──► FastAPI (uvicorn) ──scanimage──► sane-airscan ──eSCL──► scanner
                         │
                         ├── SQLite (/var/lib/abzug/abzug.db)
-                        ├── JPEG-Seiten (/var/lib/abzug/sessions/<id>/)
+                        ├── JPEG pages (/var/lib/abzug/sessions/<id>/)
                         └── HTTP ──► Paperless-ngx / Papra
 ```
 
-Bewusste Entscheidungen:
+Deliberate decisions:
 
-| Entscheidung | Grund |
+| Decision | Reason |
 |---|---|
-| `scanimage --batch` statt eigenem eSCL-Client | stabil, ADF/Duplex kommt vom Backend |
-| JPEG unverändert als PDF-Objekt (`DCTDecode`) | kein Re-Encoding, PDF in Millisekunden |
-| Drehung als PDF-`/Rotate` | Bilddaten bleiben unangetastet, kein Pillow |
-| SQLite + Dateien | ein Prozess, kein Server, Backup ist ein `tar` |
-| Frontend ohne Framework | ~30 KB JS, keine Build-Kette, im Browser nachvollziehbar |
-| Weiches Löschen | ein Fehlklick zerstört keinen Scan, Undo bleibt möglich |
+| `scanimage --batch` instead of an own eSCL client | stable, ADF/duplex comes from the backend |
+| JPEG embedded unchanged as a PDF object (`DCTDecode`) | no re-encoding, PDF in milliseconds |
+| Rotation as PDF `/Rotate` | image data untouched, no Pillow |
+| SQLite plus files | one process, no server, backup is a `tar` |
+| Frontend without a framework | ~30 KB JS, no build chain, readable in the browser |
+| Soft delete | a misclick destroys no scan, undo stays possible |
 
-## Konfiguration
+## Configuration
 
-`/etc/abzug/abzug.env` (root, `0600`) ist optional — die Oberfläche speichert alles in
-SQLite. Umgebungsvariablen sind nur Rückfall bzw. für Sonderfälle:
+`/etc/abzug/abzug.env` (root, `0600`) is optional — the interface stores everything
+in SQLite. Environment variables are a fallback and for special cases:
 
-| Variable | Bedeutung |
+| Variable | Meaning |
 |---|---|
-| `ABZUG_DATA` | Datenverzeichnis, Standard `/var/lib/abzug` |
-| `ABZUG_DUPLEX_ROTATE_BACK` | `1` dreht jede zweite Seite bei Duplex (Standard) |
-| `ABZUG_TLS_INSECURE` | `1` erlaubt selbstsignierte Zertifikate am Archiv |
-| `PAPERLESS_URL`, `PAPERLESS_TOKEN` | Rückfall, wenn nichts in der Oberfläche steht |
-| `PAPRA_URL`, `PAPRA_TOKEN`, `PAPRA_ORG_ID` | Rückfall für Papra |
+| `ABZUG_DATA` | Data directory, default `/var/lib/abzug` |
+| `ABZUG_DUPLEX_ROTATE_BACK` | `1` rotates every second page on duplex (default) |
+| `ABZUG_TLS_INSECURE` | `1` allows self-signed certificates at the archive |
+| `PAPERLESS_URL`, `PAPERLESS_TOKEN` | Fallback when nothing is set in the interface |
+| `PAPRA_URL`, `PAPRA_TOKEN`, `PAPRA_ORG_ID` | Fallback for Papra |
 
 ## API
 
-Die vollständige, immer aktuelle Beschreibung steht unter **`/docs`** (auch
-`/api/docs`), maschinenlesbar unter `/openapi.json`. Dort lässt sich jeder
-Aufruf direkt ausprobieren.
+The complete, always current description is at **`/docs`** (also `/api/docs`),
+machine readable at `/openapi.json`. Every call can be tried there directly.
 
-**Zugriff von außen:** In den Einstellungen unter „Schnittstelle" einen
-API-Schlüssel erzeugen. Er wird genau einmal angezeigt und danach nur noch als
-„hinterlegt" geführt. Fremde Clients schicken ihn als Header:
+**Access from outside:** create an API key in the settings under "Interface". It is
+shown exactly once and afterwards only reported as "stored". Foreign clients send it
+as a header:
 
 ```bash
-curl -H "X-API-Key: abz_…" https://abzug.example/api/sessions
-curl -H "Authorization: Bearer abz_…" -X POST https://abzug.example/api/scan \
+curl -H "X-API-Key: ***" https://abzug.example/api/sessions
+curl -H "Authorization: Bearer ***" -X POST https://abzug.example/api/scan \
      -H "Content-Type: application/json" \
      -d '{"source":"adf-duplex","resolution":300,"mode":"Color"}'
 ```
 
-Ohne Schlüssel ist die Schnittstelle offen — gedacht für den Betrieb hinter
-einem Reverse Proxy, der den Zugriff schon begrenzt. Die eigene Oberfläche
-braucht keinen Schlüssel: sie bekommt beim Laden ein HttpOnly-Cookie und
-arbeitet damit weiter, auch wenn ein Schlüssel gesetzt ist.
+Without a key the interface is open — meant for running behind a reverse proxy that
+already limits access. The own frontend does not need a key: it receives an HttpOnly
+cookie when loading and works with that, even when a key is set.
 
-| Methode | Pfad | Zweck |
+| Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/scan` | Scan starten (`source`, `resolution`, `mode`, `session_id`) |
-| `GET` | `/api/status` | Gerätezustand (`pwg:State`, offene Aufträge) |
-| `GET` | `/api/sessions/{id}` | Vorgang mit Seiten, Trennern und Splits |
-| `POST` | `/api/pages/{id}/rotate` | 90° drehen |
-| `DELETE` | `/api/pages/{id}` | Seite ausblenden (`?drop_session=1` löscht leeren Vorgang) |
-| `POST` | `/api/pages/{id}/disabled` | leere Seite stilllegen oder wieder verwenden |
-| `POST` | `/api/pages/merge` | markierte Seiten zusammenfügen |
-| `POST` | `/api/sessions/{id}/sort` | Zwei Durchgänge verschränken |
-| `POST` | `/api/sessions/{id}/splits` | Trenner setzen/entfernen |
-| `GET` | `/api/pages/pdf?ids=…` | PDF oder ZIP je nach Trennern |
-| `POST` | `/api/export/pages` | Seiten/Dokumente ins Archiv |
-| `GET` | `/api/history` | letzte zehn Änderungen |
-| `POST` | `/api/history/{id}/undo` | Änderung rückgängig machen |
-| `GET`/`PUT` | `/api/settings` | Archiv-Ziele (Tokens werden nie zurückgegeben) |
-| `POST`/`DELETE` | `/api/settings/api-key` | Schlüssel erzeugen bzw. entfernen |
-| `GET` | `/api/log` | technisches Protokoll der letzten Scans (Klartext) |
+| `POST` | `/api/scan` | Start a scan (`source`, `resolution`, `mode`, `session_id`) |
+| `GET` | `/api/status` | Device state (`pwg:State`, open jobs) |
+| `GET` | `/api/sessions/{id}` | Batch with pages, dividers and splits |
+| `POST` | `/api/pages/{id}/rotate` | Rotate 90° |
+| `DELETE` | `/api/pages/{id}` | Hide a page (`?drop_session=1` removes an empty batch) |
+| `POST` | `/api/pages/{id}/disabled` | Disable a blank page or use it again |
+| `POST` | `/api/pages/merge` | Merge the selected pages |
+| `POST` | `/api/sessions/{id}/sort` | Interleave two passes |
+| `POST` | `/api/sessions/{id}/splits` | Set or remove a divider |
+| `GET` | `/api/pages/pdf?ids=…` | PDF or ZIP, depending on the dividers |
+| `POST` | `/api/export/pages` | Send pages/documents to the archive |
+| `GET` | `/api/history` | The last ten changes |
+| `POST` | `/api/history/{id}/undo` | Undo a change |
+| `GET`/`PUT` | `/api/settings` | Archive targets (tokens are never returned) |
+| `POST`/`DELETE` | `/api/settings/api-key` | Create or remove the key |
+| `GET` | `/api/log` | Technical log of the last scans (plain text) |
 
-## Export-Status
+## Export status
 
-Ein HTTP-Erfolg ist noch kein Dokument. abzug unterscheidet:
+An HTTP success is not yet a document. abzug distinguishes:
 
-- `accepted` — Ziel hat übernommen (Paperless: Task-UUID, Papra: Dokument-ID)
-- `error` — Ziel hat abgelehnt
-- `unknown` — Antwort unklar → **nicht** blind erneut senden
+- `accepted` — the target took it (Paperless: task UUID, Papra: document ID)
+- `error` — the target refused it
+- `unknown` — unclear answer → do **not** send it again blindly
 
-## Sprachen
+## Languages
 
-Die Oberfläche ist vollständig übersetzt — Beschriftungen, Menüs, Dialoge,
-Fehlermeldungen und Statusmeldungen. Maßgeblich ist `web/assets/i18n.js`:
+The interface is fully translated — labels, menus, dialogs, error messages and
+status messages. The source of truth is `web/assets/i18n.js`:
 
-- Schlüssel ist der deutsche Originaltext, fehlt eine Übersetzung bleibt Deutsch stehen.
-- Neue Sprache: Block in `S.<code>` ergänzen, Code in `SUPPORTED` eintragen.
-- Zahlen und Namen werden über Muster eingesetzt (`web/assets/i18n.js`, Abschnitt „Muster").
+- The key is the German original text; a missing translation leaves German in place.
+- New language: add a block in `S.<code>`, add the code to `SUPPORTED`.
+- Numbers and names are inserted through patterns (`web/assets/i18n.js`, section "Muster").
 
 ## Changelog
 
-Was sich zwischen den Versionen geändert hat, steht in [CHANGELOG.md](CHANGELOG.md) —
-je Version nach „Hinzugefügt / Geändert / Behoben".
+What changed between versions is in [CHANGELOG.md](CHANGELOG.md) — per version under
+"Added / Changed / Fixed".
 
 ## Status
 
-Version 1.2.0 — im täglichen Einsatz mit einem Epson ET-3950 (Einzug, Flachbett,
-Duplex). Andere eSCL-Geräte sollten ebenso laufen; Rückmeldungen sind willkommen.
+Version 1.2.0 — in daily use with an Epson ET-3950 (feeder, flatbed, duplex). Other
+eSCL devices should work the same way; feedback is welcome.
 
-Bekannte Grenzen:
+Known limits:
 
-- Nur SANE. Geräte ohne eSCL (reine Windows-Treiber) laufen nicht.
-- Sortieren setzt zwei vollständige Durchgänge mit gerader Seitenzahl voraus.
-- Löschungen bleiben zehn Schritte lang wiederherstellbar; danach werden die Dateien
-  derzeit nicht automatisch entfernt.
-- Kein automatisches Zuschneiden, keine OCR — das übernimmt das Archiv.
-- Die Erkennung leerer Seiten ist eine Heuristik (Tintenanteil, Helligkeit,
-  Streuung). Bei sehr schwachen Vorlagen oder starkem Durchscheinen kann sie
-  danebenliegen; deshalb wird nichts gelöscht, nur stillgelegt.
+- SANE only. Devices without eSCL (pure Windows drivers) do not work.
+- Sorting needs two complete passes with an even page count.
+- Deletions stay recoverable for ten steps; after that the files are currently not
+  removed automatically.
+- No automatic cropping, no OCR — the archive does that.
+- Blank page detection is a heuristic (ink share, brightness, spread). With very
+  faint originals or heavy show-through it can be wrong; that is why nothing is
+  deleted, only disabled.
 
-## Lizenz
+## License
 
-MIT — siehe [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).
