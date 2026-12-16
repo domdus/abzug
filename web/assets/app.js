@@ -1605,6 +1605,7 @@ function setScanBusy(busy) {
   const stopIco = btn.querySelector(".stop-ico");
   const label = btn.querySelector(".scan-label");
   const kbd = $("#scan-kbd");
+  const modeBtn = $("#btn-scan-mode");
   if (busy) {
     icon.setAttribute("hidden", "");
     spin.setAttribute("hidden", "");
@@ -1613,20 +1614,29 @@ function setScanBusy(busy) {
     if (kbd) kbd.hidden = true;
     // Direkt am Element: die Kaskade der Knopf-Varianten hat hier sonst
     // Vorrang und der Knopf bliebe blau.
-    btn.style.background = "var(--color-destructive)";
-    btn.style.borderColor = "var(--color-destructive)";
+    btn.style.background = "#ba4a4c";
+    btn.style.borderColor = "#ba4a4c";
     btn.style.color = "#fff";
+    if (modeBtn) {
+      modeBtn.style.background = "#ba4a4c";
+      modeBtn.style.borderColor = "#ba4a4c";
+      modeBtn.style.color = "#fff";
+    }
   } else {
     btn.style.removeProperty("background");
     btn.style.removeProperty("border-color");
     btn.style.removeProperty("color");
+    if (modeBtn) {
+      modeBtn.style.removeProperty("background");
+      modeBtn.style.removeProperty("border-color");
+      modeBtn.style.removeProperty("color");
+    }
     icon.removeAttribute("hidden");
     spin.setAttribute("hidden", "");
     if (stopIco) stopIco.setAttribute("hidden", "");
     if (label) label.textContent = state.scanMode === "append" ? "Anhängen" : "Scannen";
     if (kbd) kbd.hidden = false;
   }
-  const modeBtn = $("#btn-scan-mode");
   if (modeBtn) modeBtn.disabled = busy;
   $("#scan-split").classList.toggle("is-busy", busy);
   if (state.session) renderPages();

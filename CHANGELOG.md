@@ -10,7 +10,9 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 - **Scan abbrechen.** Während eines Laufs wird der Scan-Knopf zur roten
   Stopptaste (Stopp-Symbol, Beschriftung „Stoppen", auch am Handy). Ein Druck
-  beendet den Vorgang; bereits gescannte Seiten bleiben erhalten.
+  beendet den Vorgang; bereits gescannte Seiten bleiben erhalten. Die
+  Stopptaste hat den Ton `#ba4a4c`, einfarbig über den Knopf und den
+  Pfeil-Teil rechts daneben.
 - **Automatische Ausrichtung.** Ein Blatt, das quer oder auf dem Kopf
   eingezogen wurde, wird nach dem Scan gedreht — einschaltbar in den
   Einstellungen (Standard aus). Erkannt wird über die Textzeilen; Fotos,

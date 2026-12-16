@@ -2355,13 +2355,13 @@ body.is-reordering .page { cursor: grabbing; }
 /* Waehrend des Scans ist der Knopf die Stopptaste: dunkles Rot, Stopp-Symbol. */
 #btn-scan.is-busy {
   cursor: pointer;
-  background: var(--color-destructive);
-  border-color: var(--color-destructive);
+  background: #ba4a4c;
+  border-color: #ba4a4c;
   color: #fff;
   opacity: 1;
   filter: none;
 }
-#btn-scan.is-busy:hover { background: color-mix(in srgb, var(--color-destructive) 86%, #000); border-color: color-mix(in srgb, var(--color-destructive) 86%, #000); }
+#btn-scan.is-busy:hover { background: color-mix(in srgb, #ba4a4c 90%, #000); border-color: color-mix(in srgb, #ba4a4c 90%, #000); }
 #btn-scan.is-busy kbd { opacity: 0; }
 #btn-scan.is-busy .spinner { display: none; }
 #btn-scan.is-busy .stop-ico { display: inline-block; width: 15px; height: 15px; }
@@ -2369,9 +2369,19 @@ body.is-reordering .page { cursor: grabbing; }
 
 /* Der Knopf ist im Lauf die Stopptaste: eigenes Rot, auch gegen die
    allgemeine is-busy-Regel darueber. */
+/* Waehrend des Scans: Stopp-Ton #ba4a4c fuer den ganzen Knopf, auch fuer den
+   rechten Teil mit dem Pfeil (eigene Schaltflaeche im selben Streifen). */
+#scan-split.is-busy #btn-scan,
 #scan-split.is-busy #btn-scan.is-busy,
-#scan-split.is-busy #btn-scan.is-busy:hover {
-  background: var(--color-destructive);
-  border-color: var(--color-destructive);
+#scan-split.is-busy #btn-scan.is-busy:hover,
+#scan-split.is-busy #btn-scan-mode,
+#scan-split.is-busy #btn-scan-mode:disabled {
+  background: #ba4a4c;
+  border-color: #ba4a4c;
   color: #fff;
+}
+#scan-split.is-busy #btn-scan.is-busy:hover,
+#scan-split.is-busy #btn-scan-mode:hover {
+  background: color-mix(in srgb, #ba4a4c 90%, #000);
+  border-color: color-mix(in srgb, #ba4a4c 90%, #000);
 }
