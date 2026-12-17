@@ -48,6 +48,10 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Behoben
 
+- **Entf löschte markierte Vorgänge nicht.** Die Taste kannte nur markierte
+  Seiten und den offenen Vorgang. Jetzt gilt: markierte Vorgänge zuerst,
+  danach markierte Seiten, sonst der offene Vorgang — jeweils mit Meldung
+  und ohne Rückfrage.
 - **Automatische Ausrichtung drehte Seiten falsch.** Die bisherige Schätzung
   („wo sitzt die Grundlinie einer Zeile") lag bei dichten Listen und
   Formularen daneben — fünf Seiten eines Vorgangs wurden ohne Anlass gedreht.

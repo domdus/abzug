@@ -2220,7 +2220,9 @@ document.addEventListener("keydown", (ev) => {
   else if (key === "u") { ev.preventDefault(); mergeSelection(); }
   else if (ev.key === "Delete") {
     ev.preventDefault();
-    if (state.selected.size) deletePages([...state.selected]);
+    // Markierte Vorgaenge zuerst: eine Vorgangsauswahl ist die klarere Absicht.
+    if (state.sessionsSelected.size) deleteSessions([...state.sessionsSelected]);
+    else if (state.selected.size) deletePages([...state.selected]);
     else if (state.session) deleteSessions([state.session.id]);
   }
 });
