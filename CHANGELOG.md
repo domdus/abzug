@@ -4,7 +4,7 @@ Alle nennenswerten Änderungen an abzug. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
-## [Unveröffentlicht] – 1.2.1
+## [1.2.1] – 2026-12-19
 
 ### Neu
 
@@ -15,10 +15,11 @@ Alle nennenswerten Änderungen an abzug. Format nach
   Pfeil-Teil rechts daneben.
 - **Automatische Ausrichtung.** Ein Blatt, das quer oder auf dem Kopf
   eingezogen wurde, wird nach dem Scan gedreht — einschaltbar in den
-  Einstellungen (Standard aus). Erkannt wird über die Textzeilen; Fotos,
-  Grafiken und leere Seiten bleiben unangetastet, ebenso Rückseiten, deren
-  Drehung schon vom Duplex-Scan stammt. Im Rechtsklick-Menü gibt es zusätzlich
-  „Ausrichten" für eine einzelne Seite.
+  Einstellungen (Standard aus). Die Richtung kommt aus dem Zeilen- und
+  Spaltenprofil, oben/unten aus einem Texterkennungs-Vergleich beider Lagen;
+  ist der Unterschied nicht deutlich, bleibt die Seite, wie sie ist. Fotos,
+  Grafiken und leere Seiten bleiben unangetastet. Im Rechtsklick-Menü gibt es
+  zusätzlich „Ausrichten" für eine einzelne Seite.
 - **Scaneinstellungen gelten für alle Geräte.** Einzug, Auflösung und Farbe
   lagen im Browser und waren damit auf jedem Gerät anders. Sie werden jetzt
   zusammen mit den übrigen Einstellungen gespeichert — was am Rechner

@@ -60,8 +60,13 @@ sorting happens afterwards on screen, on the desktop and on the phone.
 - **Cancelable**: while scanning, the button turns into a red stop button — one press
   ends the run and the pages already scanned stay.
 - **Right way up**: pages fed sideways or upside down are rotated on request
-  (setting "Orientation") — detected from the text lines, nothing happens with
-  photos or blank pages. The same check exists per page in the context menu.
+  (setting "Orientation"). Sideways comes from the line-versus-column profile,
+  upside down from comparing two text-recognition passes; when the result is not
+  clear the page is left alone. Photos and blank pages are never touched. The same
+  check exists per page in the context menu.
+- **Delete without asking**: `Del` removes the marked batches, otherwise marked
+  pages, otherwise the open batch — confirmed by the toast at the bottom right
+  and recoverable through undo.
 - **Straight pages**: slightly crooked sheets are straightened with a slider
   (−8° to +8°, preview with a guide line). On request abzug estimates the angle
   after every scan — switchable in the settings. The A4 format is kept, free
@@ -71,8 +76,10 @@ sorting happens afterwards on screen, on the desktop and on the phone.
 ## Installation
 
 Prerequisites: a machine or container on the same network as the scanner, Python
-3.11+, `sane-utils`, `sane-airscan`. The scanner has to speak eSCL/AirScan — most
-Epson, Brother, Canon and HP devices with WiFi do.
+3.11+, `sane-utils`, `sane-airscan`, `python3-pil`, `tesseract-ocr` (used only to
+tell upright pages from upside-down ones; the installer pulls everything in). The
+scanner has to speak eSCL/AirScan — most Epson, Brother, Canon and HP devices with
+WiFi do.
 
 ```bash
 git clone https://github.com/momentum24111/abzug.git
@@ -216,7 +223,7 @@ What changed between versions is in [CHANGELOG.md](CHANGELOG.md) — per version
 
 ## Status
 
-Version 1.2.0 — in daily use with an Epson ET-3950 (feeder, flatbed, duplex). Other
+Version 1.2.1 — in daily use with an Epson ET-3950 (feeder, flatbed, duplex). Other
 eSCL devices should work the same way; feedback is welcome.
 
 Known limits:
@@ -225,7 +232,8 @@ Known limits:
 - Sorting needs two complete passes with an even page count.
 - Deletions stay recoverable for ten steps; after that the files are currently not
   removed automatically.
-- No automatic cropping, no OCR — the archive does that.
+- No automatic cropping, and no text layer: recognition only compares orientations
+  during the scan, the archive does the real OCR.
 - Blank page detection is a heuristic (ink share, brightness, spread). With very
   faint originals or heavy show-through it can be wrong; that is why nothing is
   deleted, only disabled.
