@@ -40,6 +40,10 @@ Alle nennenswerten Änderungen an abzug. Format nach
   gesetzten blieben stehen. Der Verlauf merkt sich jetzt die betroffenen
   Trenner und stellt sie wieder her, ohne spätere Änderungen anzufassen. Die
   Antwort meldet `reordered` wieder richtig (war immer `false`).
+- **Trenner nur im eigenen Vorgang.** Das Entfernen eines Trenners löschte
+  ohne Vorgangsfilter; ein Trenner für eine Seite aus einem anderen Vorgang
+  wurde angenommen. Beides ist jetzt auf den Vorgang beschränkt (fremde Seite:
+  404).
 
 ## [1.2.2] – 2026-12-20
 

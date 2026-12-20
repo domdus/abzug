@@ -668,7 +668,10 @@ def _split_groups(sid: str, page_ids: list[int]) -> list[list[int]]:
 @app.post("/api/sessions/{sid}/splits")
 def set_split(sid: str, payload: dict = Body(...)) -> dict:
     pid = int(payload.get("page_id", 0))
-    if not store.get_page(pid):
+    page = store.get_page(pid)
+    # Eine Seite aus einem anderen Vorgang wuerde einen Trenner anlegen, den
+    # keine Ansicht zeigt und kein Export beachtet.
+    if not page or page["session_id"] != sid:
         raise HTTPException(404, "Seite nicht gefunden")
     active = bool(payload.get("active", True))
     store.set_split(sid, pid, active)
