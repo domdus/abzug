@@ -697,7 +697,7 @@ def scan(
             if attempt == 1:
                 ensure_ready(dev, source, log, stop)
             elif log:
-                log(f"Versuch {attempt}: Scanner erneut aufwecken")
+                log(f"Versuch {attempt} von {attempts} läuft")
         except ScanAborted:
             return {"device": dev, "pages": 0, "aborted": True, "returncode": None,
                     "error": None, "empty_feeder": False, "log": ""}
@@ -758,11 +758,17 @@ def scan(
                 log(last["error"])
             return last
 
+        reason = last.get("error") or "keine Seite erhalten"
+        if attempt >= attempts:
+            # Nach dem letzten Versuch nicht mehr warten: es kommt keiner mehr.
+            if log:
+                log(f"Versuch {attempt} von {attempts} fehlgeschlagen: {reason}")
+            break
         wait = 5 * attempt
         if log:
             log(
-                f"Versuch {attempt} fehlgeschlagen ({cleared} Job(s) aufgeraeumt) - "
-                f"warte {wait} s"
+                f"Versuch {attempt} von {attempts} fehlgeschlagen: {reason} – neuer "
+                f"Versuch in {wait} s ({cleared} Job(s) aufgeräumt)"
             )
         time.sleep(wait)
 
