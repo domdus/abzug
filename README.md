@@ -216,6 +216,18 @@ status messages. The source of truth is `web/assets/i18n.js`:
 - New language: add a block in `S.<code>`, add the code to `SUPPORTED`.
 - Numbers and names are inserted through patterns (`web/assets/i18n.js`, section "Muster").
 
+## Tests
+
+The tests need neither a scanner nor an archive nor network access:
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+Tests that call the real `tesseract` are skipped when it is not installed.
+
 ## Changelog
 
 What changed between versions is in [CHANGELOG.md](CHANGELOG.md) — per version under

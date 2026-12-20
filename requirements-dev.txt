@@ -1,0 +1,9 @@
+# Nur fuer die Entwicklung: Tests laufen ohne Scanner, ohne Archiv und ohne Netz.
+# Der Dienst selbst braucht nichts davon zusaetzlich (siehe deploy/install.sh).
+fastapi
+uvicorn
+pydantic
+pillow
+pytest
+# FastAPI/Starlette-TestClient baut auf httpx auf.
+httpx
