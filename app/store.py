@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS pages (
     blank       INTEGER NOT NULL DEFAULT 0,
     disabled    INTEGER NOT NULL DEFAULT 0,
     skew        REAL NOT NULL DEFAULT 0,
+    ocr_text    TEXT,
+    ocr_done    INTEGER NOT NULL DEFAULT 0,
     created     REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS documents (
@@ -89,6 +91,13 @@ class Store:
                 con.execute("ALTER TABLE pages ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0")
             if "skew" not in cols:
                 con.execute("ALTER TABLE pages ADD COLUMN skew REAL NOT NULL DEFAULT 0")
+            # Volltext fuer die KI-Trennung. ocr_done unterscheidet "noch nicht
+            # gelesen" von "gelesen, aber leer" - sonst liefe Tesseract fuer jede
+            # leere Rueckseite bei jedem Vorschlag erneut.
+            if "ocr_text" not in cols:
+                con.execute("ALTER TABLE pages ADD COLUMN ocr_text TEXT")
+            if "ocr_done" not in cols:
+                con.execute("ALTER TABLE pages ADD COLUMN ocr_done INTEGER NOT NULL DEFAULT 0")
             scols = {r["name"] for r in con.execute("PRAGMA table_info(sessions)")}
             if "deleted" not in scols:
                 con.execute("ALTER TABLE sessions ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0")
@@ -273,9 +282,23 @@ class Store:
             args.append(round(float(skew), 2))
         if not sets:
             return
+        if rotation is not None or skew is not None:
+            # Gedreht oder begradigt liest die Texterkennung etwas anderes:
+            # den zwischengespeicherten Volltext verwerfen.
+            sets.append("ocr_done=0")
         args.append(pid)
         with self._lock, self._conn() as con:
             con.execute(f"UPDATE pages SET {', '.join(sets)} WHERE id=?", args)
+
+    def set_page_ocr(self, pid: int, text: str | None) -> None:
+        """Volltext einer Seite merken. ``None`` verwirft den Zwischenstand."""
+        with self._lock, self._conn() as con:
+            if text is None:
+                con.execute("UPDATE pages SET ocr_text=NULL, ocr_done=0 WHERE id=?", (pid,))
+            else:
+                con.execute(
+                    "UPDATE pages SET ocr_text=?, ocr_done=1 WHERE id=?", (text, pid)
+                )
 
     def delete_page(self, pid: int) -> None:
         """Soft delete: the file stays on disk until the session is purged."""
