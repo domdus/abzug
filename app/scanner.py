@@ -186,6 +186,43 @@ def _list_devices(timeout: int = 25) -> list[dict]:
 
 
 _SANE_CACHE: dict[tuple[str, str, str], tuple[str, float]] = {}
+_FULL_ID = re.compile(r"^[a-z][a-z0-9_]*:\S")
+
+
+def _is_sane_id(value: str) -> bool:
+    """Vollstaendige SANE-Adresse ("airscan:e0:X", "escl:https://...")?
+
+    Ein Anzeigename wie "Buero: Epson: oben" hat zwar Doppelpunkte, beginnt
+    aber nicht mit einem Backend-Namen.
+    """
+    return value.count(":") >= 2 and bool(_FULL_ID.match(value))
+
+
+def conf_sane_id(dev_id: str) -> str:
+    """SANE-Adresse aus der Position in airscan.conf ("airscan:e<n>:<id>").
+
+    sane-airscan nummeriert die eSCL-Eintraege seiner Konfiguration in der
+    Reihenfolge der Datei. Nur ein Rueckfall, wenn `scanimage -L` gar nichts
+    liefert (Drucker schlaeft, mDNS haengt): die Datei schreibt abzug selbst.
+    """
+    try:
+        text = AIRSCAN_CONF.read_text()
+    except OSError:
+        return ""
+    names = re.findall(r'^\s*"([^"]+)"\s*=\s*\S', text, re.MULTILINE)
+    return f"airscan:e{names.index(dev_id)}:{dev_id}" if dev_id in names else ""
+
+
+def _env_matches(env: str, dev_id: str, name: str, host: str | None) -> bool:
+    """Meint ABZUG_DEVICE dasselbe Geraet wie das aktive aus der Oberflaeche?"""
+    if not env:
+        return False
+    for wanted in (dev_id, name):
+        if wanted and (env == wanted or env.endswith(":" + wanted)):
+            return True
+    if host:
+        return bool(re.search(r"(?<![\w.])" + re.escape(host) + r"(?![\w.])", env))
+    return False
 
 
 def resolve_sane_id(name: str, dev_id: str = "", url: str = "") -> str:
@@ -196,17 +233,23 @@ def resolve_sane_id(name: str, dev_id: str = "", url: str = "") -> str:
     Reihenfolge: genau die ID, wie sie in airscan.conf steht; dann der
     Anzeigename (so meldet mDNS das Geraet); dann die IP aus der eSCL-Adresse
     (airscan vor escl vor anderen Backends: nur diese kennen die Quellen
-    "ADF"/"ADF Duplex"); zuletzt ABZUG_DEVICE. Die Zuordnung wird 10 Minuten
-    zwischengespeichert, weil `scanimage -L` hier rund 12 s braucht;
-    write_airscan_conf() verwirft sie.
+    "ADF"/"ADF Duplex"). Liefert `scanimage -L` gar nichts, gilt die Position
+    in airscan.conf. Die Zuordnung wird 10 Minuten zwischengespeichert, weil
+    `scanimage -L` hier rund 12 s braucht; write_airscan_conf() und ein
+    fehlgeschlagenes Oeffnen (scan()) verwerfen sie.
+
+    ABZUG_DEVICE gilt ohne Geraet immer. Mit Geraet nur, wenn es dasselbe
+    meint (ID, Name oder IP passen): ein alter Eintrag aus der Installation
+    darf nicht still an einem anderen Drucker scannen.
     """
     name, dev_id, url = (name or "").strip(), (dev_id or "").strip(), (url or "").strip()
     for given in (dev_id, name):
-        if given.count(":") >= 2:
+        if _is_sane_id(given):
             return given
     env = os.environ.get("ABZUG_DEVICE", "").strip()
     if not (name or dev_id or url):
         return env
+    host = urllib.parse.urlsplit(normalize_url(url)).hostname if url else None
     key = (dev_id, name, url)
     hit = _SANE_CACHE.get(key)
     if hit and time.time() - hit[1] < 600:
@@ -219,7 +262,6 @@ def resolve_sane_id(name: str, dev_id: str = "", url: str = "") -> str:
             continue
         found = next((i for i in ids if i.startswith("airscan:") and i.endswith(":" + wanted)), "")
         found = found or next((i for i in ids if i == wanted or i.endswith(":" + wanted)), "")
-    host = urllib.parse.urlsplit(normalize_url(url)).hostname if url else None
     if not found and host:
         # escl/epson2 tragen die IP in der ID, airscan in der Beschreibung (ip=...).
         pat = re.compile(r"(?<![\w.])" + re.escape(host) + r"(?![\w.])")
@@ -229,7 +271,25 @@ def resolve_sane_id(name: str, dev_id: str = "", url: str = "") -> str:
     if found:
         _SANE_CACHE[key] = (found, time.time())
         return found
-    return env
+    if _env_matches(env, dev_id, name, host):
+        return env
+    if not devices and dev_id:
+        # Nicht zwischenspeichern: beim naechsten Mal soll SANE wieder gefragt werden.
+        return conf_sane_id(dev_id)
+    return ""
+
+
+def sane_device() -> str | None:
+    """SANE-Adresse des aktiven Geraets fuer `scanimage -d`.
+
+    Mit Geraet aus der Oberflaeche: dessen ID aus airscan.conf (siehe
+    resolve_sane_id). Ohne: ABZUG_DEVICE. None heisst "nicht bestimmbar";
+    pick_device() sucht dann selbst und raet nie zwischen mehreren Geraeten.
+    """
+    dev = active_device()
+    if not dev["id"]:
+        return dev["sane"] or None
+    return resolve_sane_id(dev["name"], dev["id"], dev["url"]) or None
 
 
 def pick_device(preferred: str | None = None) -> str:
@@ -240,7 +300,10 @@ def pick_device(preferred: str | None = None) -> str:
     while the printer is waking up. Sieht SANE mehrere Geraete, wird nicht
     geraten: lieber eine klare Meldung als ein Scan am falschen Drucker.
     """
-    wanted = (preferred or os.environ.get("ABZUG_DEVICE", "")).strip()
+    wanted = (preferred or "").strip()
+    # ABZUG_DEVICE nur ohne Geraet aus der Oberflaeche (siehe resolve_sane_id).
+    if not wanted and not active_device()["id"]:
+        wanted = os.environ.get("ABZUG_DEVICE", "").strip()
     if wanted:
         return wanted
     ids = [d["id"] for d in list_devices()]

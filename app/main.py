@@ -335,11 +335,12 @@ _scan_state = {"running": False, "session": None, "handle": None, "stop": None}
 # scan job
 # --------------------------------------------------------------------------
 def _device_arg() -> str | None:
-    """Vollstaendige SANE-Adresse des aktiven Geraets (z. B. airscan:e0:ET-3950)."""
-    dev = scanner.active_device()
-    if not dev["id"]:
-        return dev["sane"] or None
-    return scanner.resolve_sane_id(dev["name"], dev["id"], dev["url"]) or None
+    """Vollstaendige SANE-Adresse des aktiven Geraets (z. B. airscan:e0:ET-3950).
+
+    Massgeblich ist die ID aus airscan.conf, nicht der Anzeigename; siehe
+    scanner.sane_device() und resolve_sane_id() zur Rolle von ABZUG_DEVICE.
+    """
+    return scanner.sane_device()
 
 
 def _run_scan(
