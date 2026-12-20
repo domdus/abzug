@@ -38,6 +38,11 @@ Alle nennenswerten Änderungen an abzug. Format nach
   SANE-Adresse. `ABZUG_DEVICE` gilt, wenn kein Gerät in der Oberfläche
   aktiv ist; bei aktivem Gerät nur, wenn es dasselbe Gerät meint (ID, Name
   oder IP) — sonst würde ein alter Eintrag still am falschen Drucker scannen.
+- **Veraltete Geräteadresse nach „open of device … failed“.** Die
+  SANE-Zuordnung bleibt 10 Minuten im Zwischenspeicher; zeigte sie auf eine
+  alte Adresse, liefen alle Versuche ins Leere. Jetzt wird sie beim
+  gescheiterten Öffnen verworfen und genau einmal sofort mit der frisch
+  ermittelten Adresse wiederholt (auch beim Flachbett).
 
 ## [1.2.2] – 2026-12-20
 

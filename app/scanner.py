@@ -497,6 +497,29 @@ def ensure_ready(
 # --------------------------------------------------------------------------
 # scan
 # --------------------------------------------------------------------------
+def error_core(lines: list[str], limit: int = 160) -> str:
+    """Kern einer scanimage-Fehlermeldung fuer Anzeige und Auswertung.
+
+    Bevorzugt die letzte Zeile "scanimage: ..." (ohne Praefix), z. B.
+    "open of device airscan:e0:X failed: Invalid argument". Ohne sie die
+    letzten beiden Zeilen ohne zeroconf-Rauschen. Gekuerzt auf `limit`.
+    """
+    own = [l.strip() for l in lines if l.strip().lower().startswith("scanimage:")]
+    if own:
+        text = own[-1].split(":", 1)[1].strip()
+    else:
+        interesting = [l for l in lines if "zeroconf" not in l.lower()]
+        text = " ".join(interesting[-2:]) or " ".join(lines[-2:])
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def open_failed(error: str | None) -> bool:
+    """scanimage konnte das Geraet gar nicht oeffnen (falsche oder alte Adresse?)."""
+    low = (error or "").lower()
+    return "open of device" in low and "failed" in low
+
+
 def _kill(proc: subprocess.Popen) -> None:
     """Scanvorgang beenden: erst freundlich, dann bestimmt."""
     try:
@@ -589,8 +612,7 @@ def _scan_once(
     # Für die Auswertung zählt der ganze Verlauf, für die Anzeige die
     # eigentliche scanimage-Zeile.
     full = " ".join(lines)
-    interesting = [l for l in lines if "zeroconf" not in l.lower()]
-    tail = " ".join(interesting[-2:]) or " ".join(lines[-2:])
+    tail = error_core(lines)
     # Dateien liegen nach on_page() nicht mehr in target_dir (sie werden in den
     # Vorgangsordner verschoben). Gezaehlt wird deshalb, was tatsaechlich
     # gemeldet wurde - sonst meldet jeder erfolgreiche Scan "0 Seiten".
@@ -618,10 +640,14 @@ def scan(
     log: Callable[[str], None] | None = None,
     attempts: int = 5,
     handle: dict | None = None,
+    resolve: Callable[[], str | None] | None = None,
 ) -> dict:
     """Run one scan job, waking and re-trying when nothing came through.
 
     Pages land as p-0001.jpg ... in target_dir and are reported as they arrive.
+    `resolve` liefert die SANE-Adresse neu (main: _device_arg). Scheitert das
+    Oeffnen, werden die Zwischenspeicher verworfen und es gibt genau einen
+    sofortigen Versuch mit der frisch ermittelten Adresse.
     """
     target_dir.mkdir(parents=True, exist_ok=True)
     dev = pick_device(device)
@@ -635,6 +661,7 @@ def scan(
         attempts = 1
 
     last: dict = {"pages": 0}
+    reresolved = False
     for attempt in range(1, attempts + 1):
         if stop is not None and stop.is_set():
             break
@@ -648,6 +675,27 @@ def scan(
                     "error": None, "empty_feeder": False, "log": ""}
 
         last = _scan_once(target_dir, source, resolution, mode, max_pages, dev, on_page, stop, handle)
+        if open_failed(last.get("error")) and not reresolved and not (stop and stop.is_set()):
+            # Die SANE-Zuordnung ist 10 min zwischengespeichert. Zeigt sie auf
+            # eine alte Adresse (Index in airscan.conf verschoben, Geraet neu
+            # angelegt), scheitert jeder weitere Versuch genauso.
+            reresolved = True
+            forget_devices()
+            try:
+                fresh = pick_device(resolve()) if resolve is not None else dev
+            except RuntimeError as exc:
+                last["error"] = str(exc)
+                last["attempts"] = attempt
+                return last
+            if fresh != dev:
+                if log:
+                    log(f"Öffnen von {dev} fehlgeschlagen – neu ermittelt: {fresh}")
+                dev = fresh
+                last = _scan_once(
+                    target_dir, source, resolution, mode, max_pages, dev, on_page, stop, handle
+                )
+            elif log:
+                log(f"Öffnen von {dev} fehlgeschlagen – Gerätezuordnung verworfen")
         if last["pages"] > 0:
             last["attempts"] = attempt
             return last

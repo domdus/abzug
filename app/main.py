@@ -376,6 +376,7 @@ def _run_scan(
             log=progress,
             stop=stop,
             handle=handle,
+            resolve=_device_arg,
         )
     except Exception as exc:  # noqa: BLE001 - surfaced to the UI
         store.set_session(sid, "error", f"{type(exc).__name__}: {exc}")
