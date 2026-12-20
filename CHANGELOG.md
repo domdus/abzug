@@ -92,6 +92,11 @@ Alle nennenswerten Änderungen an abzug. Format nach
   sagt das. Neuer Endpunkt `GET /api/devices/active/sources`. Bei Backends
   mit eigenen Quellnamen (z. B. epson2: „Automatic Document Feeder“) wird
   deren Name verwendet.
+- **Download nur stillgelegter Seiten.** Ergab ein PDF ohne Seiten (bei
+  mehreren Dokumenten ein leeres ZIP); jetzt eine klare Meldung.
+  Dokumente ohne aktive Seite fallen aus dem ZIP heraus, bleibt nur eines,
+  kommt ein einzelnes PDF.
+- **Zusammenführen mit gelöschter Seite** endete in HTTP 500; jetzt 404.
 
 ## [1.2.2] – 2026-12-20
 

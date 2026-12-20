@@ -847,6 +847,9 @@ def merge_pages(payload: dict = Body(...)) -> dict:
         raise HTTPException(404, "Vorgang nicht gefunden")
     order = [p["id"] for p in sess["pages"]]
     chosen = [p for p in order if p in ids]
+    if not chosen:
+        # Nur geloeschte Seiten gewaehlt: vorher IndexError (HTTP 500).
+        raise HTTPException(404, "Seite nicht gefunden")
 
     # Eine einzelne Seite: eigenes Dokument, also Trenner davor und danach.
     if len(chosen) == 1:
@@ -932,9 +935,15 @@ def pages_pdf(ids: str, download: int = 1) -> FileResponse:
     name = time.strftime("Scan %Y-%m-%d %H.%M")
     disp = "attachment" if download else "inline"
 
-    if len(groups) == 1:
+    # Gruppen ohne aktive Seite (alles stillgelegt) fallen weg; bleibt nichts,
+    # gab es vorher ein PDF ohne Seiten, das kein Betrachter oeffnet.
+    built = [files for files in (pdf_pages(g) for g in groups) if files]
+    if not built:
+        raise HTTPException(400, "Alle ausgewählten Seiten sind stillgelegt")
+
+    if len(built) == 1:
         target = DATA_DIR / f"auswahl-{uuid.uuid4().hex[:8]}.pdf"
-        target.write_bytes(build_pdf(pdf_pages(groups[0])))
+        target.write_bytes(build_pdf(built[0]))
         return FileResponse(
             target,
             media_type="application/pdf",
@@ -948,11 +957,9 @@ def pages_pdf(ids: str, download: int = 1) -> FileResponse:
         "Scan %Y-%m-%d %H.%M", time.localtime(sess.get("created") or time.time())
     )
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
-        for index, group in enumerate(groups, start=1):
-            files = pdf_pages(group)
-            if files:
-                suffix = "" if index == 1 else f"_{index}"
-                zf.writestr(f"{stamp}{suffix}.pdf", build_pdf(files))
+        for index, files in enumerate(built, start=1):
+            suffix = "" if index == 1 else f"_{index}"
+            zf.writestr(f"{stamp}{suffix}.pdf", build_pdf(files))
     return FileResponse(
         target,
         media_type="application/zip",

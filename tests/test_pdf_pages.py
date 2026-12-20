@@ -74,3 +74,29 @@ def test_selection_pdf_matches_document_pdf(client, jpeg_session):
     sel = client.get("/api/pages/pdf", params={"ids": ",".join(map(str, ids))}).content
     doc = client.get(f"/api/documents/{did}/pdf").content
     assert _page_count(sel) == _page_count(doc) == 2
+
+
+def test_selection_pdf_all_disabled_is_rejected(client, jpeg_session):
+    """Nur stillgelegte Seiten: klare 400 statt eines PDF ohne Seiten."""
+    sid, ids = jpeg_session
+    for pid in ids:
+        client.post(f"/api/pages/{pid}/disabled", json={"disabled": True})
+    res = client.get("/api/pages/pdf", params={"ids": ",".join(map(str, ids))})
+    assert res.status_code == 400
+
+
+def test_selection_zip_skips_group_without_active_pages(client, jpeg_session):
+    """Zwei Dokumente, eines komplett stillgelegt: ein einzelnes PDF statt ZIP."""
+    sid, ids = jpeg_session
+    client.post(f"/api/sessions/{sid}/splits", json={"page_id": ids[2]})
+    client.post(f"/api/pages/{ids[2]}/disabled", json={"disabled": True})
+    res = client.get("/api/pages/pdf", params={"ids": ",".join(map(str, ids))})
+    assert res.headers["content-type"] == "application/pdf"
+    assert _page_count(res.content) == 2
+
+
+def test_merge_with_deleted_first_page_is_404(client, jpeg_session):
+    sid, ids = jpeg_session
+    client.delete(f"/api/pages/{ids[0]}")
+    res = client.post("/api/pages/merge", json={"ids": [ids[0]]})
+    assert res.status_code == 404
