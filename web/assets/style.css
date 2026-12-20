@@ -220,6 +220,10 @@ select.control { appearance: none; background-image: linear-gradient(45deg, tran
   box-shadow: var(--shadow-sm);
 }
 .seg input:focus-visible + span { box-shadow: var(--ring); }
+/* Vom aktiven Scanner nicht angebotene Quelle (z. B. Duplex beim ET-4850). */
+.seg.is-unsupported input,
+.seg.is-unsupported span { cursor: not-allowed; }
+.seg.is-unsupported span { opacity: .4; text-decoration: line-through; }
 
 .btn {
   display: inline-flex;

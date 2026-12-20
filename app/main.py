@@ -403,7 +403,7 @@ def _run_scan(
         )
     except Exception as exc:  # noqa: BLE001 - surfaced to the UI
         # RuntimeError traegt bei scanner.* einen fertigen Satz fuer den Nutzer.
-        text = str(exc) if type(exc) is RuntimeError else f"{type(exc).__name__}: {exc}"
+        text = str(exc) if isinstance(exc, RuntimeError) else f"{type(exc).__name__}: {exc}"
         tech_log(f"Scan fehlgeschlagen: {text}")
         store.set_session(sid, "error", _short(text))
         shutil.rmtree(run_dir, ignore_errors=True)
@@ -525,7 +525,25 @@ def set_active(payload: dict = Body(...)) -> dict:
     if dev_id and not any(d["id"] == dev_id for d in _devices()):
         raise HTTPException(404, "Geraet nicht gefunden")
     store.set_settings({"active_device": dev_id})
+    # Faehigkeiten gehoeren zum Geraet: nach dem Wechsel neu ermitteln.
+    scanner.forget_capabilities()
     return {"active": dev_id}
+
+
+@app.get("/api/devices/active/sources")
+def active_sources() -> dict:
+    """Quellen, die das aktive Geraet anbietet (eSCL ScannerCapabilities).
+
+    `sources` ist None, solange das unbekannt ist (Geraet schlaeft, kein
+    eSCL): dann bietet die Oberflaeche alles an und der Scan prueft selbst.
+    """
+    dev = scanner.active_device()
+    caps = scanner.source_caps(url=dev["url"], timeout=4.0) if dev["url"] else None
+    return {
+        "device": dev["id"],
+        "known": caps is not None,
+        "sources": [key for key in scanner.SOURCES if caps and key in caps] if caps else None,
+    }
 
 
 @app.put("/api/devices/{dev_id}")
@@ -625,6 +643,12 @@ def start_scan(payload: dict = Body(...)) -> dict:
         source = str(payload.get("source", "flatbed"))
         if source not in scanner.SOURCES:
             raise HTTPException(400, f"Unbekannte Quelle: {source}")
+        # Schon bekannt, dass das Geraet die Quelle nicht hat: gar nicht erst
+        # anlegen. Unbekannt -> der Scan prueft nach dem Aufwecken selbst.
+        try:
+            scanner.check_source(source, scanner.cached_source_caps())
+        except scanner.UnsupportedSource as exc:
+            raise HTTPException(400, str(exc)) from None
         resolution = int(payload.get("resolution", 300))
         if resolution not in (150, 200, 300, 600):
             raise HTTPException(400, "Auflösung muss 100/200/300/600 sein")

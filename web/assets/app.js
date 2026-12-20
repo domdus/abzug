@@ -27,6 +27,8 @@ const state = {
   exportTargets: new Set(),
   devices: [],
   activeDevice: "",
+  // Quellen, die das aktive Geraet anbietet; null = unbekannt (alles anbieten).
+  sources: null,
   polling: null,
 };
 
@@ -1578,9 +1580,43 @@ function setScanSettings(scan) {
 
 const SCAN_SOURCES = ["adf-duplex", "adf", "flatbed"];
 
+const SOURCE_LABELS = { flatbed: "Flachbett", adf: "Einzug", "adf-duplex": "Duplex" };
+
+/**
+ * Nicht angebotene Quellen sperren. Steht die gespeicherte Quelle darauf,
+ * wird auf den Einzug (sonst die erste angebotene) gewechselt - nie still:
+ * eine Meldung sagt, was passiert ist.
+ */
+function applySourceCaps() {
+  const caps = Array.isArray(state.sources) ? state.sources : null;
+  $$('input[name="source"]').forEach((input) => {
+    const ok = !caps || caps.includes(input.value);
+    input.disabled = !ok;
+    const seg = input.closest(".seg");
+    if (seg) {
+      seg.classList.toggle("is-unsupported", !ok);
+      if (ok) seg.removeAttribute("title");
+      else seg.title = "Von diesem Scanner nicht unterstützt";
+    }
+  });
+  if (!caps || caps.includes(state.scan.source)) return;
+  const before = state.scan.source;
+  const next = caps.includes("adf") ? "adf" : caps[0];
+  state.scan.source = next;
+  const radio = $(`input[name="source"][value="${next}"]`);
+  if (radio) radio.checked = true;
+  toast(
+    `„${SOURCE_LABELS[before] || before}“ wird von diesem Scanner nicht unterstützt – „${SOURCE_LABELS[next] || next}“ gewählt`,
+    "info",
+    8000,
+  );
+  saveScanSettings();
+}
+
 function renderScanControls() {
   const radio = $(`input[name="source"][value="${state.scan.source}"]`);
   if (radio) radio.checked = true;
+  applySourceCaps();
 
   const res = RESOLUTIONS.find((r) => r.value === Number(state.scan.resolution)) || RESOLUTIONS[2];
   $("#res-label").textContent = res.label;
@@ -1707,6 +1743,24 @@ async function loadDevices() {
   } catch (err) {
     console.warn(err);
   }
+  // Nicht abwarten: ein schlafender Drucker antwortet erst nach Sekunden.
+  loadSources();
+}
+
+/** Quellen des aktiven Geraets holen und die Auswahl daran anpassen. */
+async function loadSources() {
+  const asked = state.activeDevice;
+  let sources = null;
+  try {
+    const res = await api.call("/api/devices/active/sources");
+    sources = Array.isArray(res.sources) && res.sources.length ? res.sources : null;
+  } catch (err) {
+    console.warn(err);
+  }
+  // Inzwischen umgeschaltet: diese Antwort gilt nicht mehr.
+  if (asked !== state.activeDevice) return;
+  state.sources = sources;
+  applySourceCaps();
 }
 
 function activeDevice() {
@@ -1745,6 +1799,9 @@ async function selectDevice(id) {
   try {
     await api.call("/api/devices/active", { method: "PUT", body: JSON.stringify({ id }) });
     state.activeDevice = id;
+    state.sources = null;
+    applySourceCaps();
+    loadSources();
     renderDevicePill();
     $("#device-menu").hidden = true;
     $("#btn-device-menu").setAttribute("aria-expanded", "false");
@@ -1918,6 +1975,7 @@ $("#dev-add").addEventListener("click", async () => {
     state.activeDevice = res.active;
     renderDevicePill();
     renderDeviceList();
+    loadSources();
     stopEditDevice();
     toast(`Scanner „${name}“ gespeichert`, "ok");
     if (res.warn) toast(`Hinweis: ${res.warn}`, "error", 8000);

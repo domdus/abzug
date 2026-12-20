@@ -184,6 +184,7 @@ cookie when loading and works with that, even when a key is set.
 |---|---|---|
 | `POST` | `/api/scan` | Start a scan (`source`, `resolution`, `mode`, `session_id`) |
 | `GET` | `/api/status` | Device state (`pwg:State`, open jobs) |
+| `GET` | `/api/devices/active/sources` | Sources the active scanner offers (`flatbed`, `adf`, `adf-duplex`; `null` = unknown) |
 | `GET` | `/api/sessions/{id}` | Batch with pages, dividers and splits |
 | `POST` | `/api/pages/{id}/rotate` | Rotate 90° |
 | `DELETE` | `/api/pages/{id}` | Hide a page (`?drop_session=1` removes an empty batch) |
