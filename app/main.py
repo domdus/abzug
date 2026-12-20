@@ -32,8 +32,10 @@ from fastapi.staticfiles import StaticFiles
 import blank as blankcheck
 import deskew
 import exporters
+import ocr
 import orient
 import scanner
+import splitai
 from pdf import build_pdf
 from store import Store
 
@@ -103,6 +105,137 @@ def blank_auto() -> bool:
 
 
 SCAN_SOURCES = ("adf-duplex", "adf", "flatbed")
+
+
+# --------------------------------------------------------------------------
+# KI-Trennung: Einstellungen
+# --------------------------------------------------------------------------
+def ai_config() -> splitai.SplitConfig:
+    """Bei jedem Aufruf frisch gelesen: Aenderungen wirken ohne Neustart."""
+    return splitai.SplitConfig.from_settings(store.all_settings())
+
+
+def _setting_or_env(key: str, var: str) -> str:
+    raw = store.all_settings().get(key)
+    if raw is None or str(raw).strip() == "":
+        raw = os.environ.get(var, "")
+    return str(raw or "").strip()
+
+
+def ai_auto_export() -> bool:
+    """Im Automatikmodus nach sicherem Ergebnis gleich exportieren (Standard an)."""
+    raw = _setting_or_env("ai_auto_export", "ABZUG_AI_AUTO_EXPORT").lower()
+    if not raw:
+        return True
+    return raw in ("1", "true", "yes", "on", "ja")
+
+
+def ai_export_target() -> str | None:
+    """Archiv fuer den automatischen Export.
+
+    Welche Ziele die Oberflaeche ankreuzt, liegt im Browser - der Server
+    weiss davon nichts. Deshalb eine eigene Einstellung; leer heisst "das
+    erste eingerichtete Archiv" (Paperless vor Papra, wie in der Liste).
+    """
+    available = list(exporters.targets())
+    wanted = _setting_or_env("ai_export_target", "ABZUG_AI_EXPORT_TARGET")
+    if wanted in available:
+        return wanted
+    return available[0] if available else None
+
+
+_AI_NAME_RE = re.compile(r"^[A-Za-z0-9._:/@+-]{1,200}$")
+_OCR_LANG_RE = re.compile(r"^[A-Za-z_]{3,20}(\+[A-Za-z_]{3,20}){0,5}$")
+AI_EXPORT_TARGETS = ("paperless", "papra")
+
+
+def _ai_setting_values(payload: dict) -> dict[str, str]:
+    """KI-Felder aus PUT /api/settings pruefen. Ungueltiges gibt HTTP 400.
+
+    Ein leerer Wert loescht die gespeicherte Einstellung; dann gilt wieder
+    die Umgebungsvariable bzw. der Standard.
+    """
+    values: dict[str, str] = {}
+
+    def text(key: str) -> str:
+        return str(payload.get(key) if payload.get(key) is not None else "").strip()
+
+    if "ai_split_mode" in payload:
+        mode = text("ai_split_mode").lower()
+        if mode not in splitai.MODES:
+            raise HTTPException(400, "KI-Trennung: Modus muss off, semi oder auto sein")
+        values["ai_split_mode"] = mode
+    if "ai_url" in payload:
+        url = text("ai_url").rstrip("/")
+        if url and not re.match(r"^https?://[^\s/]+(:\d+)?(/\S*)?$", url):
+            raise HTTPException(400, "KI-Trennung: Adresse muss mit http:// oder https:// beginnen")
+        values["ai_url"] = url
+    for key, label in (("ai_model", "Modell"), ("ai_vision_model", "Bildmodell")):
+        if key in payload:
+            name = text(key)
+            if name and not _AI_NAME_RE.match(name):
+                raise HTTPException(400, f"KI-Trennung: ungültiger Name für {label}")
+            values[key] = name
+    if "ai_threshold" in payload:
+        raw = text("ai_threshold").replace(",", ".")
+        if raw:
+            try:
+                value = float(raw)
+            except ValueError:
+                raise HTTPException(400, "KI-Trennung: Schwelle ist keine Zahl") from None
+            if not 0.5 <= value <= 1.0:
+                raise HTTPException(400, "KI-Trennung: Schwelle muss zwischen 0.5 und 1.0 liegen")
+            raw = f"{value:.2f}"
+        values["ai_threshold"] = raw
+    if "ai_num_ctx" in payload:
+        raw = text("ai_num_ctx")
+        if raw:
+            if not raw.isdigit() or not 1024 <= int(raw) <= 131072:
+                raise HTTPException(400, "KI-Trennung: Kontext muss 1024 bis 131072 sein")
+            raw = str(int(raw))
+        values["ai_num_ctx"] = raw
+    if "ai_timeout" in payload:
+        raw = text("ai_timeout").replace(",", ".")
+        if raw:
+            try:
+                value = float(raw)
+            except ValueError:
+                raise HTTPException(400, "KI-Trennung: Zeitlimit ist keine Zahl") from None
+            if not 5 <= value <= 900:
+                raise HTTPException(400, "KI-Trennung: Zeitlimit muss 5 bis 900 Sekunden sein")
+            raw = str(int(value)) if value == int(value) else str(value)
+        values["ai_timeout"] = raw
+    if "ocr_lang" in payload:
+        lang = text("ocr_lang")
+        if lang and not _OCR_LANG_RE.match(lang):
+            raise HTTPException(400, "Texterkennung: Sprache wie deu+eng angeben")
+        values["ocr_lang"] = lang
+    if "ai_auto_export" in payload:
+        values["ai_auto_export"] = "1" if payload.get("ai_auto_export") else "0"
+    if "ai_export_target" in payload:
+        target = text("ai_export_target")
+        if target and target not in AI_EXPORT_TARGETS:
+            raise HTTPException(400, "KI-Trennung: Exportziel muss paperless oder papra sein")
+        values["ai_export_target"] = target
+    return values
+
+
+def ai_settings_view() -> dict:
+    """Wirksame Werte (gespeichert, sonst Umgebung, sonst Standard)."""
+    cfg = ai_config()
+    return {
+        "ai_split_mode": cfg.mode,
+        "ai_url": cfg.url,
+        "ai_model": cfg.model,
+        "ai_threshold": cfg.threshold,
+        "ai_vision_model": cfg.vision_model or "",
+        "ai_num_ctx": cfg.num_ctx,
+        "ai_timeout": cfg.timeout,
+        "ocr_lang": cfg.ocr_lang,
+        "ai_auto_export": ai_auto_export(),
+        "ai_export_target": _setting_or_env("ai_export_target", "ABZUG_AI_EXPORT_TARGET"),
+        "ocr_available": ocr.available(),
+    }
 
 
 def scan_settings() -> dict:
@@ -1140,6 +1273,7 @@ def get_settings() -> dict:
             {"id": key, "label": cfg["label"], "url": cfg["url"]}
             for key, cfg in exporters.targets().items()
         ],
+        **ai_settings_view(),
     }
 
 
@@ -1159,7 +1293,8 @@ def delete_api_key() -> dict:
 
 @app.put("/api/settings")
 def put_settings(payload: dict = Body(...)) -> dict:
-    values: dict[str, str] = {}
+    # KI-Felder zuerst pruefen: ein ungueltiger Wert speichert gar nichts.
+    values: dict[str, str] = _ai_setting_values(payload)
     if "blank_auto" in payload:
         values["blank_auto"] = "1" if payload.get("blank_auto") else "0"
     if "deskew_auto" in payload:
