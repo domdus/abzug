@@ -699,10 +699,15 @@ def undo(hid: int) -> dict:
     elif kind == "session_delete":
         if sid:
             store.restore_session(sid)
-    elif kind == "split_add":
-        store.set_split(sid, data["page_ids"][0], False)
-    elif kind == "split_remove":
-        store.set_split(sid, data["page_ids"][0], True)
+    elif kind in ("split_add", "split_remove"):
+        # Aeltere Eintraege (Zusammenfuehren einer Einzelseite bis 1.2.2) tragen
+        # "page_id" statt "page_ids" - beide Formen muessen sich zuruecknehmen
+        # lassen, sonst endet das Rueckgaengig in einem KeyError (HTTP 500).
+        ids = data.get("page_ids")
+        if ids is None:
+            ids = [data["page_id"]] if data.get("page_id") is not None else []
+        for pid in ids:
+            store.set_split(sid, int(pid), kind == "split_remove")
     elif kind == "reorder":
         store.reorder(sid, data["before"])
     return {"ok": True, "kind": kind, "items": store.list_history(10)}
@@ -747,17 +752,23 @@ def merge_pages(payload: dict = Body(...)) -> dict:
     if len(chosen) == 1:
         pid = chosen[0]
         idx = order.index(pid)
+        wanted = []
+        if idx > 0:
+            wanted.append(pid)
+        if idx + 1 < len(order):
+            wanted.append(order[idx + 1])
+        # Nur die wirklich neuen Trenner merken: ein schon vorhandener darf beim
+        # Rueckgaengig nicht mit verschwinden.
+        existing = set(store.get_splits(sid))
+        added = [p for p in wanted if p not in existing]
         with store._lock, store._conn() as con:  # noqa: SLF001 - single process
-            if idx > 0:
-                con.execute(
-                    "INSERT OR IGNORE INTO splits (session_id, page_id) VALUES (?,?)", (sid, pid)
-                )
-            if idx + 1 < len(order):
+            for split_pid in added:
                 con.execute(
                     "INSERT OR IGNORE INTO splits (session_id, page_id) VALUES (?,?)",
-                    (sid, order[idx + 1]),
+                    (sid, split_pid),
                 )
-        store.push_history("split_add", "Trenner gesetzt", {"sid": sid, "page_id": pid})
+        if added:
+            store.push_history("split_add", "Trenner gesetzt", {"sid": sid, "page_ids": added})
         return {
             "pages": order,
             "splits": store.get_splits(sid),
