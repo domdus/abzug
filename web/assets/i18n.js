@@ -335,6 +335,54 @@
     "Token wird abgelehnt": "token is rejected",
     "Antwort ohne Task-ID": "Response without task ID",
     "Antwort ohne Dokument-ID": "Response without document ID",
+    // KI-Trennung
+    "Trennstellen vorschlagen": "Suggest split points",
+    "Alle sicheren übernehmen": "Apply all confident ones",
+    "Neu berechnen": "Recalculate",
+    "Bestätigen": "Confirm",
+    "Verwerfen": "Dismiss",
+    "Eine Seite früher": "One page earlier",
+    "Eine Seite später": "One page later",
+    "prüfen": "check",
+    "Widerspruch": "conflict",
+    "veraltet": "outdated",
+    "KI": "AI",
+    "KI-Trennung läuft": "AI splitting running",
+    "Texterkennung": "Text recognition",
+    "Trennstellen werden gesucht": "Looking for split points",
+    "Analyse startet": "Starting analysis",
+    "Abgebrochen": "Cancelled",
+    "Abgebrochen (Neustart)": "Cancelled (restart)",
+    "Vorschläge veraltet – Seiten wurden geändert": "Suggestions outdated – pages were changed",
+    "Seiten wurden während der Analyse geändert – bitte neu berechnen": "Pages changed during the analysis – please recalculate",
+    "Vorschlag veraltet – Seiten wurden geändert. „Neu berechnen“ aktualisiert ihn.": "Suggestion outdated – pages were changed. “Recalculate” updates it.",
+    "Klick = bestätigen · Rechtsklick = weitere Aktionen": "Click = confirm · right-click = more actions",
+    "Vorschlag übernommen": "Suggestion applied",
+    "Vorschlag verworfen": "Suggestion dismissed",
+    "Trenner verschoben": "Divider moved",
+    "1 Trenner übernommen": "1 divider applied",
+    "KI-Trenner übernommen": "AI divider applied",
+    "KI-Vorschlag verworfen": "AI suggestion dismissed",
+    "KI-Trenner verschoben": "AI divider moved",
+    "KI-Trenner automatisch gesetzt": "AI dividers set automatically",
+    "Kein Archiv eingerichtet – nicht exportiert": "No archive configured – not exported",
+    "Keine Texterkennung (tesseract-ocr, tesseract-ocr-deu installiert?)": "No text recognition (is tesseract-ocr, tesseract-ocr-deu installed?)",
+    "KI-Trennung": "AI splitting",
+    "Modus der KI-Trennung": "AI splitting mode",
+    "Aus": "Off",
+    "Vorschlagen": "Suggest",
+    "Vorschlagen: nach jedem Scan Trennstellen markieren, Sie bestätigen. Automatisch: nur wenn jede Stelle sicher ist, selbst trennen; sonst zur Prüfung stehen lassen.": "Suggest: mark split points after every scan, you confirm. Automatic: split on its own only if every point is certain; otherwise leave it for review.",
+    "Ollama-Adresse": "Ollama address",
+    "Modell": "Model",
+    "Bildmodell (optional)": "Vision model (optional)",
+    "z. B. qwen2.5vl:7b – leer = aus": "e.g. qwen2.5vl:7b – empty = off",
+    "Sicherheitsschwelle": "Confidence threshold",
+    "Automatisch: nach sicherer Trennung sofort exportieren": "Automatic: export right after a confident split",
+    "Archiv für den automatischen Export": "Archive for automatic export",
+    "Erstes Archiv": "First archive",
+    "Texterkennung fehlt: tesseract-ocr und tesseract-ocr-deu installieren. Ohne sie trennen nur Leerseiten und das Bildmodell.": "Text recognition missing: install tesseract-ocr and tesseract-ocr-deu. Without it only blank pages and the vision model can split.",
+    "Der Seitentext geht nur an die hier eingetragene Ollama-Instanz.": "Page text is only sent to the Ollama instance entered here.",
+    "prüfe …": "checking …",
   };
 
   /* ------------------------------------------------------------------ Italienisch */
@@ -638,6 +686,54 @@
     "Token wird abgelehnt": "il token è stato rifiutato",
     "Antwort ohne Task-ID": "Risposta senza ID attività",
     "Antwort ohne Dokument-ID": "Risposta senza ID documento",
+    // KI-Trennung
+    "Trennstellen vorschlagen": "Suggerisci punti di separazione",
+    "Alle sicheren übernehmen": "Applica tutti quelli sicuri",
+    "Neu berechnen": "Ricalcola",
+    "Bestätigen": "Conferma",
+    "Verwerfen": "Scarta",
+    "Eine Seite früher": "Una pagina prima",
+    "Eine Seite später": "Una pagina dopo",
+    "prüfen": "verifica",
+    "Widerspruch": "conflitto",
+    "veraltet": "obsoleto",
+    "KI": "IA",
+    "KI-Trennung läuft": "Separazione IA in corso",
+    "Texterkennung": "Riconoscimento testo",
+    "Trennstellen werden gesucht": "Ricerca dei punti di separazione",
+    "Analyse startet": "Avvio analisi",
+    "Abgebrochen": "Annullato",
+    "Abgebrochen (Neustart)": "Annullato (riavvio)",
+    "Vorschläge veraltet – Seiten wurden geändert": "Suggerimenti obsoleti – pagine modificate",
+    "Seiten wurden während der Analyse geändert – bitte neu berechnen": "Pagine modificate durante l'analisi – ricalcolare",
+    "Vorschlag veraltet – Seiten wurden geändert. „Neu berechnen“ aktualisiert ihn.": "Suggerimento obsoleto – pagine modificate. “Ricalcola” lo aggiorna.",
+    "Klick = bestätigen · Rechtsklick = weitere Aktionen": "Clic = conferma · clic destro = altre azioni",
+    "Vorschlag übernommen": "Suggerimento applicato",
+    "Vorschlag verworfen": "Suggerimento scartato",
+    "Trenner verschoben": "Separatore spostato",
+    "1 Trenner übernommen": "1 separatore applicato",
+    "KI-Trenner übernommen": "Separatore IA applicato",
+    "KI-Vorschlag verworfen": "Suggerimento IA scartato",
+    "KI-Trenner verschoben": "Separatore IA spostato",
+    "KI-Trenner automatisch gesetzt": "Separatori IA impostati automaticamente",
+    "Kein Archiv eingerichtet – nicht exportiert": "Nessun archivio configurato – non esportato",
+    "Keine Texterkennung (tesseract-ocr, tesseract-ocr-deu installiert?)": "Nessun riconoscimento testo (tesseract-ocr, tesseract-ocr-deu installati?)",
+    "KI-Trennung": "Separazione IA",
+    "Modus der KI-Trennung": "Modalità separazione IA",
+    "Aus": "Off",
+    "Vorschlagen": "Suggerisci",
+    "Vorschlagen: nach jedem Scan Trennstellen markieren, Sie bestätigen. Automatisch: nur wenn jede Stelle sicher ist, selbst trennen; sonst zur Prüfung stehen lassen.": "Suggerisci: dopo ogni scansione segna i punti di separazione, tu confermi. Automatico: separa da solo solo se ogni punto è sicuro; altrimenti lo lascia da verificare.",
+    "Ollama-Adresse": "Indirizzo Ollama",
+    "Modell": "Modello",
+    "Bildmodell (optional)": "Modello visivo (opzionale)",
+    "z. B. qwen2.5vl:7b – leer = aus": "es. qwen2.5vl:7b – vuoto = off",
+    "Sicherheitsschwelle": "Soglia di sicurezza",
+    "Automatisch: nach sicherer Trennung sofort exportieren": "Automatico: esporta subito dopo una separazione sicura",
+    "Archiv für den automatischen Export": "Archivio per l'esportazione automatica",
+    "Erstes Archiv": "Primo archivio",
+    "Texterkennung fehlt: tesseract-ocr und tesseract-ocr-deu installieren. Ohne sie trennen nur Leerseiten und das Bildmodell.": "Riconoscimento testo mancante: installare tesseract-ocr e tesseract-ocr-deu. Senza, separano solo le pagine vuote e il modello visivo.",
+    "Der Seitentext geht nur an die hier eingetragene Ollama-Instanz.": "Il testo delle pagine va solo all'istanza Ollama indicata qui.",
+    "prüfe …": "verifica …",
   };
 
   /* ------------------------------------------------------------------ Spanisch */
@@ -941,6 +1037,54 @@
     "Token wird abgelehnt": "el token fue rechazado",
     "Antwort ohne Task-ID": "Respuesta sin ID de tarea",
     "Antwort ohne Dokument-ID": "Respuesta sin ID de documento",
+    // KI-Trennung
+    "Trennstellen vorschlagen": "Sugerir puntos de separación",
+    "Alle sicheren übernehmen": "Aplicar todos los seguros",
+    "Neu berechnen": "Recalcular",
+    "Bestätigen": "Confirmar",
+    "Verwerfen": "Descartar",
+    "Eine Seite früher": "Una página antes",
+    "Eine Seite später": "Una página después",
+    "prüfen": "revisar",
+    "Widerspruch": "conflicto",
+    "veraltet": "obsoleto",
+    "KI": "IA",
+    "KI-Trennung läuft": "Separación IA en curso",
+    "Texterkennung": "Reconocimiento de texto",
+    "Trennstellen werden gesucht": "Buscando puntos de separación",
+    "Analyse startet": "Iniciando análisis",
+    "Abgebrochen": "Cancelado",
+    "Abgebrochen (Neustart)": "Cancelado (reinicio)",
+    "Vorschläge veraltet – Seiten wurden geändert": "Sugerencias obsoletas – se cambiaron páginas",
+    "Seiten wurden während der Analyse geändert – bitte neu berechnen": "Las páginas cambiaron durante el análisis – recalcule",
+    "Vorschlag veraltet – Seiten wurden geändert. „Neu berechnen“ aktualisiert ihn.": "Sugerencia obsoleta – se cambiaron páginas. «Recalcular» la actualiza.",
+    "Klick = bestätigen · Rechtsklick = weitere Aktionen": "Clic = confirmar · clic derecho = más acciones",
+    "Vorschlag übernommen": "Sugerencia aplicada",
+    "Vorschlag verworfen": "Sugerencia descartada",
+    "Trenner verschoben": "Separador movido",
+    "1 Trenner übernommen": "1 separador aplicado",
+    "KI-Trenner übernommen": "Separador IA aplicado",
+    "KI-Vorschlag verworfen": "Sugerencia IA descartada",
+    "KI-Trenner verschoben": "Separador IA movido",
+    "KI-Trenner automatisch gesetzt": "Separadores IA colocados automáticamente",
+    "Kein Archiv eingerichtet – nicht exportiert": "Ningún archivo configurado – no exportado",
+    "Keine Texterkennung (tesseract-ocr, tesseract-ocr-deu installiert?)": "Sin reconocimiento de texto (¿tesseract-ocr, tesseract-ocr-deu instalados?)",
+    "KI-Trennung": "Separación IA",
+    "Modus der KI-Trennung": "Modo de separación IA",
+    "Aus": "Desactivado",
+    "Vorschlagen": "Sugerir",
+    "Vorschlagen: nach jedem Scan Trennstellen markieren, Sie bestätigen. Automatisch: nur wenn jede Stelle sicher ist, selbst trennen; sonst zur Prüfung stehen lassen.": "Sugerir: tras cada escaneo marca los puntos de separación, usted confirma. Automático: separa solo si cada punto es seguro; si no, lo deja para revisar.",
+    "Ollama-Adresse": "Dirección de Ollama",
+    "Modell": "Modelo",
+    "Bildmodell (optional)": "Modelo de visión (opcional)",
+    "z. B. qwen2.5vl:7b – leer = aus": "p. ej. qwen2.5vl:7b – vacío = desactivado",
+    "Sicherheitsschwelle": "Umbral de seguridad",
+    "Automatisch: nach sicherer Trennung sofort exportieren": "Automático: exportar justo después de una separación segura",
+    "Archiv für den automatischen Export": "Archivo para la exportación automática",
+    "Erstes Archiv": "Primer archivo",
+    "Texterkennung fehlt: tesseract-ocr und tesseract-ocr-deu installieren. Ohne sie trennen nur Leerseiten und das Bildmodell.": "Falta el reconocimiento de texto: instale tesseract-ocr y tesseract-ocr-deu. Sin él solo separan las páginas vacías y el modelo de visión.",
+    "Der Seitentext geht nur an die hier eingetragene Ollama-Instanz.": "El texto de las páginas solo se envía a la instancia de Ollama indicada aquí.",
+    "prüfe …": "comprobando …",
   };
 
   /* ------------------------------------------------------------------ Französisch */
@@ -1244,6 +1388,54 @@
     "Token wird abgelehnt": "le jeton est refusé",
     "Antwort ohne Task-ID": "Réponse sans ID de tâche",
     "Antwort ohne Dokument-ID": "Réponse sans ID de document",
+    // KI-Trennung
+    "Trennstellen vorschlagen": "Suggérer les séparations",
+    "Alle sicheren übernehmen": "Appliquer toutes les sûres",
+    "Neu berechnen": "Recalculer",
+    "Bestätigen": "Confirmer",
+    "Verwerfen": "Rejeter",
+    "Eine Seite früher": "Une page plus tôt",
+    "Eine Seite später": "Une page plus tard",
+    "prüfen": "vérifier",
+    "Widerspruch": "conflit",
+    "veraltet": "obsolète",
+    "KI": "IA",
+    "KI-Trennung läuft": "Séparation IA en cours",
+    "Texterkennung": "Reconnaissance de texte",
+    "Trennstellen werden gesucht": "Recherche des séparations",
+    "Analyse startet": "Démarrage de l'analyse",
+    "Abgebrochen": "Annulé",
+    "Abgebrochen (Neustart)": "Annulé (redémarrage)",
+    "Vorschläge veraltet – Seiten wurden geändert": "Suggestions obsolètes – pages modifiées",
+    "Seiten wurden während der Analyse geändert – bitte neu berechnen": "Pages modifiées pendant l'analyse – veuillez recalculer",
+    "Vorschlag veraltet – Seiten wurden geändert. „Neu berechnen“ aktualisiert ihn.": "Suggestion obsolète – pages modifiées. « Recalculer » la met à jour.",
+    "Klick = bestätigen · Rechtsklick = weitere Aktionen": "Clic = confirmer · clic droit = autres actions",
+    "Vorschlag übernommen": "Suggestion appliquée",
+    "Vorschlag verworfen": "Suggestion rejetée",
+    "Trenner verschoben": "Séparateur déplacé",
+    "1 Trenner übernommen": "1 séparateur appliqué",
+    "KI-Trenner übernommen": "Séparateur IA appliqué",
+    "KI-Vorschlag verworfen": "Suggestion IA rejetée",
+    "KI-Trenner verschoben": "Séparateur IA déplacé",
+    "KI-Trenner automatisch gesetzt": "Séparateurs IA placés automatiquement",
+    "Kein Archiv eingerichtet – nicht exportiert": "Aucune archive configurée – non exporté",
+    "Keine Texterkennung (tesseract-ocr, tesseract-ocr-deu installiert?)": "Pas de reconnaissance de texte (tesseract-ocr, tesseract-ocr-deu installés ?)",
+    "KI-Trennung": "Séparation IA",
+    "Modus der KI-Trennung": "Mode de séparation IA",
+    "Aus": "Désactivé",
+    "Vorschlagen": "Suggérer",
+    "Vorschlagen: nach jedem Scan Trennstellen markieren, Sie bestätigen. Automatisch: nur wenn jede Stelle sicher ist, selbst trennen; sonst zur Prüfung stehen lassen.": "Suggérer : après chaque numérisation, les séparations sont marquées, vous confirmez. Automatique : sépare seul seulement si chaque point est sûr ; sinon laisse à vérifier.",
+    "Ollama-Adresse": "Adresse Ollama",
+    "Modell": "Modèle",
+    "Bildmodell (optional)": "Modèle de vision (facultatif)",
+    "z. B. qwen2.5vl:7b – leer = aus": "p. ex. qwen2.5vl:7b – vide = désactivé",
+    "Sicherheitsschwelle": "Seuil de confiance",
+    "Automatisch: nach sicherer Trennung sofort exportieren": "Automatique : exporter dès qu'une séparation est sûre",
+    "Archiv für den automatischen Export": "Archive pour l'export automatique",
+    "Erstes Archiv": "Première archive",
+    "Texterkennung fehlt: tesseract-ocr und tesseract-ocr-deu installieren. Ohne sie trennen nur Leerseiten und das Bildmodell.": "Reconnaissance de texte absente : installez tesseract-ocr et tesseract-ocr-deu. Sans elle, seules les pages vides et le modèle de vision séparent.",
+    "Der Seitentext geht nur an die hier eingetragene Ollama-Instanz.": "Le texte des pages n'est envoyé qu'à l'instance Ollama saisie ici.",
+    "prüfe …": "vérification …",
   };
 
 
@@ -1336,6 +1528,36 @@
     rule(l, "^Versuch (\\d+) von (\\d+) läuft$", { en: "Attempt $1 of $2 running", it: "Tentativo $1 di $2 in corso", es: "Intento $1 de $2 en curso", fr: "Tentative $1 sur $2 en cours" }[l]);
     rule(l, "^Versuch (\\d+) von (\\d+) fehlgeschlagen: (.+)$", { en: "Attempt $1 of $2 failed: $3", it: "Tentativo $1 di $2 non riuscito: $3", es: "Intento $1 de $2 fallido: $3", fr: "Tentative $1 sur $2 échouée : $3" }[l]);
     rule(l, "^nicht erreichbar – (.+)$", { en: "not reachable – $1", it: "non raggiungibile – $1", es: "no accesible – $1", fr: "inaccessible – $1" }[l]);
+  });
+
+  // KI-Trennung: Meldungen mit Zahlen und Namen
+  ["en", "it", "es", "fr"].forEach((l) => {
+    rule(l, "^Texterkennung (\\d+)/(\\d+)$", { en: "Text recognition $1/$2", it: "Riconoscimento testo $1/$2", es: "Reconocimiento de texto $1/$2", fr: "Reconnaissance de texte $1/$2" }[l]);
+    rule(l, "^Trennstellen werden gesucht (\\d+)/(\\d+)$", { en: "Looking for split points $1/$2", it: "Ricerca punti di separazione $1/$2", es: "Buscando puntos de separación $1/$2", fr: "Recherche des séparations $1/$2" }[l]);
+    rule(l, "^(\\d+) Trennstelle\\(n\\) vorgeschlagen, (\\d+) zu prüfen$", { en: "$1 split point(s) suggested, $2 to check", it: "$1 punto/i di separazione suggerito/i, $2 da verificare", es: "$1 punto(s) de separación sugerido(s), $2 por revisar", fr: "$1 séparation(s) suggérée(s), $2 à vérifier" }[l]);
+    rule(l, "^(\\d+) Trennstelle\\(n\\) vorgeschlagen$", { en: "$1 split point(s) suggested", it: "$1 punto/i di separazione suggerito/i", es: "$1 punto(s) de separación sugerido(s)", fr: "$1 séparation(s) suggérée(s)" }[l]);
+    rule(l, "^(\\d+) Trenner automatisch gesetzt, (\\d+) Trennblatt/-blätter stillgelegt$", { en: "$1 divider(s) set automatically, $2 separator sheet(s) disabled", it: "$1 separatore/i impostato/i automaticamente, $2 foglio/i separatore disattivato/i", es: "$1 separador(es) colocado(s) automáticamente, $2 hoja(s) separadora(s) desactivada(s)", fr: "$1 séparateur(s) placé(s) automatiquement, $2 feuille(s) intercalaire(s) désactivée(s)" }[l]);
+    rule(l, "^(\\d+) Trenner automatisch gesetzt$", { en: "$1 divider(s) set automatically", it: "$1 separatore/i impostato/i automaticamente", es: "$1 separador(es) colocado(s) automáticamente", fr: "$1 séparateur(s) placé(s) automatiquement" }[l]);
+    rule(l, "^(\\d+) Dokument\\(e\\) nach (.+) exportiert$", { en: "$1 document(s) exported to $2", it: "$1 documento/i esportato/i in $2", es: "$1 documento(s) exportado(s) a $2", fr: "$1 document(s) exporté(s) vers $2" }[l]);
+    rule(l, "^(\\d+) Trenner übernommen$", { en: "$1 dividers applied", it: "$1 separatori applicati", es: "$1 separadores aplicados", fr: "$1 séparateurs appliqués" }[l]);
+    rule(l, "^KI-Trennung: (\\d+) Stelle\\(n\\) prüfen$", { en: "AI splitting: $1 point(s) to check", it: "Separazione IA: $1 punto/i da verificare", es: "Separación IA: $1 punto(s) por revisar", fr: "Séparation IA : $1 point(s) à vérifier" }[l]);
+    rule(l, "^Vorschlag: neues Dokument \\((\\d+) %\\)$", { en: "Suggestion: new document ($1 %)", it: "Suggerimento: nuovo documento ($1 %)", es: "Sugerencia: documento nuevo ($1 %)", fr: "Suggestion : nouveau document ($1 %)" }[l]);
+    rule(l, "^Vorschlag: zusammenlassen \\((\\d+) %\\)$", { en: "Suggestion: keep together ($1 %)", it: "Suggerimento: tenere insieme ($1 %)", es: "Sugerencia: mantener juntos ($1 %)", fr: "Suggestion : garder ensemble ($1 %)" }[l]);
+    rule(l, "^Vorschlag: neues Dokument$", { en: "Suggestion: new document", it: "Suggerimento: nuovo documento", es: "Sugerencia: documento nuevo", fr: "Suggestion : nouveau document" }[l]);
+    rule(l, "^Vorschlag: zusammenlassen$", { en: "Suggestion: keep together", it: "Suggerimento: tenere insieme", es: "Sugerencia: mantener juntos", fr: "Suggestion : garder ensemble" }[l]);
+    rule(l, "^Vorschlag: unklar$", { en: "Suggestion: unclear", it: "Suggerimento: incerto", es: "Sugerencia: dudosa", fr: "Suggestion : incertaine" }[l]);
+    rule(l, "^Begründung: (.+)$", { en: "Reason: $1", it: "Motivo: $1", es: "Motivo: $1", fr: "Motif : $1" }[l]);
+    rule(l, "^Quelle: Regel$", { en: "Source: rule", it: "Fonte: regola", es: "Fuente: regla", fr: "Source : règle" }[l]);
+    rule(l, "^Quelle: Sprachmodell$", { en: "Source: language model", it: "Fonte: modello linguistico", es: "Fuente: modelo de lenguaje", fr: "Source : modèle de langage" }[l]);
+    rule(l, "^Quelle: Bildmodell$", { en: "Source: vision model", it: "Fonte: modello visivo", es: "Fuente: modelo de visión", fr: "Source : modèle de vision" }[l]);
+    rule(l, "^Quelle: (.+)$", { en: "Source: $1", it: "Fonte: $1", es: "Fuente: $1", fr: "Source : $1" }[l]);
+    rule(l, "^KI nicht erreichbar – nur Regeln \\((.+)\\)$", { en: "AI not reachable – rules only ($1)", it: "IA non raggiungibile – solo regole ($1)", es: "IA no accesible – solo reglas ($1)", fr: "IA inaccessible – règles seulement ($1)" }[l]);
+    rule(l, "^Bildmodell nicht verfügbar \\((.+)\\)$", { en: "Vision model not available ($1)", it: "Modello visivo non disponibile ($1)", es: "Modelo de visión no disponible ($1)", fr: "Modèle de vision indisponible ($1)" }[l]);
+    rule(l, "^Export nach (.+) unsicher: (.+)$", { en: "Export to $1 unconfirmed: $2", it: "Esportazione in $1 non confermata: $2", es: "Exportación a $1 sin confirmar: $2", fr: "Export vers $1 non confirmé : $2" }[l]);
+    rule(l, "^Analyse fehlgeschlagen: (.+)$", { en: "Analysis failed: $1", it: "Analisi non riuscita: $1", es: "Análisis fallido: $1", fr: "Analyse échouée : $1" }[l]);
+    rule(l, "^Vorschlag nicht übernommen: (.+)$", { en: "Suggestion not applied: $1", it: "Suggerimento non applicato: $1", es: "Sugerencia no aplicada: $1", fr: "Suggestion non appliquée : $1" }[l]);
+    rule(l, "^Analyse nicht gestartet: (.+)$", { en: "Analysis not started: $1", it: "Analisi non avviata: $1", es: "Análisis no iniciado: $1", fr: "Analyse non démarrée : $1" }[l]);
+    rule(l, "^Abbrechen fehlgeschlagen: (.+)$", { en: "Cancelling failed: $1", it: "Annullamento non riuscito: $1", es: "No se pudo cancelar: $1", fr: "Échec de l'annulation : $1" }[l]);
   });
 
   /* ------------------------------------------------------------------ Motor */

@@ -237,6 +237,12 @@
             <button class="menu-item" type="button" data-more="blank">
               <svg class="ico" aria-hidden="true"><use href="#i-file-text"/></svg><span>Leere Seiten erkennen</span>
             </button>
+            <button class="menu-item ai-only" type="button" data-more="ai-split" hidden>
+              <svg class="ico" aria-hidden="true"><use href="#i-sparkles"/></svg><span>Trennstellen vorschlagen</span>
+            </button>
+            <button class="menu-item ai-only" type="button" data-more="ai-accept-all" hidden>
+              <svg class="ico" aria-hidden="true"><use href="#i-check-check"/></svg><span>Alle sicheren übernehmen</span>
+            </button>
 
           </div>
         </div>
@@ -254,6 +260,22 @@
         </div>
         </div>
       </div>
+    </div>
+
+    <div id="ai-bar" class="ai-bar" hidden role="status" aria-live="polite">
+      <svg class="ico" aria-hidden="true"><use href="#i-sparkles"/></svg>
+      <span id="ai-bar-text" class="ai-bar-text"></span>
+      <progress id="ai-bar-progress" class="ai-bar-progress" max="1" value="0"></progress>
+      <span id="ai-bar-hint" class="ai-bar-hint muted"></span>
+      <button id="ai-bar-accept" class="btn btn-sm" type="button" hidden>
+        <svg class="ico" aria-hidden="true"><use href="#i-check-check"/></svg> Alle sicheren übernehmen
+      </button>
+      <button id="ai-bar-rerun" class="btn btn-sm btn-ghost" type="button" hidden>
+        <svg class="ico" aria-hidden="true"><use href="#i-refresh-cw"/></svg> Neu berechnen
+      </button>
+      <button id="ai-bar-cancel" class="btn btn-sm btn-ghost" type="button" hidden>
+        <svg class="ico" aria-hidden="true"><use href="#i-x"/></svg> Abbrechen
+      </button>
     </div>
 
     <div id="pages" class="pages" data-size="m"></div>
@@ -456,6 +478,45 @@
           Schiefe Seiten nach jedem Scan automatisch begradigen</label>
         <p id="deskew-hint" class="api-hint">Gerade gezogen werden nur kleine
           Schieflagen (bis 8°). Das A4-Format bleibt erhalten, freie Ecken werden weiß gefüllt.</p>
+      </div>
+    </div>
+
+    <div class="field archive-block design-block ai-block">
+      <div class="block-title">KI-Trennung</div>
+      <div class="block-body">
+        <div class="segmented ai-mode-switch" role="radiogroup" aria-label="Modus der KI-Trennung">
+          <label class="seg"><input type="radio" name="ai-mode" value="off" checked><span>Aus</span></label>
+          <label class="seg"><input type="radio" name="ai-mode" value="semi"><span>Vorschlagen</span></label>
+          <label class="seg"><input type="radio" name="ai-mode" value="auto"><span>Automatisch</span></label>
+        </div>
+        <p class="api-hint">Vorschlagen: nach jedem Scan Trennstellen markieren, Sie bestätigen.
+          Automatisch: nur wenn jede Stelle sicher ist, selbst trennen; sonst zur Prüfung stehen lassen.</p>
+        <label class="label" for="ai-url">Ollama-Adresse</label>
+        <input id="ai-url" class="control" type="url" placeholder="http://localhost:11434" autocomplete="off">
+        <label class="label" for="ai-model">Modell</label>
+        <input id="ai-model" class="control" type="text" placeholder="qwen2.5:14b" autocomplete="off" spellcheck="false">
+        <label class="label" for="ai-vision-model">Bildmodell (optional)</label>
+        <input id="ai-vision-model" class="control" type="text" placeholder="z. B. qwen2.5vl:7b – leer = aus" autocomplete="off" spellcheck="false">
+        <label class="label" for="ai-threshold">Sicherheitsschwelle</label>
+        <div class="blank-level">
+          <input id="ai-threshold" class="range" type="range" min="50" max="100" step="1" value="90"
+                 aria-label="Sicherheitsschwelle">
+          <output id="ai-threshold-value" for="ai-threshold">90 %</output>
+        </div>
+        <label class="checkline"><input type="checkbox" id="ai-auto-export" checked>
+          Automatisch: nach sicherer Trennung sofort exportieren</label>
+        <div class="segmented ai-target-switch" role="radiogroup" aria-label="Archiv für den automatischen Export">
+          <label class="seg"><input type="radio" name="ai-target" value="" checked><span>Erstes Archiv</span></label>
+          <label class="seg"><input type="radio" name="ai-target" value="paperless"><span>Paperless-ngx</span></label>
+          <label class="seg"><input type="radio" name="ai-target" value="papra"><span>Papra</span></label>
+        </div>
+        <div class="settings-actions">
+          <button type="button" id="ai-test" class="btn btn-ghost btn-sm">Verbindung testen</button>
+          <span id="ai-state" class="doc-state"></span>
+        </div>
+        <p id="ai-ocr-hint" class="api-hint" hidden>Texterkennung fehlt: tesseract-ocr und
+          tesseract-ocr-deu installieren. Ohne sie trennen nur Leerseiten und das Bildmodell.</p>
+        <p class="api-hint">Der Seitentext geht nur an die hier eingetragene Ollama-Instanz.</p>
       </div>
     </div>
 

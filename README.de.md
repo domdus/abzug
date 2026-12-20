@@ -69,12 +69,17 @@ Sortierung passiert danach am Bildschirm — auf dem Desktop und auf dem Handy.
   begradigt (−8° bis +8°, Vorschau mit Führungslinie). Auf Wunsch schätzt abzug
   den Winkel nach jedem Scan selbst — einschaltbar in den Einstellungen. Das
   A4-Format bleibt erhalten, freie Ecken werden weiß gefüllt.
+- **KI-Trennung (optional)**: ein lokales Sprachmodell (Ollama) schlägt vor, wo im
+  Poststapel ein neues Dokument beginnt — oder setzt im Automatikmodus die Trenner
+  und exportiert selbst, wenn jede Stelle sicher ist. Standardmäßig aus; siehe unten.
 - **Ohne Build-Kette**: Vanilla JS, eine SQLite-Datei, ein systemd-Dienst.
 
 ## Installation
 
 Voraussetzungen: ein Rechner oder Container im selben Netz wie der Scanner, Python 3.11+,
-`sane-utils`, `sane-airscan`. Der Scanner muss eSCL/AirScan sprechen — die meisten
+`sane-utils`, `sane-airscan`, `python3-pil`, `tesseract-ocr` mit `tesseract-ocr-deu`
+(für die Ausrichtung und, falls eingeschaltet, die KI-Trennung; das
+Installationsskript bringt alles mit). Der Scanner muss eSCL/AirScan sprechen — die meisten
 Epson-, Brother-, Canon- und HP-Geräte mit WLAN tun das.
 
 ```bash
@@ -123,6 +128,62 @@ Markieren funktioniert wie im Datei-Explorer: Klick, `Strg`+Klick, `Shift`+Klick
 Auf dem Handy löst langes Drücken den Markiermodus aus, ein zweites langes Drücken
 zieht den Bereich auf.
 
+## KI-Trennung (optional)
+
+Ein Stapel Post besteht aus vielen Dokumenten hintereinander. abzug kann vorschlagen,
+wo jedes beginnt. Drei Stufen, die billigste zuerst:
+
+1. **Texterkennung** (Tesseract, `deu+eng`) liest jede Seite so, wie sie angezeigt
+   wird (gedreht und begradigt). Der Text wird je Seite zwischengespeichert.
+2. **Regeln** entscheiden, was Tatsache ist: Trennblätter (im Duplex ein ganz leeres
+   Blatt, im Simplex eine leere Seite), leere Rückseiten, Seitenzählung („Seite 2
+   von 3“), Rückseite eines Duplex-Blatts. Regeln gehen immer vor das Modell.
+3. **Sprachmodell** (Ollama) wird nur für die offenen Übergänge gefragt: vorherige
+   gegen aktuelle Seite, dazu die Kopfdaten des laufenden Dokuments. Die Antwort ist
+   JSON mit einer Sicherheit.
+
+Grundsatz: **im Zweifel zusammenlassen.** Ein fälschlich zusammengelassenes Dokument
+trennt man mit einem Klick, ein falsch zerschnittenes muss man erst wiederfinden.
+
+**Modi** (Einstellungen → „KI-Trennung“):
+
+| Modus | Nach jedem Scan |
+|---|---|
+| Aus (Standard) | nichts — keine Texterkennung, kein Netz |
+| Vorschlagen | Trenner werden als Vorschlag markiert, Sie bestätigen |
+| Automatisch | wenn *jeder* Übergang sicher ist: Trenner setzen, Trennblätter stilllegen und — mit „sofort exportieren“ — den Vorgang ans Archiv schicken (ein Upload je Dokument). Sonst bleibt der Vorgang mit „prüfen“ markiert. |
+
+Der Scanner ist frei, sobald der Scan endet; die Analyse läuft im Hintergrund mit
+Fortschrittsanzeige und lässt sich abbrechen. Vorschläge erscheinen an den Trennern
+mit ihrer Sicherheit (Tooltip: Begründung und Quelle). Klick = bestätigen;
+Rechtsklick oder langer Druck: Bestätigen, Verwerfen, eine Seite früher, eine Seite
+später. „Alle sicheren übernehmen“ im Drei-Punkte-Menü nimmt alles ab der Schwelle.
+Jede Entscheidung lässt sich rückgängig machen. Umsortieren, Drehen, Löschen oder
+Zusammenfügen markiert Vorschläge als veraltet; „Neu berechnen“ frischt sie auf.
+
+**Voraussetzungen**
+
+- `tesseract-ocr` und `tesseract-ocr-deu` auf dem abzug-Rechner (das
+  Installationsskript bringt beides mit).
+- Eine von abzug erreichbare [Ollama](https://ollama.com)-Instanz, am besten mit
+  GPU. Empfohlenes Modell: **`qwen2.5:14b`** (rund 9 GB VRAM in Q4; `qwen2.5:7b` für
+  kleinere Karten). Optional ein Bildmodell für Seiten mit kaum Text, z. B.
+  `qwen2.5vl:7b`.
+- Ollama lauscht standardmäßig nur auf `127.0.0.1`. Auf dem Ollama-Rechner
+  `OLLAMA_HOST=0.0.0.0:11434` setzen und in der Firewall **Port 11434 nur für den
+  abzug-Rechner freigeben** — Ollama selbst kennt keine Anmeldung.
+- „Verbindung testen“ in den Einstellungen prüft Erreichbarkeit und ob das Modell
+  geladen ist (`ollama pull qwen2.5:14b`).
+
+Ohne Ollama (oder wenn es nicht antwortet) geht nichts kaputt: Vorschläge kommen dann
+nur aus den Regeln, die Fortschrittsanzeige sagt das dazu.
+
+**Datenschutz**: Der Seitentext — und nur mit Bildmodell ein verkleinertes Seitenbild —
+geht ausschließlich an die eingetragene Ollama-Instanz, nirgendwohin sonst. Der
+erkannte Text liegt in der lokalen SQLite-Datenbank neben den Scans. Seitentext wird
+dem Modell ausdrücklich als Daten übergeben; Anweisungen in einem Brief werden nicht
+befolgt, gelesen wird nur Ja/Nein plus Sicherheit.
+
 ## Architektur
 
 ```
@@ -156,6 +217,19 @@ SQLite. Umgebungsvariablen sind nur Rückfall bzw. für Sonderfälle:
 | `ABZUG_TLS_INSECURE` | `1` erlaubt selbstsignierte Zertifikate am Archiv |
 | `PAPERLESS_URL`, `PAPERLESS_TOKEN` | Rückfall, wenn nichts in der Oberfläche steht |
 | `PAPRA_URL`, `PAPRA_TOKEN`, `PAPRA_ORG_ID` | Rückfall für Papra |
+| `ABZUG_AI_SPLIT_MODE` | KI-Trennung: `off` (Standard), `semi`, `auto` |
+| `ABZUG_AI_URL` | Ollama-Adresse, Standard `http://localhost:11434` |
+| `ABZUG_AI_MODEL` | Sprachmodell, Standard `qwen2.5:14b` |
+| `ABZUG_AI_THRESHOLD` | Mindestsicherheit für „sicher“, `0.5`–`1.0`, Standard `0.9` |
+| `ABZUG_AI_VISION_MODEL` | Optionales Bildmodell für Seiten mit kaum Text |
+| `ABZUG_AI_NUM_CTX` | Kontextfenster, Standard `8192` |
+| `ABZUG_AI_TIMEOUT` | Sekunden je Modellanfrage, Standard `120` |
+| `ABZUG_AI_AUTO_EXPORT` | `1` (Standard) exportiert nach sicherer automatischer Trennung |
+| `ABZUG_AI_EXPORT_TARGET` | `paperless` oder `papra`; leer = erstes eingerichtetes Archiv |
+| `ABZUG_OCR_LANG` | Tesseract-Sprachen, Standard `deu+eng` |
+
+Was in der Oberfläche eingestellt ist, gewinnt; Änderungen gelten ab der nächsten
+Analyse, ohne Neustart.
 
 ## API
 
@@ -195,7 +269,12 @@ arbeitet damit weiter, auch wenn ein Schlüssel gesetzt ist.
 | `POST` | `/api/export/pages` | Seiten/Dokumente ins Archiv |
 | `GET` | `/api/history` | letzte zehn Änderungen |
 | `POST` | `/api/history/{id}/undo` | Änderung rückgängig machen |
-| `GET`/`PUT` | `/api/settings` | Archiv-Ziele (Tokens werden nie zurückgegeben) |
+| `GET`/`PUT` | `/api/settings` | Archiv-Ziele (Tokens werden nie zurückgegeben), KI-Trennung |
+| `POST` | `/api/sessions/{id}/ai-split` | KI-Analyse starten (Status unter `ai` im Vorgang) |
+| `POST` | `/api/sessions/{id}/ai-split/cancel` | Analyse abbrechen |
+| `POST` | `/api/sessions/{id}/suggestions/{page_id}` | Vorschlag `accept`, `reject` oder `move` (`delta` ±1) |
+| `POST` | `/api/sessions/{id}/suggestions/accept-all` | Alle Vorschläge ab der Schwelle übernehmen |
+| `POST` | `/api/ai/test` | Ollama erreichbar und Modell vorhanden? |
 | `POST`/`DELETE` | `/api/settings/api-key` | Schlüssel erzeugen bzw. entfernen |
 | `GET` | `/api/log` | technisches Protokoll der letzten Scans (Klartext) |
 
@@ -227,6 +306,7 @@ python -m pytest -q
 ```
 
 Tests, die das echte `tesseract` aufrufen, werden übersprungen, wenn es fehlt.
+Ollama wird in den Tests durch einen Attrappen-Transport ersetzt.
 
 ## Changelog
 
