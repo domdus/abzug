@@ -81,7 +81,7 @@ def test_merge_noncontiguous_undo_restores_order_and_splits(client, make_session
 
 
 def test_merge_contiguous_reports_not_reordered(client, make_session):
-    sid, ids = make_session(4)
+    _, ids = make_session(4)
     res = client.post("/api/pages/merge", json={"ids": [ids[1], ids[2]]})
     assert res.json()["reordered"] is False
 

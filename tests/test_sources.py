@@ -9,8 +9,8 @@ bzw. `scanimage -A`, nicht angebotene Quelle -> sofort klare Meldung.
 from __future__ import annotations
 
 import pytest
-
 import scanner
+
 from tests.scanfakes import install, source_of
 
 # scanimage -d airscan:e0:EPSON-ET-4850-Series -A (gekuerzt, wie auf CT 106)

@@ -9,8 +9,8 @@ einmal 25 s.
 from __future__ import annotations
 
 import pytest
-
 import scanner
+
 from tests.scanfakes import install
 
 IO_ERR = "scanimage: sane_start: Error during device I/O"

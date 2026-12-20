@@ -78,7 +78,7 @@ def test_selection_pdf_matches_document_pdf(client, jpeg_session):
 
 def test_selection_pdf_all_disabled_is_rejected(client, jpeg_session):
     """Nur stillgelegte Seiten: klare 400 statt eines PDF ohne Seiten."""
-    sid, ids = jpeg_session
+    _, ids = jpeg_session
     for pid in ids:
         client.post(f"/api/pages/{pid}/disabled", json={"disabled": True})
     res = client.get("/api/pages/pdf", params={"ids": ",".join(map(str, ids))})
@@ -96,7 +96,7 @@ def test_selection_zip_skips_group_without_active_pages(client, jpeg_session):
 
 
 def test_merge_with_deleted_first_page_is_404(client, jpeg_session):
-    sid, ids = jpeg_session
+    _, ids = jpeg_session
     client.delete(f"/api/pages/{ids[0]}")
     res = client.post("/api/pages/merge", json={"ids": [ids[0]]})
     assert res.status_code == 404

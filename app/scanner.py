@@ -401,7 +401,7 @@ def parse_escl_capabilities(xml: str) -> dict[str, str] | None:
 
 def _escl_sources(base: str, timeout: float) -> dict[str, str] | None:
     try:
-        ctx = ssl._create_unverified_context()  # noqa: S323 - LAN device, self-signed
+        ctx = ssl._create_unverified_context()  # LAN-Geraet, selbstsigniert
         with urllib.request.urlopen(
             base + "ScannerCapabilities", timeout=timeout, context=ctx
         ) as resp:
@@ -413,7 +413,8 @@ def _escl_sources(base: str, timeout: float) -> dict[str, str] | None:
 def _sane_sources(dev: str, timeout: int = 40) -> dict[str, str] | None:
     try:
         out = subprocess.run(
-            [scanimage(), "-d", dev, "-A"], capture_output=True, text=True, timeout=timeout
+            [scanimage(), "-d", dev, "-A"],
+            capture_output=True, text=True, timeout=timeout, check=False,
         ).stdout
     except (subprocess.SubprocessError, OSError, RuntimeError):
         return None
