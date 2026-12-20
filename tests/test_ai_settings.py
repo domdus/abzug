@@ -111,3 +111,15 @@ def test_existing_settings_still_work(client):
     assert res.status_code == 200
     assert res.json()["blank_level"] == 7
     assert res.json()["orient_auto"] is True
+
+
+def test_frontend_ships_ai_controls(client):
+    """Die Oberflaeche bringt Einstellungsblock, Menue und Fortschrittsleiste mit."""
+    html = client.get("/").text
+    for needle in ('class="field archive-block design-block ai-block"', 'id="ai-bar"',
+                   'data-more="ai-split"', 'data-more="ai-accept-all"', 'name="ai-mode"'):
+        assert needle in html
+    js = client.get("/assets/app.js").text
+    for needle in ("/ai-split", "/suggestions/accept-all", "/api/ai/test", "decorateAiMarker"):
+        assert needle in js
+    assert 'id="i-sparkles"' in client.get("/assets/icons.svg").text

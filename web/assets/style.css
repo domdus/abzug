@@ -2386,3 +2386,87 @@ body.is-reordering .page { cursor: grabbing; }
   background: color-mix(in srgb, #ba4a4c 90%, #000);
   border-color: color-mix(in srgb, #ba4a4c 90%, #000);
 }
+
+/* ============================================================ KI-Trennung */
+/* Vorgeschlagener Trenner: gestrichelt in Akzentfarbe, Sicherheit als Marke.
+   Prüfen: Bernstein. Widerspruch: Rot. Veraltet: grau, ohne Aktion. */
+.split-marker[data-ai]::before {
+  width: 0 !important;
+  margin-left: -1px;
+  background: transparent !important;
+  border-left: 2px dashed var(--ai-color, var(--color-accent));
+}
+.split-marker[data-ai] { --ai-color: var(--color-accent); background: color-mix(in srgb, var(--ai-color) 7%, transparent); }
+.split-marker[data-ai="review"] { --ai-color: #d97706; }
+.split-marker[data-ai="conflict"] { --ai-color: var(--color-destructive); }
+.split-marker[data-ai="stale"] { --ai-color: var(--color-muted-foreground); background: transparent; }
+.split-marker[data-ai="stale"]::before { border-left-style: dotted; opacity: .7; }
+.split-marker[data-ai]:hover { background: color-mix(in srgb, var(--ai-color) 14%, transparent); }
+.split-marker[data-ai]:hover::before { border-left-style: solid; }
+.split-label.ai-label {
+  background: var(--color-card);
+  color: var(--ai-color, var(--color-accent));
+  border: 1px solid var(--ai-color, var(--color-accent));
+  text-transform: none;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.split-marker[data-ai="stale"] .ai-label { opacity: .75; }
+
+/* Fortschritt und Ergebnis der Analyse über den Seiten */
+.ai-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-card);
+  font-size: .85rem;
+}
+.ai-bar > .ico { width: 16px; height: 16px; color: var(--color-accent); flex: 0 0 auto; }
+.ai-bar[data-state="running"] > .ico { animation: dropPulse 1.4s ease-in-out infinite; }
+.ai-bar[data-state="error"] > .ico { color: var(--color-destructive); }
+.ai-bar-text { font-weight: 600; }
+.ai-bar-progress { flex: 1 1 120px; max-width: 260px; height: 6px; accent-color: var(--color-accent); }
+.ai-bar-hint { flex: 1 1 200px; font-size: .78rem; }
+.ai-bar .btn { margin-left: auto; }
+.ai-bar .btn + .btn { margin-left: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .ai-bar[data-state="running"] > .ico { animation: none; }
+}
+
+/* Vorgangsliste: Hinweis "prüfen" bzw. laufende Analyse */
+.ai-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: .68rem;
+  background: color-mix(in srgb, #d97706 18%, transparent);
+  color: #b45309;
+  white-space: nowrap;
+}
+.ai-badge[data-state="running"] {
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  color: var(--color-accent);
+}
+.ai-badge .ico { width: 11px; height: 11px; }
+.ai-badge + .export-badge { margin-left: 0; }
+
+/* Einstellungsblock */
+.ai-block .segmented { margin-bottom: 4px; }
+.ai-block .label { margin-top: 8px; }
+.ai-block .checkline { margin-top: 10px; }
+.ai-block .ai-target-switch { margin-top: 6px; }
+.ai-block .api-hint { margin: 6px 0 0; font-size: .78rem; color: var(--color-muted-foreground); }
+.ai-block .settings-actions { margin-top: 10px; }
+.ai-block[data-mode="off"] .control,
+.ai-block[data-mode="off"] .blank-level,
+.ai-block[data-mode="off"] .checkline,
+.ai-block[data-mode="off"] .ai-target-switch { opacity: .6; }

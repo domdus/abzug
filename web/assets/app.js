@@ -28,6 +28,8 @@ const state = {
   devices: [],
   activeDevice: "",
   polling: null,
+  aiMode: "off",
+  aiPoll: null,
 };
 
 const api = {
@@ -263,7 +265,7 @@ function renderSessions() {
       <label class="check" aria-hidden="true"><input type="checkbox" tabindex="-1"
         ${state.sessionsSelected.has(s.id) ? "checked" : ""}></label>
       <span class="when">${sessionLabel(s)}</span>
-      ${exportBadge(s)}<span class="count">${s.page_count} S.</span>`;
+      ${aiBadge(s)}${exportBadge(s)}<span class="count">${s.page_count} S.</span>`;
 
     li.addEventListener("click", (ev) => {
       const mods = { ctrl: ev.ctrlKey || ev.metaKey, shift: ev.shiftKey };
@@ -643,6 +645,7 @@ function renderPages() {
   const wrap = $("#pages");
   const pages = state.session?.pages || [];
   state.pages = pages;
+  renderAiBar();
   $("#page-count").textContent = pages.length
     ? `${pages.length} Seite${pages.length === 1 ? "" : "n"}`
     : (state.scanning ? "Seite wird gescannt …" : "Keine Seiten");
@@ -655,16 +658,24 @@ function renderPages() {
     return;
   }
 
+  const suggestions = aiSuggestionMap();
   pages.forEach((page, index) => {
     if (index > 0 || state.splits.has(page.id)) {
       const marker = document.createElement("button");
       marker.type = "button";
       marker.className = "split-marker";
+      marker.dataset.pid = String(page.id);
       marker.dataset.active = String(state.splits.has(page.id));
       marker.title = state.splits.has(page.id) ? "Trenner entfernen" : "Hier neues Dokument beginnen";
       marker.innerHTML = state.splits.has(page.id) ? '<span class="split-label">Trenner</span>' : "";
+      const sugg = index > 0 && !state.splits.has(page.id) ? suggestions.get(page.id) : null;
+      if (sugg && aiMarkerState(sugg)) decorateAiMarker(marker, sugg);
       marker.addEventListener("click", async (ev) => {
         ev.stopPropagation();
+        if (marker.dataset.ai && marker.dataset.ai !== "stale") {
+          decideSuggestion(page.id, "accept");
+          return;
+        }
         const active = !state.splits.has(page.id);
         active ? state.splits.add(page.id) : state.splits.delete(page.id);
         renderPages();
@@ -989,6 +1000,7 @@ async function orientPage(pid) {
     }
     const page = state.pages.find((p) => p.id === pid);
     if (page) page.rotation = Number(res.rotation ?? res.delta) % 360;
+    aiLocalStale();
     renderPages();
     statusToast("done", "Seite ausgerichtet");
   } catch (err) {
@@ -1001,6 +1013,7 @@ async function rotatePage(pid) {
     await api.call(`/api/pages/${pid}/rotate`, { method: "POST", body: JSON.stringify({ delta: 90 }) });
     const page = state.pages.find((p) => p.id === pid);
     if (page) page.rotation = (page.rotation + 90) % 360;
+    aiLocalStale();
     renderPages();
   } catch (err) {
     toast(`Drehen fehlgeschlagen: ${err.message}`, "error");
@@ -1021,6 +1034,7 @@ async function deletePages(ids) {
     for (const pid of ids) await api.call(`/api/pages/${pid}`, { method: "DELETE" });
     state.session.pages = (state.session.pages || []).filter((p) => !ids.includes(p.id));
     ids.forEach((pid) => { state.selected.delete(pid); state.splits.delete(pid); });
+    aiLocalStale();
     renderPages();
     await loadSessions();
     loadUndoMenu();
@@ -1066,6 +1080,9 @@ function openCtx(ev, items) {
 }
 
 document.addEventListener("click", (ev) => {
+  // Der Klick, der einen Langdruck beendet, ist kein Klick: sonst schlösse
+  // er das gerade per Langdruck geöffnete Menü (KI-Vorschlag am Handy).
+  if (state.swallowClicks > 0) return;
   if (ctxMenu && !ctxMenu.hidden && !ctxMenu.contains(ev.target)) closeCtx();
 }, true);
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeCtx(); });
@@ -1341,6 +1358,8 @@ async function openSession(sid, opts = {}) {
     setUrlSession(sid, mode);
     renderSessions();
     renderPages();
+    renderAiBar();
+    if (data.ai?.state === "running") watchAi(sid);
     if (data.busy) {
       // Nach einem Neuladen muss der Knopf wieder die Stopptaste sein.
       state.notify = true;
@@ -1421,7 +1440,11 @@ function startPolling(sid) {
           const blanks = (data.pages || []).filter((p) => p.blank).length;
           const count = `Scan fertig – ${data.pages.length} Seite${data.pages.length === 1 ? "" : "n"}`;
           statusToast("done", blanks ? `${count}, ${blanks} leer` : count);
+          // Die KI-Trennung startet erst, wenn der Scanner frei ist: kurz
+          // auf ihren Lauf warten, dann bis zum Ende mitzeichnen.
+          if (state.aiMode !== "off") watchAi(sid, 6000);
         }
+        renderPages();
         loadSessions();
         loadUndoMenu();
       }
@@ -1970,6 +1993,7 @@ function fillSettings(data) {
   }
   $("#btn-api-delete").disabled = !data.has_api_key;
   $("#api-reveal").hidden = true;
+  fillAiSettings(data);
   renderExportTargets();
 }
 
@@ -2056,6 +2080,7 @@ async function saveSettings() {
     blank_auto: $("#blank-auto").checked,
     deskew_auto: $("#deskew-auto")?.checked || false,
     orient_auto: $("#orient-auto")?.checked || false,
+    ...aiSettingsPayload(),
   };
   try {
     fillSettings(await api.call("/api/settings", { method: "PUT", body: JSON.stringify(payload) }));
@@ -2623,6 +2648,8 @@ $$("#more-menu-list .menu-item").forEach((item) => {
       if (page) openSkewDialog(page);
     }
     else if (action === "rotate") $("#btn-rotate").click();
+    else if (action === "ai-split") startAiSplit();
+    else if (action === "ai-accept-all") acceptAllSuggestions();
     else if (action === "delete") $("#btn-delete").click();
   });
 });
@@ -2758,6 +2785,314 @@ $$("dialog").forEach((dlg) => {
   dlg.addEventListener("click", (ev) => {
     if (ev.target === dlg) dlg.close();
   });
+});
+
+/* ------------------------------------------------------------------ KI-Trennung */
+/* Vorschläge liegen am Vorgang (suggestions), der Laufstatus unter ai.
+   Ein Vorschlag erscheint am Trenner vor seiner Seite: Klick bestätigt,
+   Rechtsklick (oder langer Druck) bietet Verwerfen und Verschieben. */
+const AI_SOURCE = { rule: "Regel", llm: "Sprachmodell", vision: "Bildmodell", none: "–" };
+
+function aiT(text) {
+  return window.ABZUG_I18N ? window.ABZUG_I18N.t(text) : text;
+}
+
+function aiSuggestionMap() {
+  return new Map((state.session?.suggestions || []).map((s) => [s.page_id, s]));
+}
+
+/** Welche Marke zeigt ein Vorschlag? null = keine (nichts zu entscheiden). */
+function aiMarkerState(s) {
+  if (s.state !== "pending" && s.state !== "stale") return null;
+  const relevant = s.boundary === true || s.needs_review || s.conflict;
+  if (!relevant) return null;
+  if (s.state === "stale") return "stale";
+  if (s.conflict) return "conflict";
+  if (s.needs_review || s.boundary !== true) return "review";
+  return "suggested";
+}
+
+function aiPercent(s) {
+  return `${Math.round((Number(s.confidence) || 0) * 100)} %`;
+}
+
+function decorateAiMarker(marker, s) {
+  const kind = aiMarkerState(s);
+  marker.dataset.ai = kind;
+  const label = {
+    suggested: aiPercent(s),
+    review: "prüfen",
+    conflict: "Widerspruch",
+    stale: "veraltet",
+  }[kind];
+  const what = s.boundary === true ? "neues Dokument"
+    : s.boundary === false ? "zusammenlassen" : "unklar";
+  const lines = [
+    kind === "stale"
+      ? "Vorschlag veraltet – Seiten wurden geändert. „Neu berechnen“ aktualisiert ihn."
+      : `Vorschlag: ${what}${s.source !== "rule" && s.source !== "none" ? ` (${aiPercent(s)})` : ""}`,
+    s.reason ? `Begründung: ${s.reason}` : "",
+    `Quelle: ${AI_SOURCE[s.source] || s.source}`,
+    kind === "stale" ? "" : "Klick = bestätigen · Rechtsklick = weitere Aktionen",
+  ].filter(Boolean);
+  // Zeile für Zeile übersetzen: der Tooltip ist mehrzeilig, die Übersetzung
+  // arbeitet auf ganzen Sätzen.
+  marker.title = lines.map(aiT).join("\n");
+  marker.innerHTML = `<span class="split-label ai-label">${label}</span>`;
+  if (kind === "stale") return;
+  const menu = (x, y) => openCtx({ clientX: x, clientY: y }, [
+    { icon: "i-check", label: "Bestätigen", run: () => decideSuggestion(s.page_id, "accept") },
+    { icon: "i-x", label: "Verwerfen", run: () => decideSuggestion(s.page_id, "reject") },
+    { icon: "i-arrow-left", label: "Eine Seite früher", run: () => decideSuggestion(s.page_id, "move", -1) },
+    { icon: "i-arrow-right", label: "Eine Seite später", run: () => decideSuggestion(s.page_id, "move", 1) },
+  ]);
+  marker.addEventListener("contextmenu", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    menu(ev.clientX, ev.clientY);
+  });
+  marker.addEventListener("pointerdown", (ev) => {
+    if (ev.pointerType !== "touch") return;
+    const { clientX, clientY } = ev;
+    startLongPress(ev, () => {
+      state.swallowClicks = 1;
+      menu(clientX, clientY);
+    });
+  });
+}
+
+function aiBadge(s) {
+  if (s.ai_state === "running") {
+    return '<span class="ai-badge" data-state="running" title="KI-Trennung läuft">'
+      + '<svg class="ico" aria-hidden="true"><use href="#i-sparkles"/></svg>KI</span>';
+  }
+  if (!s.ai_review) return "";
+  return `<span class="ai-badge" title="KI-Trennung: ${s.ai_review} Stelle(n) prüfen">`
+    + '<svg class="ico" aria-hidden="true"><use href="#i-sparkles"/></svg>prüfen</span>';
+}
+
+/** Nach Drehen/Löschen: der Server hat die Vorschläge schon verworfen. */
+function aiLocalStale() {
+  const sess = state.session;
+  if (!sess?.suggestions?.length) return;
+  sess.suggestions.forEach((s) => { if (s.state === "pending") s.state = "stale"; });
+  if (sess.ai) { sess.ai.stale = true; sess.ai.review = false; }
+  renderAiBar();
+}
+
+function renderAiBar() {
+  const bar = $("#ai-bar");
+  if (!bar) return;
+  const ai = state.session?.ai;
+  const show = ai && (ai.state === "running" || ai.review || ai.stale || ai.hint
+    || ai.state === "error" || ai.state === "cancelled" || ai.auto_applied > 0);
+  bar.hidden = !show;
+  if (!show) return;
+  const running = ai.state === "running";
+  bar.dataset.state = running ? "running" : ai.state;
+  let text = ai.message || "";
+  if (running) {
+    const step = ai.total ? ` ${ai.progress}/${ai.total}` : "";
+    text = `${ai.phase === "ocr" ? "Texterkennung" : "Trennstellen werden gesucht"}${step}`;
+  } else if (ai.stale) {
+    text = "Vorschläge veraltet – Seiten wurden geändert";
+  }
+  $("#ai-bar-text").textContent = text;
+  const prog = $("#ai-bar-progress");
+  prog.hidden = !running;
+  if (running) {
+    prog.max = Math.max(1, ai.total || 1);
+    prog.value = Math.min(ai.progress || 0, prog.max);
+  }
+  $("#ai-bar-hint").textContent = (ai.hint || "").split(" · ").filter(Boolean).map(aiT).join(" · ");
+  $("#ai-bar-cancel").hidden = !running;
+  $("#ai-bar-accept").hidden = running || ai.stale || !ai.review;
+  $("#ai-bar-rerun").hidden = running || state.aiMode === "off"
+    || !(ai.stale || ai.state === "error" || ai.state === "cancelled");
+}
+
+function applyAiResponse(res) {
+  if (!state.session) return;
+  if (res.splits) { state.session.splits = res.splits; state.splits = new Set(res.splits); }
+  if (res.suggestions) state.session.suggestions = res.suggestions;
+  if (res.pages) state.session.pages = res.pages;
+  if ("ai" in res) state.session.ai = res.ai;
+  renderPages();
+  renderAiBar();
+}
+
+async function decideSuggestion(pid, action, delta) {
+  if (!state.session) return;
+  const sid = state.session.id;
+  try {
+    const body = { action };
+    if (delta) body.delta = delta;
+    const res = await api.call(`/api/sessions/${sid}/suggestions/${pid}`, {
+      method: "POST", body: JSON.stringify(body),
+    });
+    applyAiResponse(res);
+    loadUndoMenu();
+    loadSessions();
+    toast({
+      accept: "Vorschlag übernommen",
+      reject: "Vorschlag verworfen",
+      move: "Trenner verschoben",
+    }[action], "ok");
+  } catch (err) {
+    toast(`Vorschlag nicht übernommen: ${err.message}`, "error");
+    openSession(sid, { history: "none" });
+  }
+}
+
+async function acceptAllSuggestions() {
+  if (!state.session) return;
+  const sid = state.session.id;
+  try {
+    const res = await api.call(`/api/sessions/${sid}/suggestions/accept-all`, { method: "POST", body: "{}" });
+    applyAiResponse(res);
+    loadUndoMenu();
+    loadSessions();
+    toast(res.applied === 1 ? "1 Trenner übernommen" : `${res.applied} Trenner übernommen`, "ok");
+  } catch (err) {
+    toast(`Vorschlag nicht übernommen: ${err.message}`, "error");
+  }
+}
+
+async function startAiSplit() {
+  if (!state.session) return;
+  const sid = state.session.id;
+  try {
+    const res = await api.call(`/api/sessions/${sid}/ai-split`, { method: "POST", body: "{}" });
+    state.session.ai = res.ai;
+    renderAiBar();
+    watchAi(sid);
+  } catch (err) {
+    toast(`Analyse nicht gestartet: ${err.message}`, "error");
+  }
+}
+
+async function cancelAiSplit() {
+  if (!state.session) return;
+  try {
+    await api.call(`/api/sessions/${state.session.id}/ai-split/cancel`, { method: "POST", body: "{}" });
+  } catch (err) {
+    toast(`Abbrechen fehlgeschlagen: ${err.message}`, "error");
+  }
+}
+
+/* Laufende Analyse mitzeichnen. grace: so lange auch ohne laufende Analyse
+   weiterfragen (nach dem Scan startet sie einen Augenblick später). */
+function stopAiPoll() {
+  if (state.aiPoll) clearInterval(state.aiPoll);
+  state.aiPoll = null;
+}
+
+function watchAi(sid, grace = 0) {
+  stopAiPoll();
+  const until = Date.now() + grace;
+  const sigOf = (d) => JSON.stringify([
+    d.ai, d.suggestions, d.splits, (d.pages || []).map((p) => [p.id, p.disabled, p.exported]),
+  ]);
+  let last = state.session ? sigOf(state.session) : "";
+  let changed = false;
+  let seenRunning = state.session?.ai?.state === "running";
+  state.aiPoll = setInterval(async () => {
+    if (!state.session || state.session.id !== sid) { stopAiPoll(); return; }
+    if (state.polling) return; // der Scan zeichnet gerade selbst
+    try {
+      const data = await api.call(`/api/sessions/${sid}`);
+      if (!state.session || state.session.id !== sid) return;
+      const ai = data.ai;
+      const running = ai?.state === "running";
+      if (running) seenRunning = true;
+      const sig = sigOf(data);
+      if (sig !== last) {
+        changed = true;
+        last = sig;
+        state.session = data;
+        state.splits = new Set(data.splits || []);
+        renderPages();
+        renderAiBar();
+      }
+      if (!running && (seenRunning || Date.now() > until)) {
+        stopAiPoll();
+        if (seenRunning || changed) {
+          loadSessions();
+          loadUndoMenu();
+          if (ai?.state === "done" && ai.auto_applied > 0) statusToast("done", ai.message);
+        }
+      }
+    } catch {
+      stopAiPoll();
+    }
+  }, 1000);
+}
+
+$("#ai-bar-cancel").addEventListener("click", cancelAiSplit);
+$("#ai-bar-accept").addEventListener("click", acceptAllSuggestions);
+$("#ai-bar-rerun").addEventListener("click", startAiSplit);
+
+/* Einstellungen */
+function syncAiMenu() {
+  $$("#more-menu-list .ai-only").forEach((el) => { el.hidden = state.aiMode === "off"; });
+  renderAiBar();
+}
+
+function fillAiSettings(data) {
+  if (!("ai_split_mode" in data)) return;
+  state.aiMode = data.ai_split_mode || "off";
+  $$('input[name="ai-mode"]').forEach((r) => { r.checked = r.value === state.aiMode; });
+  $("#ai-url").value = data.ai_url || "";
+  $("#ai-model").value = data.ai_model || "";
+  $("#ai-vision-model").value = data.ai_vision_model || "";
+  const pct = Math.round((Number(data.ai_threshold) || 0.9) * 100);
+  $("#ai-threshold").value = String(pct);
+  $("#ai-threshold-value").textContent = `${pct} %`;
+  $("#ai-auto-export").checked = data.ai_auto_export !== false;
+  $$('input[name="ai-target"]').forEach((r) => { r.checked = r.value === (data.ai_export_target || ""); });
+  $("#ai-ocr-hint").hidden = data.ocr_available !== false;
+  $("#ai-state").textContent = "";
+  $("#ai-state").dataset.state = "";
+  syncAiBlock();
+  syncAiMenu();
+}
+
+function syncAiBlock() {
+  const mode = $('input[name="ai-mode"]:checked')?.value || "off";
+  $(".ai-block").dataset.mode = mode;
+}
+
+function aiSettingsPayload() {
+  return {
+    ai_split_mode: $('input[name="ai-mode"]:checked')?.value || "off",
+    ai_url: $("#ai-url").value.trim(),
+    ai_model: $("#ai-model").value.trim(),
+    ai_vision_model: $("#ai-vision-model").value.trim(),
+    ai_threshold: (Number($("#ai-threshold").value) || 90) / 100,
+    ai_auto_export: $("#ai-auto-export").checked,
+    ai_export_target: $('input[name="ai-target"]:checked')?.value || "",
+  };
+}
+
+$$('input[name="ai-mode"]').forEach((r) => r.addEventListener("change", syncAiBlock));
+$("#ai-threshold").addEventListener("input", (ev) => {
+  $("#ai-threshold-value").textContent = `${ev.target.value} %`;
+});
+$("#ai-test").addEventListener("click", async () => {
+  const el = $("#ai-state");
+  el.dataset.state = "running";
+  el.textContent = "prüfe …";
+  const { ai_url, ai_model, ai_vision_model } = aiSettingsPayload();
+  try {
+    const res = await api.call("/api/ai/test", {
+      method: "POST", body: JSON.stringify({ ai_url, ai_model, ai_vision_model }),
+    });
+    el.dataset.state = res.ok ? "accepted" : "error";
+    el.textContent = res.ok ? `erreichbar (${res.info})` : `nicht erreichbar – ${res.info}`;
+  } catch (err) {
+    el.dataset.state = "error";
+    el.textContent = err.message;
+  }
 });
 
 /* ------------------------------------------------------------------ Start */
