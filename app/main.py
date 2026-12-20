@@ -781,6 +781,12 @@ def undo(hid: int) -> dict:
             store.set_split(sid, int(pid), kind == "split_remove")
     elif kind == "reorder":
         store.reorder(sid, data["before"])
+        # Zusammenfuehren mehrerer Seiten aendert auch Trenner; die betroffenen
+        # stehen im Eintrag. Aeltere Eintraege kennen nur die Reihenfolge.
+        for pid in data.get("splits_added") or []:
+            store.set_split(sid, int(pid), False)
+        for pid in data.get("splits_removed") or []:
+            store.set_split(sid, int(pid), True)
     return {"ok": True, "kind": kind, "items": store.list_history(10)}
 
 
@@ -849,27 +855,39 @@ def merge_pages(payload: dict = Body(...)) -> dict:
     rest = [p for p in order if p not in ids]
     at = order.index(chosen[0])
     new_order = rest[:at] + chosen + rest[at:]
-    store.push_history("reorder", "Seiten zusammengefügt", {"sid": sid, "before": order})
-    store.reorder_pages(sid, new_order)
 
+    # Zielzustand der Trenner: innerhalb der Auswahl keiner, davor und danach je
+    # einer. Gemerkt wird, was sich wirklich aendert - nur so stellt Rueckgaengig
+    # die alten Trenner wieder her, ohne spaetere Aenderungen zu ueberschreiben.
+    before = set(store.get_splits(sid))
+    after = before - set(chosen)
+    if chosen[0] != new_order[0]:
+        after.add(chosen[0])
+    idx = new_order.index(chosen[-1])
+    if idx + 1 < len(new_order):
+        after.add(new_order[idx + 1])
+    added = sorted(after - before)
+    removed = sorted(before - after)
+
+    store.push_history(
+        "reorder",
+        "Seiten zusammengefügt",
+        {"sid": sid, "before": order, "splits_added": added, "splits_removed": removed},
+    )
+    store.reorder_pages(sid, new_order)
     with store._lock, store._conn() as con:  # noqa: SLF001 - single process
-        for pid in chosen:
-            con.execute("DELETE FROM splits WHERE page_id=?", (pid,))
-        if chosen[0] != new_order[0]:
+        for pid in removed:
+            con.execute("DELETE FROM splits WHERE session_id=? AND page_id=?", (sid, pid))
+        for pid in added:
             con.execute(
-                "INSERT OR IGNORE INTO splits (session_id, page_id) VALUES (?,?)", (sid, chosen[0])
-            )
-        idx = new_order.index(chosen[-1])
-        if idx + 1 < len(new_order):
-            con.execute(
-                "INSERT OR IGNORE INTO splits (session_id, page_id) VALUES (?,?)",
-                (sid, new_order[idx + 1]),
+                "INSERT OR IGNORE INTO splits (session_id, page_id) VALUES (?,?)", (sid, pid)
             )
     fresh = store.get_session(sid) or {"pages": []}
     return {
         "pages": [p["id"] for p in fresh["pages"]],
         "splits": store.get_splits(sid),
-        "reordered": chosen != [p for p in order if p in ids],
+        # Vorher verglich das die Auswahl mit sich selbst und war immer False.
+        "reordered": new_order != order,
     }
 
 
