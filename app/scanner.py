@@ -520,6 +520,34 @@ def open_failed(error: str | None) -> bool:
     return "open of device" in low and "failed" in low
 
 
+def deterministic_error(error: str | None, source: str = "", reopened: bool = False) -> str:
+    """Fehler, die ein weiterer Versuch nicht behebt: klarer Text, sonst "".
+
+    "setting of option --source failed: Invalid argument" kommt bei jedem
+    Versuch wieder (das Geraet kennt die Quelle nicht); dasselbe gilt fuer
+    unbekannte Optionen und fuer ein Geraet, das sich auch unter frisch
+    ermittelter Adresse nicht oeffnen laesst ("Invalid argument").
+    Uebergangsfehler (Device busy, Error during device I/O) zaehlen nicht.
+    """
+    low = (error or "").lower()
+    if not low:
+        return ""
+    opt = re.search(r"setting of option --([\w-]+) failed", error or "")
+    if opt and opt.group(1) == "source":
+        raw = SOURCES.get(source, source)
+        return f"Der Scanner kennt die Quelle „{raw}“ nicht ({error})"
+    if opt:
+        return f"Der Scanner lehnt die Einstellung --{opt.group(1)} ab ({error})"
+    if "unrecognized option" in low or "invalid option" in low:
+        return f"scanimage kennt eine Option nicht ({error})"
+    if reopened and open_failed(error) and "invalid argument" in low:
+        return (
+            f"Scanner lässt sich nicht öffnen ({error}). Gerät in den Einstellungen "
+            "und airscan.conf prüfen."
+        )
+    return ""
+
+
 def _kill(proc: subprocess.Popen) -> None:
     """Scanvorgang beenden: erst freundlich, dann bestimmt."""
     try:
@@ -696,6 +724,16 @@ def scan(
                 )
             elif log:
                 log(f"Öffnen von {dev} fehlgeschlagen – Gerätezuordnung verworfen")
+        final = deterministic_error(last.get("error"), source, reresolved)
+        if final:
+            # Kein Warten, kein zweiter bis fuenfter Versuch: das Ergebnis
+            # waere dasselbe, nur eine Minute spaeter.
+            last["error"] = final
+            last["deterministic"] = True
+            last["attempts"] = attempt
+            if log:
+                log(f"Abbruch ohne Wiederholung: {final}")
+            return last
         if last["pages"] > 0:
             last["attempts"] = attempt
             return last
