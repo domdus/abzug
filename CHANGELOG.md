@@ -73,6 +73,14 @@ Alle nennenswerten Änderungen an abzug. Format nach
   fehlgeschlagen: …“ mit dem Kern der Fehlermeldung, beim nächsten Anlauf
   „Versuch 3 von 5 läuft“. Nach dem letzten Versuch wartet abzug nicht mehr
   sinnlos 25 s.
+- **Scanfehler bleiben sichtbar.** Ein Lauf ohne Seiten, aber mit Fehler,
+  wurde still ausgeblendet und blieb mit „Scanner arbeitet noch“ hängen; die
+  Oberfläche meldete „Kein Papier im Einzug“. Jetzt steht der Vorgang auf
+  „Fehler“ mit dem Kern der Meldung (z. B. „… Invalid argument“), bei
+  teilweise gescannten Stapeln mit der Seitenzahl. Ausgeblendet wird nur
+  noch ein eigens angelegter Vorgang, dessen Lauf ohne Fehler nichts
+  geliefert hat (Einzug leer, Abbruch) — nie ein bestehender Vorgang, an den
+  angehängt werden sollte. Fehlermeldungen tragen kein „RuntimeError:“ mehr.
 
 ## [1.2.2] – 2026-12-20
 
