@@ -499,6 +499,7 @@ def _run_scan(
             store.update_page(pid, rotation=180)
         store.set_session(sid, "running", f"Seite {counter['n']} gescannt")
 
+    analyse = False
     try:
         result = scanner.scan(
             target_dir=run_dir,
@@ -557,9 +558,16 @@ def _run_scan(
         else:
             store.set_session(sid, "done", "1 Seite" if total == 1 else f"{total} Seiten")
         shutil.rmtree(run_dir, ignore_errors=True)
+        # KI-Trennung erst nach der Leerpruefung (sie braucht "blank") und
+        # nur, wenn es Seiten und keinen Scanfehler gibt.
+        analyse = bool(has_pages) and not result["error"] and ai_config().enabled
     finally:
         with _scan_lock:
             _scan_state.update({"running": False, "session": None, "handle": None, "stop": None})
+    # Erst jetzt, mit freigegebenem Scanner: die Analyse dauert Minuten, der
+    # naechste Stapel soll nicht darauf warten.
+    if analyse:
+        start_ai_split(sid, apply=True, restart=True)
 
 
 # --------------------------------------------------------------------------
