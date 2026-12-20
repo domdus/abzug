@@ -672,9 +672,12 @@ def start_scan(payload: dict = Body(...)) -> dict:
             scanner.check_source(source, scanner.cached_source_caps())
         except scanner.UnsupportedSource as exc:
             raise HTTPException(400, str(exc)) from None
-        resolution = int(payload.get("resolution", 300))
+        try:
+            resolution = int(payload.get("resolution", 300))
+        except (TypeError, ValueError):
+            resolution = 0
         if resolution not in (150, 200, 300, 600):
-            raise HTTPException(400, "Auflösung muss 100/200/300/600 sein")
+            raise HTTPException(400, "Auflösung muss 150/200/300/600 sein")
         mode = str(payload.get("mode", "Color"))
         # Kein Seitenlimit mehr in der Oberflaeche: gescannt wird, bis der
         # Einzug leer meldet. Die Obergrenze ist nur ein Schutz.

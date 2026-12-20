@@ -97,6 +97,9 @@ Alle nennenswerten Änderungen an abzug. Format nach
   Dokumente ohne aktive Seite fallen aus dem ZIP heraus, bleibt nur eines,
   kommt ein einzelnes PDF.
 - **Zusammenführen mit gelöschter Seite** endete in HTTP 500; jetzt 404.
+- **Ungültige Auflösung beim Scanstart** (z. B. `"abc"` über die API) ergab
+  HTTP 500; jetzt 400. Die Meldung nennt die erlaubten Werte richtig
+  (150/200/300/600 statt 100/…).
 
 ## [1.2.2] – 2026-12-20
 
