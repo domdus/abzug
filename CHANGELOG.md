@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an abzug. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Behoben
+
+- **Innenabstand in allen Fenstern.** In Scanner, Einstellungen, Tastenkürzeln,
+  Bestätigung und Begradigen lief der Inhalt bis auf 1 px an den linken und
+  rechten Rahmen. Jetzt sitzen Einleitung, Karten, Felder und Listen wie Titel
+  und Fußzeile 22 px innen — einheitlich in allen Fenstern.
+
 ## [1.2.1] – 2026-12-19
 
 ### Neu

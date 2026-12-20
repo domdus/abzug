@@ -1507,9 +1507,9 @@ dialog:not([open]) { display: none; }
   .archive-block > select { grid-column: 2; }
 }
 
-/* Tastenkürzel-Dialog: gleiche Innenabstände wie die Einstellungen */
-#shortcuts > .keys { margin: 16px 22px; }
-#shortcuts > .btn { margin: 0 22px 18px; }
+/* Tastenkürzel-Dialog: Innenabstand kommt aus der allgemeinen Dialogregel */
+#shortcuts > .keys { margin: 0; }
+#shortcuts > .btn { margin: 0; }
 
 @media (max-width: 820px) {
   /* Seitenzähler weg, damit die Leiste höher rutscht */
@@ -1535,7 +1535,7 @@ dialog:not([open]) { display: none; }
 
 /* Bestätigungsfenster: gleiche Innenabstände wie die anderen Dialoge */
 #confirm-dialog > h2 { padding: 18px 22px 10px; }
-#confirm-dialog > p { padding: 18px 22px 18px; margin: 0; }
+#confirm-dialog > p { margin: 0; }
 #confirm-dialog > .confirm-extra { padding-top: 0; }
 
 /* Rolllade: gleiche Höhe unabhängig von der Pfeilrichtung */
@@ -2135,12 +2135,13 @@ dialog:not([open]) { display: none; }
 .checkline { gap: 10px; align-items: center; }
 
 /* ============================================================ Feinschliff 28 */
-/* Einheitliche Innenabstände in allen Dialogen: Inhalt oben und unten 18 px */
+/* Einheitliche Innenabstände in allen Dialogen: Inhalt 18 px oben/unten, 22 px seitlich.
+   Der Rahmen selbst hat `padding: 0`, damit Kopf und Fuss kleben bleiben; also muss
+   jeder Block im Rumpf den seitlichen Abstand selbst mitbringen - ohne ihn lief der
+   Inhalt bis an die Rahmenlinie (Randabstand 1 px). */
 .dialog > :not(h2):not(.dialog-actions) {
-  padding-top: 18px;
-  padding-bottom: 18px;
+  padding: 18px 22px;
 }
-.dialog > .settings-grid { padding-bottom: 18px; }
 
 /* Trennlinien nur, wenn der Inhalt wirklich scrollt */
 .dialog[data-scroll="true"] > h2 {
