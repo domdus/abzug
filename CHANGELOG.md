@@ -40,6 +40,10 @@ Alle nennenswerten Änderungen an abzug. Format nach
   gesetzten blieben stehen. Der Verlauf merkt sich jetzt die betroffenen
   Trenner und stellt sie wieder her, ohne spätere Änderungen anzufassen. Die
   Antwort meldet `reordered` wieder richtig (war immer `false`).
+- **Trenner nur im eigenen Vorgang.** Das Entfernen eines Trenners löschte
+  ohne Vorgangsfilter; ein Trenner für eine Seite aus einem anderen Vorgang
+  wurde angenommen. Beides ist jetzt auf den Vorgang beschränkt (fremde Seite:
+  404).
 - **Scan-Gerät über die ID aus `airscan.conf`.** `scanimage -d` bekommt die
   ID des aktiven Geräts (`airscan:e0:<id>`), auch wenn `scanimage -L` gerade
   nichts liefert (Drucker schläft); dann gilt die Position in
