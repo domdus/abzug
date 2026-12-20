@@ -1535,7 +1535,8 @@ def _ai_apply(sid: str, items: list[dict], separators: list[int], label: str,
     for pid in disabled:
         store.set_page_disabled(pid, True)
     store.set_suggestion_states(sid, {pid: "accepted" for pid in states})
-    if added or disabled or states:
+    # Nochmals bestaetigt, ohne dass sich etwas aendert: kein leerer Verlaufseintrag.
+    if added or disabled or any(v != "accepted" for v in states.values()):
         store.push_history(kind, label, {
             "sid": sid, "page_ids": added, "removed": [], "disabled": disabled,
             "states": {str(k): v for k, v in states.items()},

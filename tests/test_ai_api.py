@@ -517,3 +517,12 @@ def test_export_pages_unchanged(client, ai):
     assert data["documents"] == 2
     assert "accepted" not in {k for k in data if k != "status"}
     assert [name for _, name in ai.uploads] == ["Post 1", "Post 2"]
+
+
+def test_accept_twice_adds_no_empty_history(client, ai):
+    sid, ids = _semi(client, ai, [A1, B1])
+    client.post(f"/api/sessions/{sid}/suggestions/{ids[1]}", json={"action": "accept"})
+    before = len(client.get("/api/history").json()["items"])
+    res = client.post(f"/api/sessions/{sid}/suggestions/{ids[1]}", json={"action": "accept"})
+    assert res.status_code == 200
+    assert len(client.get("/api/history").json()["items"]) == before
