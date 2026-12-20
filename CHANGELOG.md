@@ -74,6 +74,9 @@ Alle nennenswerten Änderungen an abzug. Format nach
   sagt das. Neuer Endpunkt `GET /api/devices/active/sources`. Bei Backends
   mit eigenen Quellnamen (z. B. epson2: „Automatic Document Feeder“) wird
   deren Name verwendet.
+- **Ungültige Auflösung beim Scanstart** (z. B. `"abc"` über die API) ergab
+  HTTP 500; jetzt 400. Die Meldung nennt die erlaubten Werte richtig
+  (150/200/300/600 statt 100/…).
 
 ## [1.2.2] – 2026-12-20
 
