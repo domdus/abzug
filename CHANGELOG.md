@@ -31,6 +31,15 @@ Alle nennenswerten Änderungen an abzug. Format nach
   sondern nennt die gefundenen Geräte.
 - **Hängende Aufträge löschen.** Die Adresse alter Scanaufträge wurde doppelt
   zusammengesetzt (`/eSCL/eSCL/ScanJobs/…`), das Löschen ging ins Leere.
+- **Rückgängig nach „Zusammenführen“ einer einzelnen Seite.** Der
+  Verlaufseintrag hatte ein anderes Format, als Rückgängig erwartete; das
+  endete in HTTP 500. Jetzt werden beide neu gesetzten Trenner (davor und
+  danach) zurückgenommen, ein schon vorhandener bleibt stehen.
+- **Rückgängig nach „Zusammenführen“ mehrerer Seiten.** Bisher kam nur die
+  Reihenfolge zurück; die dabei entfernten Trenner fehlten danach, die neu
+  gesetzten blieben stehen. Der Verlauf merkt sich jetzt die betroffenen
+  Trenner und stellt sie wieder her, ohne spätere Änderungen anzufassen. Die
+  Antwort meldet `reordered` wieder richtig (war immer `false`).
 
 ## [1.2.2] – 2026-12-20
 
