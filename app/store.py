@@ -215,7 +215,11 @@ class Store:
                     "INSERT OR IGNORE INTO splits (session_id, page_id) VALUES (?,?)", (sid, pid)
                 )
             else:
-                con.execute("DELETE FROM splits WHERE page_id=?", (pid,))
+                # Nur der Trenner dieses Vorgangs: ohne Filter traf das Loeschen
+                # jeden Eintrag mit dieser Seiten-ID, egal in welchem Vorgang.
+                con.execute(
+                    "DELETE FROM splits WHERE session_id=? AND page_id=?", (sid, pid)
+                )
 
     def get_splits(self, sid: str) -> list[int]:
         with self._conn() as con:
