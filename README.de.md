@@ -183,6 +183,7 @@ arbeitet damit weiter, auch wenn ein Schlüssel gesetzt ist.
 |---|---|---|
 | `POST` | `/api/scan` | Scan starten (`source`, `resolution`, `mode`, `session_id`) |
 | `GET` | `/api/status` | Gerätezustand (`pwg:State`, offene Aufträge) |
+| `GET` | `/api/devices/active/sources` | Quellen, die der aktive Scanner anbietet (`flatbed`, `adf`, `adf-duplex`; `null` = unbekannt) |
 | `GET` | `/api/sessions/{id}` | Vorgang mit Seiten, Trennern und Splits |
 | `POST` | `/api/pages/{id}/rotate` | 90° drehen |
 | `DELETE` | `/api/pages/{id}` | Seite ausblenden (`?drop_session=1` löscht leeren Vorgang) |

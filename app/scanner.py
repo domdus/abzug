@@ -33,11 +33,17 @@ class ScanAborted(Exception):
     """Der Benutzer hat den Scan abgebrochen."""
 
 
+class UnsupportedSource(RuntimeError):
+    """Das Geraet bietet die gewaehlte Quelle nicht an (kein Wiederholen)."""
+
+
 SOURCES = {
     "flatbed": "Flatbed",
     "adf": "ADF",
     "adf-duplex": "ADF Duplex",
 }
+# Wie in der Oberflaeche beschriftet - fuer Meldungen an den Nutzer.
+SOURCE_LABELS = {"flatbed": "Flachbett", "adf": "Einzug", "adf-duplex": "Duplex"}
 
 WOL_MAC = os.environ.get("ABZUG_WOL_MAC", "").strip()
 AIRSCAN_CONF = Path("/etc/sane.d/airscan.conf")
@@ -141,9 +147,10 @@ _DEV_CACHE: tuple[float, list[dict]] = (0.0, [])
 
 
 def forget_devices() -> None:
-    """Zwischengespeicherte Geraeteliste und SANE-Zuordnungen verwerfen."""
+    """Zwischengespeicherte Geraeteliste, SANE-Zuordnungen und Faehigkeiten verwerfen."""
     globals()["_DEV_CACHE"] = (0.0, [])
     _SANE_CACHE.clear()
+    forget_capabilities()
 
 
 def list_devices(timeout: int = 25, max_age: float = 60.0) -> list[dict]:
@@ -329,6 +336,149 @@ def pick_device(preferred: str | None = None) -> str:
 
 
 # --------------------------------------------------------------------------
+# Faehigkeiten: welche Quellen bietet das Geraet an?
+# --------------------------------------------------------------------------
+# Schluessel ("escl", url) oder ("sane", sane_id) -> (Quellen oder None, Zeit).
+# Bekannte Quellen gelten bis zum Geraetewechsel; "unbekannt" (Geraet schlaeft)
+# nur 60 s, damit ein schlafender Drucker nicht bei jedem Aufruf 6 s kostet.
+_CAPS: dict[tuple[str, str], tuple[dict[str, str] | None, float]] = {}
+_CAPS_MISS_TTL = 60.0
+
+
+def forget_capabilities() -> None:
+    """Zwischengespeicherte Faehigkeiten verwerfen (Geraetewechsel, Fehler)."""
+    _CAPS.clear()
+
+
+def source_key(raw: str) -> str | None:
+    """Quellname eines Backends ("ADF Duplex", "Automatic Document Feeder") -> Schluessel."""
+    low = " ".join(raw.lower().split())
+    if not low:
+        return None
+    if "duplex" in low:
+        return "adf-duplex"
+    if "flatbed" in low or low in ("platen", "normal"):
+        return "flatbed"
+    if low.startswith("adf") or "feeder" in low or "document" in low:
+        return "adf"
+    return None
+
+
+def parse_source_option(text: str) -> dict[str, str] | None:
+    """`scanimage -A`: "--source Flatbed|ADF [Flatbed]" -> {"flatbed": "Flatbed", "adf": "ADF"}.
+
+    Der Wert ist der Name, den genau dieses Backend erwartet (epson2 sagt
+    etwa "Automatic Document Feeder"). None: keine --source-Zeile.
+    """
+    match = re.search(r"^\s*--source\s+(.+?)\s*(?:\[[^\]]*\])?\s*$", text or "", re.MULTILINE)
+    if not match:
+        return None
+    out: dict[str, str] = {}
+    for raw in match.group(1).split("|"):
+        key = source_key(raw)
+        if key and key not in out:
+            out[key] = raw.strip()
+    return out or None
+
+
+def parse_escl_capabilities(xml: str) -> dict[str, str] | None:
+    """eSCL ScannerCapabilities -> Quellen mit den Namen, die airscan/escl melden.
+
+    Platen = Flachbett, Adf = Einzug, AdfDuplexInputCaps = Duplex. Genau
+    daraus leitet sane-airscan seine --source-Liste ab.
+    """
+    if not xml or "ScannerCapabilities" not in xml:
+        return None
+    out: dict[str, str] = {}
+    if re.search(r"<(?:\w+:)?Platen\b", xml):
+        out["flatbed"] = SOURCES["flatbed"]
+    if re.search(r"<(?:\w+:)?Adf\b", xml):
+        out["adf"] = SOURCES["adf"]
+        if re.search(r"<(?:\w+:)?AdfDuplexInputCaps\b", xml):
+            out["adf-duplex"] = SOURCES["adf-duplex"]
+    return out or None
+
+
+def _escl_sources(base: str, timeout: float) -> dict[str, str] | None:
+    try:
+        ctx = ssl._create_unverified_context()  # noqa: S323 - LAN device, self-signed
+        with urllib.request.urlopen(
+            base + "ScannerCapabilities", timeout=timeout, context=ctx
+        ) as resp:
+            return parse_escl_capabilities(resp.read().decode("utf8", "replace"))
+    except Exception:  # noqa: BLE001 - schlafendes Geraet: unbekannt, kein Fehler
+        return None
+
+
+def _sane_sources(dev: str, timeout: int = 40) -> dict[str, str] | None:
+    try:
+        out = subprocess.run(
+            [scanimage(), "-d", dev, "-A"], capture_output=True, text=True, timeout=timeout
+        ).stdout
+    except (subprocess.SubprocessError, OSError, RuntimeError):
+        return None
+    return parse_source_option(out)
+
+
+def _caps_lookup(key: tuple[str, str], fetch: Callable[[], dict | None], retry_miss: bool):
+    hit = _CAPS.get(key)
+    if hit is not None:
+        value, when = hit
+        if value is not None or (not retry_miss and time.time() - when < _CAPS_MISS_TTL):
+            return value
+    value = fetch()
+    _CAPS[key] = (value, time.time())
+    return value
+
+
+def source_caps(
+    dev: str = "",
+    url: str | None = None,
+    probe: bool = False,
+    timeout: float = 6.0,
+) -> dict[str, str] | None:
+    """Quellen, die das Geraet anbietet: {Schluessel: Name fuer --source}, None = unbekannt.
+
+    Fuer airscan/escl (und ohne SANE-Adresse) zuerst eSCL ScannerCapabilities:
+    eine kurze HTTP-Abfrage. Mit `probe` zusaetzlich `scanimage -d <dev> -A`
+    (oeffnet das Geraet, nur waehrend eines Scans) - fuer andere Backends die
+    einzige Quelle, und nur dort stehen deren eigene Quellnamen. `probe`
+    fragt auch nach, wenn vorhin "unbekannt" herauskam.
+    """
+    url = active_device()["url"] if url is None else url
+    if dev:
+        hit = _CAPS.get(("sane", dev))
+        if hit is not None and hit[0] is not None:
+            return hit[0]
+    if url and (not dev or dev.startswith(("airscan:", "escl:"))):
+        caps = _caps_lookup(("escl", url), lambda: _escl_sources(url, timeout), probe)
+        if caps is not None:
+            return caps
+    if dev and probe:
+        return _caps_lookup(("sane", dev), lambda: _sane_sources(dev), True)
+    return None
+
+
+def cached_source_caps(url: str | None = None) -> dict[str, str] | None:
+    """Nur aus dem Zwischenspeicher, ohne Netz (fuer den Start-Endpunkt)."""
+    url = active_device()["url"] if url is None else url
+    hit = _CAPS.get(("escl", url)) if url else None
+    return hit[0] if hit else None
+
+
+def check_source(source: str, caps: dict[str, str] | None) -> None:
+    """Nicht angebotene Quelle -> UnsupportedSource mit klarer Meldung."""
+    if caps is None or source in caps:
+        return
+    label = SOURCE_LABELS.get(source, source)
+    offered = ", ".join(SOURCE_LABELS.get(k, k) for k in SOURCES if k in caps)
+    raise UnsupportedSource(
+        f"„{label}“ wird von diesem Scanner nicht unterstützt (verfügbar: {offered}). "
+        "Andere Quelle wählen."
+    )
+
+
+# --------------------------------------------------------------------------
 # wake-up handling
 # --------------------------------------------------------------------------
 def _status_xml(timeout: float = 6.0, base: str | None = None) -> str | None:
@@ -424,8 +574,12 @@ def ensure_ready(
     source: str,
     log: Callable[[str], None] | None = None,
     stop: threading.Event | None = None,
+    has_flatbed: bool = True,
 ) -> None:
-    """Block until the device answers, and prime the ADF if needed."""
+    """Block until the device answers, and prime the ADF if needed.
+
+    `has_flatbed=False`: Geraet ohne Flachbett, das Vorab-Bild entfaellt.
+    """
 
     def say(msg: str) -> None:
         if log:
@@ -471,7 +625,7 @@ def ensure_ready(
     clear_stale_jobs()
     check()
 
-    if source != "flatbed":
+    if source != "flatbed" and has_flatbed:
         # The ET-3950 keeps a stale ADF sensor state after being woken over the
         # network: it reports "Document feeder out of documents" although paper
         # is loaded, and then hands out a single page. A minimal flatbed pass
@@ -575,11 +729,13 @@ def _scan_once(
     on_page: Callable[[Path], None] | None,
     stop: threading.Event | None,
     handle: dict | None = None,
+    source_name: str | None = None,
 ) -> dict:
     cmd = [
         scanimage(),
         "-d", dev,
-        "--source", SOURCES.get(source, "Flatbed"),
+        # Name, den das Backend selbst meldet (source_caps), sonst der airscan-Name.
+        "--source", source_name or SOURCES.get(source, "Flatbed"),
         "--resolution", str(resolution),
         "--mode", "Gray" if mode.lower().startswith("gray") else "Color",
         "--format=jpeg",
@@ -688,6 +844,12 @@ def scan(
         max_pages = 1
         attempts = 1
 
+    # Quelle vor dem Aufwecken pruefen, soweit bekannt: eine Quelle, die das
+    # Geraet nicht hat, scheitert bei jedem Versuch ("setting of option
+    # --source failed: Invalid argument").
+    caps = source_caps(dev)
+    check_source(source, caps)
+
     last: dict = {"pages": 0}
     reresolved = False
     for attempt in range(1, attempts + 1):
@@ -695,14 +857,21 @@ def scan(
             break
         try:
             if attempt == 1:
-                ensure_ready(dev, source, log, stop)
+                ensure_ready(dev, source, log, stop, has_flatbed=caps is None or "flatbed" in caps)
+                if caps is None:
+                    # Jetzt ist das Geraet wach: nachfragen, notfalls per scanimage -A.
+                    caps = source_caps(dev, probe=True)
+                    check_source(source, caps)
             elif log:
                 log(f"Versuch {attempt} von {attempts} läuft")
         except ScanAborted:
             return {"device": dev, "pages": 0, "aborted": True, "returncode": None,
                     "error": None, "empty_feeder": False, "log": ""}
 
-        last = _scan_once(target_dir, source, resolution, mode, max_pages, dev, on_page, stop, handle)
+        name = caps.get(source) if caps else None
+        last = _scan_once(
+            target_dir, source, resolution, mode, max_pages, dev, on_page, stop, handle, name
+        )
         if open_failed(last.get("error")) and not reresolved and not (stop and stop.is_set()):
             # Die SANE-Zuordnung ist 10 min zwischengespeichert. Zeigt sie auf
             # eine alte Adresse (Index in airscan.conf verschoben, Geraet neu
@@ -719,12 +888,22 @@ def scan(
                 if log:
                     log(f"Öffnen von {dev} fehlgeschlagen – neu ermittelt: {fresh}")
                 dev = fresh
+                name = (source_caps(dev) or {}).get(source)
                 last = _scan_once(
-                    target_dir, source, resolution, mode, max_pages, dev, on_page, stop, handle
+                    target_dir, source, resolution, mode, max_pages, dev, on_page, stop, handle,
+                    name,
                 )
             elif log:
                 log(f"Öffnen von {dev} fehlgeschlagen – Gerätezuordnung verworfen")
         final = deterministic_error(last.get("error"), source, reresolved)
+        if final and "--source" in (last.get("error") or ""):
+            # Die bekannten Faehigkeiten stimmten nicht (oder fehlten): neu
+            # ermitteln und, wenn moeglich, sagen, was das Geraet anbietet.
+            forget_capabilities()
+            try:
+                check_source(source, source_caps(dev, probe=True))
+            except UnsupportedSource as exc:
+                final = str(exc)
         if final:
             # Kein Warten, kein zweiter bis fuenfter Versuch: das Ergebnis
             # waere dasselbe, nur eine Minute spaeter.

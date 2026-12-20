@@ -81,6 +81,17 @@ Alle nennenswerten Änderungen an abzug. Format nach
   noch ein eigens angelegter Vorgang, dessen Lauf ohne Fehler nichts
   geliefert hat (Einzug leer, Abbruch) — nie ein bestehender Vorgang, an den
   angehängt werden sollte. Fehlermeldungen tragen kein „RuntimeError:“ mehr.
+- **Quelle passend zum Scanner.** abzug schickte „ADF Duplex“ auch an Geräte
+  ohne Duplex-Einzug (Epson ET-4850: nur Flachbett und Einzug); der Scan
+  scheiterte fünfmal mit „setting of option --source failed“. Jetzt fragt
+  abzug die Quellen des aktiven Geräts ab (eSCL `ScannerCapabilities`, sonst
+  `scanimage -A`; zwischengespeichert, beim Gerätewechsel verworfen). Eine
+  nicht angebotene Quelle bricht sofort mit klarer Meldung ab und nennt die
+  verfügbaren. In der Oberfläche sind nicht angebotene Quellen gesperrt;
+  steht die gespeicherte Einstellung darauf, wechselt sie auf „Einzug“ und
+  sagt das. Neuer Endpunkt `GET /api/devices/active/sources`. Bei Backends
+  mit eigenen Quellnamen (z. B. epson2: „Automatic Document Feeder“) wird
+  deren Name verwendet.
 
 ## [1.2.2] – 2026-12-20
 
