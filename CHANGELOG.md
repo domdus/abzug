@@ -44,6 +44,11 @@ Alle nennenswerten Änderungen an abzug. Format nach
   ohne Vorgangsfilter; ein Trenner für eine Seite aus einem anderen Vorgang
   wurde angenommen. Beides ist jetzt auf den Vorgang beschränkt (fremde Seite:
   404).
+- **Dokument-PDF wie Auswahl und Export.** Das PDF eines Dokuments (Ansicht
+  und Export eines Dokuments) übernahm stillgelegte Seiten und ignorierte die
+  Begradigung; nach Drehen oder Stilllegen kam außerdem ein altes,
+  zwischengespeichertes PDF. Alle drei Wege nutzen jetzt dieselbe
+  Seitenauswahl, der Zwischenspeicher richtet sich nach dem Inhalt.
 - **Scan-Gerät über die ID aus `airscan.conf`.** `scanimage -d` bekommt die
   ID des aktiven Geräts (`airscan:e0:<id>`), auch wenn `scanimage -L` gerade
   nichts liefert (Drucker schläft); dann gilt die Position in
@@ -87,6 +92,11 @@ Alle nennenswerten Änderungen an abzug. Format nach
   sagt das. Neuer Endpunkt `GET /api/devices/active/sources`. Bei Backends
   mit eigenen Quellnamen (z. B. epson2: „Automatic Document Feeder“) wird
   deren Name verwendet.
+- **Download nur stillgelegter Seiten.** Ergab ein PDF ohne Seiten (bei
+  mehreren Dokumenten ein leeres ZIP); jetzt eine klare Meldung.
+  Dokumente ohne aktive Seite fallen aus dem ZIP heraus, bleibt nur eines,
+  kommt ein einzelnes PDF.
+- **Zusammenführen mit gelöschter Seite** endete in HTTP 500; jetzt 404.
 - **Ungültige Auflösung beim Scanstart** (z. B. `"abc"` über die API) ergab
   HTTP 500; jetzt 400. Die Meldung nennt die erlaubten Werte richtig
   (150/200/300/600 statt 100/…).
