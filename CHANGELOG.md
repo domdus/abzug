@@ -43,6 +43,13 @@ Alle nennenswerten Änderungen an abzug. Format nach
   alte Adresse, liefen alle Versuche ins Leere. Jetzt wird sie beim
   gescheiterten Öffnen verworfen und genau einmal sofort mit der frisch
   ermittelten Adresse wiederholt (auch beim Flachbett).
+- **Keine fünf Versuche bei Fehlern, die bleiben.** Lehnt der Scanner eine
+  Einstellung ab („setting of option --source failed: Invalid argument“),
+  kennt scanimage eine Option nicht oder lässt sich das Gerät auch unter
+  frisch ermittelter Adresse nicht öffnen, bricht der Scan sofort mit einer
+  klaren Meldung ab, statt rund eine Minute lang dasselbe zu wiederholen.
+  Vorübergehende Fehler (Gerät beschäftigt, E/A-Fehler) werden weiter
+  wiederholt.
 
 ## [1.2.2] – 2026-12-20
 
