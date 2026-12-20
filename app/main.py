@@ -17,6 +17,7 @@ import time
 import uuid
 import zipfile
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import (
@@ -46,6 +47,7 @@ store = Store(DATA_DIR / "abzug.db", DATA_DIR / "sessions")
 exporters.configure(store.all_settings())
 # Ein Neustart beendet jeden Lauf: alte "running"-Vorgaenge sind Geschichte.
 store.fail_running_sessions("Abgebrochen (Neustart)")
+store.fail_running_ai_runs("Abgebrochen (Neustart)")
 app = FastAPI(
     title="abzug",
     version="1.2.2",
@@ -843,6 +845,8 @@ def undo(hid: int) -> dict:
             store.set_split(sid, int(pid), kind == "split_remove")
     elif kind == "reorder":
         store.reorder(sid, data["before"])
+    elif kind in ("ai_accept", "ai_reject", "ai_move"):
+        _undo_ai(data)
     return {"ok": True, "kind": kind, "items": store.list_history(10)}
 
 
@@ -1249,6 +1253,467 @@ def check_targets() -> dict:
 
 
 # --------------------------------------------------------------------------
+# KI-Trennung: Analyse, Vorschlaege, Anwenden
+# --------------------------------------------------------------------------
+# Austauschbar fuer Tests (kein Netz, kein Tesseract): Transport fuer den
+# Ollama-Client und die Funktion, die den Volltext einer Seite liefert.
+ai_transport: splitai.Transport | None = None
+ai_page_text = ocr.page_text
+
+_ai_lock = threading.Lock()
+# sid -> {"stop": Event, "thread": Thread, "again": bool|None}
+_ai_jobs: dict[str, dict] = {}
+
+
+def ai_running(sid: str) -> bool:
+    with _ai_lock:
+        job = _ai_jobs.get(sid)
+        return bool(job and job["thread"].is_alive())
+
+
+def start_ai_split(sid: str, apply: bool = False, restart: bool = False) -> bool:
+    """Analyse eines Vorgangs im Hintergrund starten.
+
+    ``apply``: im Automatikmodus bei sicherem Ergebnis selbst trennen (und
+    ggf. exportieren) - nur nach einem Scan, nie auf Knopfdruck. Laeuft
+    schon eine Analyse, wird sie mit ``restart`` abgebrochen und danach neu
+    gestartet (neue Seiten angehaengt), sonst gibt es ``False``.
+    """
+    with _ai_lock:
+        job = _ai_jobs.get(sid)
+        if job and job["thread"].is_alive():
+            if not restart:
+                return False
+            job["again"] = bool(apply or job.get("again"))
+            job["stop"].set()
+            return True
+        stop = threading.Event()
+        store.start_ai_run(sid, ai_config().mode)
+        thread = threading.Thread(
+            target=_ai_worker, args=(sid, stop, apply), daemon=True, name=f"ai-split-{sid}"
+        )
+        _ai_jobs[sid] = {"stop": stop, "thread": thread, "again": None}
+        thread.start()
+    return True
+
+
+def _page_signature(sess: dict | None) -> list[tuple]:
+    """Was die Vorschlaege voraussetzen: Reihenfolge und Lage der Seiten."""
+    return [
+        (p["id"], int(p.get("rotation") or 0), float(p.get("skew") or 0))
+        for p in (sess or {}).get("pages") or []
+    ]
+
+
+def _ai_worker(sid: str, stop: threading.Event, apply: bool) -> None:
+    try:
+        _ai_analyse(sid, stop, apply)
+    except Exception as exc:  # noqa: BLE001 - Analyse darf nie den Dienst stoeren
+        tech_log(f"KI-Trennung {sid}: {type(exc).__name__}: {exc}")
+        store.update_ai_run(
+            sid, state="error", message=f"Analyse fehlgeschlagen: {type(exc).__name__}",
+            finished=time.time(),
+        )
+    finally:
+        with _ai_lock:
+            job = _ai_jobs.get(sid)
+            again = job.get("again") if job and job["stop"] is stop else None
+            if job and job["stop"] is stop:
+                _ai_jobs.pop(sid, None)
+        if again is not None:
+            start_ai_split(sid, apply=again)
+
+
+def _ai_texts(sid: str, pages: list[dict], cfg: splitai.SplitConfig,
+              stop: threading.Event) -> dict[int, str | None] | None:
+    """Volltext aller Seiten, drei gleichzeitig (wie die Ausrichtung).
+
+    ``None`` als Ergebnis heisst: abgebrochen.
+    """
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    texts: dict[int, str | None] = {}
+    store.update_ai_run(sid, phase="ocr", progress=0, total=len(pages), message="Texterkennung")
+
+    def read(page: dict) -> str | None:
+        if stop.is_set():
+            return None
+        try:
+            return ai_page_text(store, page, cfg.ocr_lang)
+        except Exception as exc:  # noqa: BLE001 - eine Seite ohne Text ist kein Abbruch
+            tech_log(f"KI-Trennung Seite {page['id']}: Texterkennung {type(exc).__name__}: {exc}")
+            return None
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        futures = {pool.submit(read, page): page["id"] for page in pages}
+        for done, fut in enumerate(as_completed(futures), start=1):
+            texts[futures[fut]] = fut.result()
+            store.update_ai_run(sid, progress=done)
+            if stop.is_set():
+                for rest in futures:
+                    rest.cancel()
+                break
+    return None if stop.is_set() else texts
+
+
+def _ai_ask(cfg: splitai.SplitConfig, hints: list[str]) -> splitai.Ask:
+    """Ollama fragen - oder, wenn es nicht antwortet, sofort ablehnen.
+
+    Ein kurzer Ping vorab spart bei einem abgeschalteten Rechner das volle
+    Zeitlimit; die Vorschlaege kommen dann nur aus den Regeln.
+    """
+    client = splitai.OllamaClient.from_config(cfg, transport=ai_transport)
+    ok, info = client.ping([cfg.model])
+    if not ok:
+        hints.append(f"KI nicht erreichbar – nur Regeln ({info})")
+        tech_log(f"KI-Trennung: Ollama {cfg.url}: {info}")
+
+        def unavailable(_prompt: dict, _images: list[str] | None = None) -> str:
+            raise splitai.OllamaError(info)
+
+        return unavailable
+    if cfg.vision_model:
+        vok, vinfo = client.ping([cfg.vision_model])
+        if not vok:
+            hints.append(f"Bildmodell nicht verfügbar ({vinfo})")
+            cfg.vision_model = None
+    return splitai.default_ask(cfg, client)
+
+
+def _ai_analyse(sid: str, stop: threading.Event, apply: bool) -> None:
+    cfg = ai_config()
+    sess = store.get_session(sid)
+    if not sess:
+        store.update_ai_run(sid, state="error", message="Vorgang nicht gefunden", finished=time.time())
+        return
+    pages = sess["pages"]
+    signature = _page_signature(sess)
+    hints: list[str] = []
+    tech_log(f"KI-Trennung {sid}: {len(pages)} Seite(n), Modus {cfg.mode}")
+
+    texts = _ai_texts(sid, pages, cfg, stop)
+    if texts is None:
+        store.update_ai_run(sid, state="cancelled", message="Abgebrochen", finished=time.time())
+        return
+    readable = [p for p in pages if not p.get("blank")]
+    if readable and all(texts.get(p["id"]) is None for p in readable):
+        hints.append("Keine Texterkennung (tesseract-ocr, tesseract-ocr-deu installiert?)")
+
+    total = max(0, len(pages) - 1)
+    store.update_ai_run(sid, phase="suggest", progress=0, total=total,
+                        message="Trennstellen werden gesucht")
+    ask = _ai_ask(cfg, hints) if total else (lambda _p, _i=None: None)
+    inputs = [
+        {
+            "id": p["id"],
+            "text": texts.get(p["id"]),
+            "blank": bool(p.get("blank")),
+            "image": str(page_path(p)),
+            "rotation": int(p.get("rotation") or 0),
+            "skew": float(p.get("skew") or 0),
+        }
+        for p in pages
+    ]
+    result = splitai.suggest(
+        inputs, cfg, ask=ask, duplex=splitai.session_duplex(sess),
+        progress=lambda step, _total: store.update_ai_run(sid, progress=step),
+        cancel=stop, log=tech_log,
+    )
+    if result.error and not any(h.startswith("KI nicht erreichbar") for h in hints):
+        hints.append(f"KI nicht erreichbar – nur Regeln ({result.error})")
+
+    fresh = store.get_session(sid)
+    changed = _page_signature(fresh) != signature
+    store.save_suggestions(sid, result.suggestions, state="stale" if changed else "pending")
+    # Was schon als Trenner gesetzt ist, ist schon entschieden.
+    present = set(store.get_splits(sid))
+    store.set_suggestion_states(sid, {
+        s["page_id"]: "accepted"
+        for s in result.suggestions
+        if not changed and s["boundary"] is True and s["page_id"] in present
+    })
+    boundaries = len(result.boundaries)
+    review = sum(1 for s in result.suggestions if s.get("check") or s.get("conflict"))
+    fields: dict = {
+        "state": "cancelled" if result.cancelled else "done",
+        "auto_ok": result.auto_ok and not changed,
+        "llm_calls": result.llm_calls,
+        "separators": result.separators,
+        "stale": changed,
+        "hint": " · ".join(hints) or None,
+        "progress": total,
+    }
+    if result.cancelled:
+        fields["message"] = "Abgebrochen"
+    elif changed:
+        fields["message"] = "Seiten wurden während der Analyse geändert – bitte neu berechnen"
+    elif review:
+        fields["message"] = f"{boundaries} Trennstelle(n) vorgeschlagen, {review} zu prüfen"
+    else:
+        fields["message"] = f"{boundaries} Trennstelle(n) vorgeschlagen"
+    tech_log(
+        f"KI-Trennung {sid}: {boundaries} Grenze(n), {review} pruefen, "
+        f"{result.llm_calls} Modellanfrage(n), auto_ok={result.auto_ok}, geaendert={changed}"
+    )
+
+    if apply and cfg.mode == "auto" and fields["auto_ok"] and not result.cancelled:
+        applied = _ai_apply(
+            sid, [s for s in store.get_suggestions(sid) if s["state"] == "pending"],
+            result.separators, "KI-Trenner automatisch gesetzt",
+        )
+        fields["auto_applied"] = len(applied["page_ids"])
+        fields["message"] = (
+            f"{len(applied['page_ids'])} Trenner automatisch gesetzt"
+            + (f", {len(applied['disabled'])} Trennblatt/-blätter stillgelegt" if applied["disabled"] else "")
+        )
+        if ai_auto_export():
+            fields.update(_ai_export(sid))
+    fields["finished"] = time.time()
+    store.update_ai_run(sid, **fields)
+
+
+def _ai_export(sid: str) -> dict:
+    """Nach sicherer Trennung an das eingestellte Archiv senden."""
+    target = ai_export_target()
+    if not target:
+        return {"hint": "Kein Archiv eingerichtet – nicht exportiert"}
+    sess = store.get_session(sid) or {"pages": []}
+    ids = [p["id"] for p in sess["pages"] if not p.get("exported")]
+    if not ids:
+        return {}
+    res = _export_ids(sid, ids, target)
+    label = (exporters.targets().get(target) or {}).get("label", target)
+    tech_log(f"KI-Trennung {sid}: Export nach {target}: {res['status']} {res['message']}")
+    out: dict = {"exported": res["accepted"]}
+    if res["status"] == "accepted":
+        out["message"] = f"{res['documents']} Dokument(e) nach {label} exportiert"
+    else:
+        out["hint"] = f"Export nach {label} unsicher: {res['message']}"
+    return out
+
+
+def _certain(item: dict, threshold: float) -> bool:
+    """Wie ``splitai._certain``, aber fuer gespeicherte Vorschlaege."""
+    if item["boundary"] is None or item["needs_review"] or item["conflict"]:
+        return False
+    return item["source"] == "rule" or float(item["confidence"]) >= threshold
+
+
+def _ai_apply(sid: str, items: list[dict], separators: list[int], label: str,
+              kind: str = "ai_accept") -> dict:
+    """Vorschlaege uebernehmen: Trenner setzen, Trennblaetter stilllegen.
+
+    Alles landet in *einem* Verlaufseintrag, damit ein Rueckgaengig genau
+    diesen Schritt zuruecknimmt - auch die stillgelegten Trennblaetter.
+    Ein schon vorhandener Trenner oder eine schon stillgelegte Seite wird
+    nicht mitgemerkt und bleibt beim Rueckgaengig, wie sie war.
+    """
+    existing = set(store.get_splits(sid))
+    pages = {p["id"]: p for p in (store.get_session(sid) or {}).get("pages") or []}
+    added: list[int] = []
+    disabled: list[int] = []
+    states: dict[int, str] = {}
+    for item in items:
+        pid = int(item["page_id"])
+        states[pid] = item["state"]
+        if item["boundary"] is not False and pid not in existing and pid not in added:
+            added.append(pid)
+    for pid in separators:
+        page = pages.get(int(pid))
+        if page and not page.get("disabled") and int(pid) not in disabled:
+            disabled.append(int(pid))
+    for pid in added:
+        store.set_split(sid, pid, True)
+    for pid in disabled:
+        store.set_page_disabled(pid, True)
+    store.set_suggestion_states(sid, {pid: "accepted" for pid in states})
+    if added or disabled or states:
+        store.push_history(kind, label, {
+            "sid": sid, "page_ids": added, "removed": [], "disabled": disabled,
+            "states": {str(k): v for k, v in states.items()},
+        })
+    return {"page_ids": added, "disabled": disabled}
+
+
+def _separators_before(sid: str, pid: int) -> list[int]:
+    """Trennblatt-Seiten unmittelbar vor ``pid`` (gehoeren zu dieser Grenze)."""
+    run = store.get_ai_run(sid) or {}
+    seps = set(run.get("separators") or [])
+    order = [p["id"] for p in (store.get_session(sid) or {}).get("pages") or []]
+    if pid not in order:
+        return []
+    out = []
+    for other in reversed(order[: order.index(pid)]):
+        if other not in seps:
+            break
+        out.append(other)
+    return out
+
+
+def _undo_ai(data: dict) -> None:
+    sid = data.get("sid")
+    for pid in data.get("page_ids") or []:
+        store.set_split(sid, int(pid), False)
+    for pid in data.get("removed") or []:
+        store.set_split(sid, int(pid), True)
+    for pid in data.get("disabled") or []:
+        store.set_page_disabled(int(pid), False)
+    store.set_suggestion_states(sid, {int(k): v for k, v in (data.get("states") or {}).items()})
+
+
+def _session_or_404(sid: str) -> dict:
+    sess = store.get_session(sid)
+    if not sess:
+        raise HTTPException(404, "Vorgang nicht gefunden")
+    return sess
+
+
+@app.post("/api/sessions/{sid}/ai-split")
+def ai_split(sid: str) -> dict:
+    """Trennstellen vorschlagen lassen (Texterkennung, Regeln, Sprachmodell).
+
+    Laeuft im Hintergrund; den Fortschritt liefert ``GET /api/sessions/{sid}``
+    unter ``ai``. Auf Knopfdruck wird nie automatisch getrennt oder
+    exportiert - das tut nur der Automatikmodus direkt nach einem Scan.
+    """
+    _session_or_404(sid)
+    if not ai_config().enabled:
+        raise HTTPException(409, "KI-Trennung ist ausgeschaltet (Einstellungen)")
+    if _scan_state["running"] and _scan_state["session"] == sid:
+        raise HTTPException(409, "In diesen Vorgang wird gerade gescannt")
+    if not start_ai_split(sid, apply=False):
+        raise HTTPException(409, "Die Analyse läuft bereits")
+    return {"started": True, "ai": store.get_ai_run(sid)}
+
+
+@app.post("/api/sessions/{sid}/ai-split/cancel")
+def ai_split_cancel(sid: str) -> dict:
+    with _ai_lock:
+        job = _ai_jobs.get(sid)
+        if not job or not job["thread"].is_alive():
+            return {"cancelled": False, "ai": store.get_ai_run(sid)}
+        job["again"] = None
+        job["stop"].set()
+    tech_log(f"KI-Trennung {sid}: vom Benutzer abgebrochen")
+    return {"cancelled": True, "ai": store.get_ai_run(sid)}
+
+
+def _suggestion_response(sid: str) -> dict:
+    sess = store.get_session(sid) or {}
+    return {
+        "splits": sess.get("splits", []),
+        "suggestions": sess.get("suggestions", []),
+        "pages": sess.get("pages", []),
+        "ai": sess.get("ai"),
+    }
+
+
+@app.post("/api/sessions/{sid}/suggestions/accept-all")
+def accept_all_suggestions(sid: str) -> dict:
+    """Alle sicheren Vorschlaege uebernehmen (Regeln und Modell ab Schwelle)."""
+    _session_or_404(sid)
+    if ai_running(sid):
+        raise HTTPException(409, "Die Analyse läuft noch")
+    run = store.get_ai_run(sid)
+    if not run:
+        raise HTTPException(404, "Keine Vorschläge vorhanden")
+    if run["stale"]:
+        raise HTTPException(409, "Vorschläge sind veraltet – bitte neu berechnen")
+    threshold = ai_config().threshold
+    items = [s for s in store.get_suggestions(sid) if s["state"] == "pending"]
+    sure = [s for s in items if _certain(s, threshold)]
+    sure_ids = {s["page_id"] for s in sure}
+    rows = {s["page_id"]: s for s in store.get_suggestions(sid)}
+    # Trennblaetter nur, wenn ihr eigener Vorschlag sicher ist; das Blatt am
+    # Stapelanfang hat keinen Vorschlag (davor gibt es keinen Uebergang).
+    seps = [
+        pid for pid in run["separators"]
+        if pid in sure_ids or (pid not in rows)
+    ]
+    applied = _ai_apply(sid, sure, seps, "KI-Trenner übernommen")
+    return {"applied": len(applied["page_ids"]), "disabled": applied["disabled"],
+            **_suggestion_response(sid)}
+
+
+@app.post("/api/sessions/{sid}/suggestions/{page_id}")
+def decide_suggestion(sid: str, page_id: int, payload: Annotated[dict, Body()]) -> dict:
+    """Einen Vorschlag bestaetigen, verwerfen oder um eine Seite verschieben."""
+    sess = _session_or_404(sid)
+    if ai_running(sid):
+        raise HTTPException(409, "Die Analyse läuft noch")
+    item = store.get_suggestion(sid, page_id)
+    if not item:
+        raise HTTPException(404, "Kein Vorschlag für diese Seite")
+    if item["state"] == "stale":
+        raise HTTPException(409, "Vorschlag ist veraltet – bitte neu berechnen")
+    action = str(payload.get("action") or "")
+    if action == "accept":
+        _ai_apply(sid, [item], _separators_before(sid, page_id) if item["boundary"] is not False else [],
+                  "KI-Trenner übernommen")
+    elif action == "reject":
+        store.set_suggestion_states(sid, {page_id: "rejected"})
+        store.push_history("ai_reject", "KI-Vorschlag verworfen", {
+            "sid": sid, "page_ids": [], "removed": [], "disabled": [],
+            "states": {str(page_id): item["state"]},
+        })
+    elif action == "move":
+        try:
+            delta = int(payload.get("delta"))
+        except (TypeError, ValueError):
+            delta = 0
+        if delta not in (-1, 1):
+            raise HTTPException(400, "delta muss -1 oder +1 sein")
+        order = [p["id"] for p in sess["pages"]]
+        if page_id not in order:
+            raise HTTPException(404, "Seite nicht gefunden")
+        idx = order.index(page_id) + delta
+        if idx < 1 or idx >= len(order):
+            raise HTTPException(400, "Weiter lässt sich der Trenner nicht verschieben")
+        target = order[idx]
+        existing = set(store.get_splits(sid))
+        added = [target] if target not in existing else []
+        removed = [page_id] if page_id in existing else []
+        states = {page_id: item["state"]}
+        other = store.get_suggestion(sid, target)
+        if other:
+            states[target] = other["state"]
+        for pid in added:
+            store.set_split(sid, pid, True)
+        for pid in removed:
+            store.set_split(sid, pid, False)
+        store.set_suggestion_states(
+            sid, {page_id: "rejected", **({target: "accepted"} if other else {})}
+        )
+        store.push_history("ai_move", "KI-Trenner verschoben", {
+            "sid": sid, "page_ids": added, "removed": removed, "disabled": [],
+            "states": {str(k): v for k, v in states.items()},
+        })
+    else:
+        raise HTTPException(400, "action muss accept, reject oder move sein")
+    return _suggestion_response(sid)
+
+
+@app.post("/api/ai/test")
+def ai_test(payload: Annotated[dict | None, Body()] = None) -> dict:
+    """Ollama erreichbar und Modell(e) vorhanden? Liest nur ``/api/tags``.
+
+    Wie beim Archivtest gelten die Formularwerte, auch wenn sie noch nicht
+    gespeichert sind; ungueltige Eingaben ergeben 400.
+    """
+    payload = payload or {}
+    override = {
+        key: payload[key] for key in ("ai_url", "ai_model", "ai_vision_model")
+        if key in payload and str(payload[key] or "").strip()
+    }
+    checked = _ai_setting_values(override)
+    cfg = splitai.SplitConfig.from_settings({**store.all_settings(), **checked})
+    client = splitai.OllamaClient.from_config(cfg, transport=ai_transport)
+    models = [cfg.model] + ([cfg.vision_model] if cfg.vision_model else [])
+    ok, info = client.ping(models)
+    return {"ok": ok, "info": info, "url": cfg.url, "models": models}
+
+
+# --------------------------------------------------------------------------
 # Archiv-Einstellungen
 # --------------------------------------------------------------------------
 @app.get("/api/settings")
@@ -1355,19 +1820,13 @@ def test_settings(payload: dict = Body(...)) -> dict:
     return {"target": target, "ok": ok, "info": info}
 
 
-@app.post("/api/export/pages")
-def export_pages(payload: dict = Body(...)) -> dict:
-    """Ausgewaehlte Seiten als ein PDF direkt ins Archiv schicken."""
-    target = str(payload.get("target", ""))
-    if target not in exporters.targets():
-        raise HTTPException(400, "Ziel nicht konfiguriert")
-    ids = [int(x) for x in payload.get("page_ids", [])]
-    if not ids:
-        raise HTTPException(400, "Keine Seiten ausgewählt")
-    first = store.get_page(ids[0])
-    if not first:
-        raise HTTPException(400, "Keine gültigen Seiten ausgewählt")
-    sid = first["session_id"]
+def _export_ids(sid: str, ids: list[int], target: str, name: str | None = None) -> dict:
+    """Seiten eines Vorgangs ins Archiv schicken: ein PDF je Dokument.
+
+    Gemeinsamer Weg fuer den Export-Knopf und den automatischen Export
+    nach der KI-Trennung. Die Trenner (``_split_groups``) bestimmen die
+    Dokumente, stillgelegte Seiten fallen heraus.
+    """
 
     def files_of(group: list[int]) -> list[tuple[Path, int]]:
         out = []
@@ -1380,7 +1839,7 @@ def export_pages(payload: dict = Body(...)) -> dict:
 
     groups = [g for g in _split_groups(sid, ids) if g] or [ids]
     sess_row = store.get_session(sid) or {}
-    base = str(payload.get("name") or "").strip() or time.strftime(
+    base = str(name or "").strip() or time.strftime(
         "Scan %Y-%m-%d %H.%M", time.localtime(sess_row.get("created") or time.time())
     )
     statuses = []
@@ -1388,11 +1847,11 @@ def export_pages(payload: dict = Body(...)) -> dict:
         files = files_of(group)
         if not files:
             continue
-        name = base if len(groups) == 1 else f"{base} {index}"
+        doc_name = base if len(groups) == 1 else f"{base} {index}"
         tmp = DATA_DIR / f"export-{uuid.uuid4().hex[:10]}.pdf"
         tmp.write_bytes(build_pdf(files))
         try:
-            status, message = exporters.upload(target, tmp, name)
+            status, message = exporters.upload(target, tmp, doc_name)
         except Exception as exc:  # noqa: BLE001
             status, message = "unknown", f"{type(exc).__name__}: {exc}"
         finally:
@@ -1412,8 +1871,26 @@ def export_pages(payload: dict = Body(...)) -> dict:
         "message": summary,
         "pages": len(ids),
         "documents": len(statuses),
+        "accepted": sum(1 for s, _ in statuses if s in ("accepted", "ok", "success")),
         "target": target,
     }
+
+
+@app.post("/api/export/pages")
+def export_pages(payload: dict = Body(...)) -> dict:
+    """Ausgewaehlte Seiten als ein PDF direkt ins Archiv schicken."""
+    target = str(payload.get("target", ""))
+    if target not in exporters.targets():
+        raise HTTPException(400, "Ziel nicht konfiguriert")
+    ids = [int(x) for x in payload.get("page_ids", [])]
+    if not ids:
+        raise HTTPException(400, "Keine Seiten ausgewählt")
+    first = store.get_page(ids[0])
+    if not first:
+        raise HTTPException(400, "Keine gültigen Seiten ausgewählt")
+    result = _export_ids(first["session_id"], ids, target, payload.get("name"))
+    result.pop("accepted", None)
+    return result
 
 
 # --------------------------------------------------------------------------
