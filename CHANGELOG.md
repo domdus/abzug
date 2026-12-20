@@ -44,6 +44,11 @@ Alle nennenswerten Änderungen an abzug. Format nach
   ohne Vorgangsfilter; ein Trenner für eine Seite aus einem anderen Vorgang
   wurde angenommen. Beides ist jetzt auf den Vorgang beschränkt (fremde Seite:
   404).
+- **Dokument-PDF wie Auswahl und Export.** Das PDF eines Dokuments (Ansicht
+  und Export eines Dokuments) übernahm stillgelegte Seiten und ignorierte die
+  Begradigung; nach Drehen oder Stilllegen kam außerdem ein altes,
+  zwischengespeichertes PDF. Alle drei Wege nutzen jetzt dieselbe
+  Seitenauswahl, der Zwischenspeicher richtet sich nach dem Inhalt.
 
 ## [1.2.2] – 2026-12-20
 

@@ -6,6 +6,7 @@ at a time (the hardware cannot do more anyway); everything else is plain HTTP.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -180,6 +181,28 @@ def detect_session_orient(sid: str) -> list[tuple[int, int]]:
 
 def page_path(page: dict) -> Path:
     return store.session_dir(page["session_id"]) / page["file"]
+
+
+def pdf_pages(page_ids: list[int]) -> list[tuple[Path, int]]:
+    """Seiten fuer ein PDF: (Datei, Drehung) in der gegebenen Reihenfolge.
+
+    Einziger Bauweg fuer Auswahl-Download, Archiv-Export und Dokument-PDF:
+    geloeschte und stillgelegte Seiten fehlen, schiefe Seiten kommen
+    begradigt. Jede Seite liegt im Ordner ihres eigenen Vorgangs.
+    """
+    out: list[tuple[Path, int]] = []
+    for pid in page_ids:
+        page = store.get_page(int(pid))
+        if not page or page["deleted"] or page.get("disabled"):
+            continue
+        raw = page_path(page)
+        try:
+            shown = deskew.apply(raw, float(page.get("skew") or 0))
+        except Exception as exc:  # noqa: BLE001 - lieber gerade nicht als gar nicht
+            tech_log(f"Begradigung Seite {pid} fuer PDF fehlgeschlagen: {exc}")
+            shown = raw
+        out.append((shown, int(page["rotation"] or 0)))
+    return out
 
 
 def set_page_skew(pid: int, angle: float) -> dict:
@@ -838,22 +861,13 @@ def pages_pdf(ids: str, download: int = 1) -> FileResponse:
         raise HTTPException(400, "Keine gültigen Seiten")
     sid = first["session_id"]
 
-    def files_of(group: list[int]) -> list[tuple[Path, int]]:
-        out = []
-        for pid in group:
-            page = store.get_page(pid)
-            if page and not page["deleted"] and not page.get("disabled"):
-                raw = store.session_dir(sid) / page["file"]
-                out.append((deskew.apply(raw, float(page.get("skew") or 0)), page["rotation"]))
-        return out
-
     groups = [g for g in _split_groups(sid, page_ids) if g] or [page_ids]
     name = time.strftime("Scan %Y-%m-%d %H.%M")
     disp = "attachment" if download else "inline"
 
     if len(groups) == 1:
         target = DATA_DIR / f"auswahl-{uuid.uuid4().hex[:8]}.pdf"
-        target.write_bytes(build_pdf(files_of(groups[0])))
+        target.write_bytes(build_pdf(pdf_pages(groups[0])))
         return FileResponse(
             target,
             media_type="application/pdf",
@@ -868,7 +882,7 @@ def pages_pdf(ids: str, download: int = 1) -> FileResponse:
     )
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
         for index, group in enumerate(groups, start=1):
-            files = files_of(group)
+            files = pdf_pages(group)
             if files:
                 suffix = "" if index == 1 else f"_{index}"
                 zf.writestr(f"{stamp}{suffix}.pdf", build_pdf(files))
@@ -1076,17 +1090,23 @@ def _document_pdf(did: int) -> tuple[Path, dict]:
     doc = store.get_document(did)
     if not doc:
         raise HTTPException(404, "Dokument nicht gefunden")
-    pages = []
-    for pid in doc["page_ids"]:
-        page = store.get_page(pid)
-        if page and not page["deleted"]:
-            pages.append((store.session_dir(doc["session_id"]) / page["file"], page["rotation"]))
+    # Derselbe Bauweg wie Auswahl und Export: stillgelegte Seiten fehlen,
+    # schiefe kommen begradigt (vorher beides ignoriert).
+    pages = pdf_pages(doc["page_ids"])
     if not pages:
         raise HTTPException(400, "Dokument hat keine Seiten")
-    target = store.session_dir(doc["session_id"]) / f"doc-{did}.pdf"
-    if not target.exists() or target.stat().st_mtime < max(
-        p.stat().st_mtime for p, _ in pages if p.exists()
-    ):
+    # Zwischengespeichert wird nach Inhalt, nicht nach Dateialter: Drehen,
+    # Begradigen oder Stilllegen aendert keine Bilddatei, wohl aber das PDF.
+    sig = hashlib.sha1(
+        json.dumps(
+            [[str(p), rot, p.stat().st_mtime if p.exists() else 0] for p, rot in pages]
+        ).encode()
+    ).hexdigest()[:12]
+    folder = store.session_dir(doc["session_id"])
+    target = folder / f"doc-{did}-{sig}.pdf"
+    if not target.exists():
+        for old in [folder / f"doc-{did}.pdf", *folder.glob(f"doc-{did}-*.pdf")]:
+            old.unlink(missing_ok=True)
         target.write_bytes(build_pdf(pages))
     return target, doc
 
@@ -1256,15 +1276,6 @@ def export_pages(payload: dict = Body(...)) -> dict:
         raise HTTPException(400, "Keine gültigen Seiten ausgewählt")
     sid = first["session_id"]
 
-    def files_of(group: list[int]) -> list[tuple[Path, int]]:
-        out = []
-        for pid in group:
-            page = store.get_page(pid)
-            if page and not page["deleted"] and not page.get("disabled"):
-                raw = store.session_dir(sid) / page["file"]
-                out.append((deskew.apply(raw, float(page.get("skew") or 0)), page["rotation"]))
-        return out
-
     groups = [g for g in _split_groups(sid, ids) if g] or [ids]
     sess_row = store.get_session(sid) or {}
     base = str(payload.get("name") or "").strip() or time.strftime(
@@ -1272,7 +1283,7 @@ def export_pages(payload: dict = Body(...)) -> dict:
     )
     statuses = []
     for index, group in enumerate(groups, start=1):
-        files = files_of(group)
+        files = pdf_pages(group)
         if not files:
             continue
         name = base if len(groups) == 1 else f"{base} {index}"
