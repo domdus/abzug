@@ -223,11 +223,39 @@ def test_resolve_ip_needs_exact_host(monkeypatch):
     assert scanner.resolve_sane_id("Buero", "Buero", "https://192.168.1.40/eSCL") == ""
 
 
-def test_resolve_falls_back_to_env(monkeypatch):
+def test_resolve_env_only_for_same_device(monkeypatch):
+    """ABZUG_DEVICE gilt ohne Geraet; mit Geraet nur, wenn es dasselbe meint."""
     monkeypatch.setenv("ABZUG_DEVICE", "airscan:e0:Alt")
     fake_list(monkeypatch, "")
-    assert scanner.resolve_sane_id("Buero", "Buero", "https://10.0.0.9/eSCL") == "airscan:e0:Alt"
     assert scanner.resolve_sane_id("") == "airscan:e0:Alt"
+    # Anderes Geraet: nicht still am alten Drucker scannen.
+    assert scanner.resolve_sane_id("Buero", "Buero", "https://10.0.0.9/eSCL") == ""
+    # Dasselbe Geraet ueber ID, Name oder IP: der Pin gilt.
+    assert scanner.resolve_sane_id("Alt", "Alt-1", "https://10.0.0.9/eSCL") == "airscan:e0:Alt"
+    monkeypatch.setenv("ABZUG_DEVICE", "escl:https://10.0.0.9:443")
+    assert scanner.resolve_sane_id("Buero", "Buero", "https://10.0.0.9/eSCL") == (
+        "escl:https://10.0.0.9:443"
+    )
+    assert scanner.resolve_sane_id("Buero", "Buero", "https://10.0.0.90/eSCL") == ""
+
+
+def test_resolve_uses_conf_position_when_sane_lists_nothing(monkeypatch):
+    """Drucker schlaeft, `scanimage -L` ist leer: ID aus airscan.conf, nicht der Name."""
+    keller = {"id": "Keller", "name": "Keller", "url": "http://192.168.1.77/eSCL"}
+    scanner.write_airscan_conf([keller, ET4850])
+    calls = fake_list(monkeypatch, "")
+    args = (ET4850["name"], ET4850["id"], ET4850["url"])
+    assert scanner.resolve_sane_id(*args) == "airscan:e1:EPSON-ET-4850-Series"
+    # Nicht zwischengespeichert: beim naechsten Mal wird SANE wieder gefragt.
+    fake_list(monkeypatch, REAL_L)
+    assert scanner.resolve_sane_id(*args) == "airscan:e0:EPSON-ET-4850-Series"
+    assert len(calls) == 1
+
+
+def test_resolve_name_with_colons_is_not_a_sane_id(monkeypatch):
+    fake_list(monkeypatch, REAL_L)
+    got = scanner.resolve_sane_id("Buero: Epson: oben", "Buero-Epson-oben", "https://192.168.1.4/eSCL")
+    assert got == "airscan:e0:EPSON-ET-4850-Series"
 
 
 def test_resolve_keeps_full_sane_ids(monkeypatch):
@@ -258,6 +286,7 @@ def test_resolve_cache_dropped_when_conf_written(monkeypatch):
 # pick_device
 # --------------------------------------------------------------------------
 def test_pick_device_pinned_and_env(monkeypatch):
+    monkeypatch.setattr(scanner, "settings_source", lambda: settings())
     calls = fake_list(monkeypatch, REAL_L)
     assert scanner.pick_device("airscan:e0:X") == "airscan:e0:X"
     monkeypatch.setenv("ABZUG_DEVICE", "airscan:e0:Env")
@@ -346,5 +375,30 @@ def test_device_arg_uses_active_device(client, main_mod, monkeypatch):
     assert main_mod._device_arg() is None
     monkeypatch.setenv("ABZUG_DEVICE", "airscan:e0:Env")
     assert main_mod._device_arg() == "airscan:e0:Env"
+    client.post("/api/devices", json={"name": ET4850["name"], "url": ET4850["url"]})
+    assert main_mod._device_arg() == "airscan:e0:EPSON-ET-4850-Series"
+
+
+def test_pick_device_ignores_env_for_other_active_device(monkeypatch):
+    """Aktives Geraet nicht aufloesbar: kein Rueckfall auf einen fremden Pin."""
+    monkeypatch.setattr(scanner, "settings_source", lambda: settings(ET4850["id"], [ET4850]))
+    monkeypatch.setenv("ABZUG_DEVICE", "airscan:e0:Alt")
+    fake_list(monkeypatch, REAL_L)
+    with pytest.raises(RuntimeError, match="EPSON ET-4850 Series"):
+        scanner.pick_device(None)
+
+
+def test_device_arg_uses_conf_id_not_name(client, main_mod, monkeypatch):
+    """Wie auf CT 106: mDNS kennt nur den Namen, airscan.conf die ID (e0)."""
+    calls = fake_list(monkeypatch, REAL_L)
+    client.post("/api/devices", json={"name": ET4850["name"], "url": ET4850["url"]})
+    assert main_mod._device_arg() == "airscan:e0:EPSON-ET-4850-Series"
+    assert calls and calls[0][-1] == "-L"
+
+
+def test_device_arg_env_without_ui_device_and_with_other(client, main_mod, monkeypatch):
+    monkeypatch.setenv("ABZUG_DEVICE", "airscan:e0:Alt")
+    fake_list(monkeypatch, REAL_L)
+    assert main_mod._device_arg() == "airscan:e0:Alt"
     client.post("/api/devices", json={"name": ET4850["name"], "url": ET4850["url"]})
     assert main_mod._device_arg() == "airscan:e0:EPSON-ET-4850-Series"

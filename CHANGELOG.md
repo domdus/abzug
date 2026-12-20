@@ -31,6 +31,13 @@ Alle nennenswerten Änderungen an abzug. Format nach
   sondern nennt die gefundenen Geräte.
 - **Hängende Aufträge löschen.** Die Adresse alter Scanaufträge wurde doppelt
   zusammengesetzt (`/eSCL/eSCL/ScanJobs/…`), das Löschen ging ins Leere.
+- **Scan-Gerät über die ID aus `airscan.conf`.** `scanimage -d` bekommt die
+  ID des aktiven Geräts (`airscan:e0:<id>`), auch wenn `scanimage -L` gerade
+  nichts liefert (Drucker schläft); dann gilt die Position in
+  `airscan.conf`. Ein Anzeigename mit Doppelpunkten gilt nicht mehr als
+  SANE-Adresse. `ABZUG_DEVICE` gilt, wenn kein Gerät in der Oberfläche
+  aktiv ist; bei aktivem Gerät nur, wenn es dasselbe Gerät meint (ID, Name
+  oder IP) — sonst würde ein alter Eintrag still am falschen Drucker scannen.
 
 ## [1.2.2] – 2026-12-20
 
