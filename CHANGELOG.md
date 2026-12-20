@@ -50,6 +50,11 @@ Alle nennenswerten Änderungen an abzug. Format nach
   klaren Meldung ab, statt rund eine Minute lang dasselbe zu wiederholen.
   Vorübergehende Fehler (Gerät beschäftigt, E/A-Fehler) werden weiter
   wiederholt.
+- **Ehrliche Anzeige bei Wiederholungen.** Ein gescheiterter Versuch
+  erschien als „Scanner arbeitet noch“. Jetzt steht dort „Versuch 2 von 5
+  fehlgeschlagen: …“ mit dem Kern der Fehlermeldung, beim nächsten Anlauf
+  „Versuch 3 von 5 läuft“. Nach dem letzten Versuch wartet abzug nicht mehr
+  sinnlos 25 s.
 
 ## [1.2.2] – 2026-12-20
 

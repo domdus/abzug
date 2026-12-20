@@ -77,6 +77,7 @@ def tech_log(line: str) -> None:
 
 # Was der Nutzer sehen soll: kurz, ohne Geraetestatus. Alles andere landet im Log.
 _PLAIN = (
+    (("neu ermittelt", "zuordnung verworfen"), "Scanner-Adresse wird neu ermittelt"),
     (("magic packet", "aufwecken", "aufwach"), "Scanner wird aufgeweckt"),
     (("nicht erreichbar",), "Scanner antwortet nicht"),
     (("wieder erreichbar",), "Scanner wird vorbereitet"),
@@ -251,8 +252,17 @@ def detect_session_blank(sid: str) -> list[int]:
     return blank_ids
 
 
+_RETRY = re.compile(r"^(Versuch \d+ von \d+ (?:läuft|fehlgeschlagen: .+?))(?: – neuer Versuch.*)?$")
+
+
 def plain_status(msg: str) -> str:
     """Technische Scanner-Meldung auf einen kurzen Satz reduzieren."""
+    # Ein gescheiterter Versuch ist keine "Arbeit" des Scanners: ehrlich
+    # sagen, welcher Versuch woran gescheitert ist.
+    retry = _RETRY.match((msg or "").strip())
+    if retry:
+        text = retry.group(1)
+        return text if len(text) <= 120 else text[:119].rstrip() + "…"
     low = (msg or "").lower()
     for needles, text in _PLAIN:
         if any(n in low for n in needles):

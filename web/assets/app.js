@@ -1393,7 +1393,7 @@ function startPolling(sid) {
       }
       if (data.busy && data.message && data.message !== state.lastScanMessage) {
         state.lastScanMessage = data.message;
-        setStatus("running", data.message.slice(0, 60));
+        setStatus("running", data.message.slice(0, 120));
       }
       else if (changed) setStatus("running", `${data.pages.length} Seite(n) …`);
       if (!data.busy) {
