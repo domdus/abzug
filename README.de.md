@@ -222,7 +222,7 @@ je Version nach „Hinzugefügt / Geändert / Behoben".
 
 ## Status
 
-Version 1.2.0 — im täglichen Einsatz mit einem Epson ET-3950 (Einzug, Flachbett,
+Version 1.2.2 — im täglichen Einsatz mit einem Epson ET-3950 (Einzug, Flachbett,
 Duplex). Andere eSCL-Geräte sollten ebenso laufen; Rückmeldungen sind willkommen.
 
 Bekannte Grenzen:

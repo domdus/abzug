@@ -223,7 +223,7 @@ What changed between versions is in [CHANGELOG.md](CHANGELOG.md) — per version
 
 ## Status
 
-Version 1.2.1 — in daily use with an Epson ET-3950 (feeder, flatbed, duplex). Other
+Version 1.2.2 — in daily use with an Epson ET-3950 (feeder, flatbed, duplex). Other
 eSCL devices should work the same way; feedback is welcome.
 
 Known limits:
