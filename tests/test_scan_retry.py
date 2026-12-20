@@ -8,8 +8,8 @@ gegen dieselbe falsche Adresse.
 from __future__ import annotations
 
 import pytest
-
 import scanner
+
 from tests.scanfakes import device_of, install
 
 OPEN_FAIL = "scanimage: open of device airscan:e1:Alt failed: Invalid argument"
