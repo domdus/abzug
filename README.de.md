@@ -215,6 +215,18 @@ Fehlermeldungen und Statusmeldungen. Maßgeblich ist `web/assets/i18n.js`:
 - Neue Sprache: Block in `S.<code>` ergänzen, Code in `SUPPORTED` eintragen.
 - Zahlen und Namen werden über Muster eingesetzt (`web/assets/i18n.js`, Abschnitt „Muster").
 
+## Tests
+
+Die Tests brauchen weder Scanner noch Archiv noch Netz:
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+Tests, die das echte `tesseract` aufrufen, werden übersprungen, wenn es fehlt.
+
 ## Changelog
 
 Was sich zwischen den Versionen geändert hat, steht in [CHANGELOG.md](CHANGELOG.md) —
