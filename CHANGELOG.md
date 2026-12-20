@@ -4,6 +4,34 @@ Alle nennenswerten Änderungen an abzug. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### Behoben
+
+- **Scanner aus der Oberfläche gilt sofort.** Status, Aufwachen und das
+  Aufräumen alter Aufträge lasen die eSCL-Adresse nur aus
+  `ABZUG_SCANNER_URL`. War sie leer, galt der Scanner immer als „nicht
+  erreichbar", obwohl er in der Oberfläche mit Adresse angelegt war; nach
+  60 s Warten brach der Scan ab. Jetzt zählt das aktive Gerät aus den
+  Einstellungen, bei jedem Zugriff frisch gelesen — Anlegen, Ändern und
+  Umschalten wirken ohne Neustart. `ABZUG_DEVICE` und `ABZUG_SCANNER_URL`
+  sind nur noch Rückfall. Die Adresse darf mit oder ohne abschließenden `/`
+  eingetragen sein.
+- **Umschalten des aktiven Scanners.** Der Wechsel in der Geräteliste
+  scheiterte mit „Name und Adresse sind erforderlich", weil die Anfrage beim
+  Bearbeiten-Endpunkt landete.
+- **SANE-Adresse des Geräts.** Gesucht wurde nur nach dem Anzeigenamen
+  („EPSON ET-4850 Series"), abzug trägt in `airscan.conf` aber die ID ein
+  („EPSON-ET-4850-Series"). Ohne passenden mDNS-Eintrag hieß es „Kein Scanner
+  ausgewählt". Reihenfolge jetzt: ID aus `airscan.conf`, Name, IP der
+  eSCL-Adresse (airscan vor escl), `ABZUG_DEVICE`. Nach dem Schreiben von
+  `airscan.conf` wird die zwischengespeicherte Geräteliste verworfen.
+- **Kein Scanner gewählt.** Die automatische Auswahl war nicht erreichbar.
+  Sie nimmt jetzt das einzige gefundene Gerät; bei mehreren rät sie nicht,
+  sondern nennt die gefundenen Geräte.
+- **Hängende Aufträge löschen.** Die Adresse alter Scanaufträge wurde doppelt
+  zusammengesetzt (`/eSCL/eSCL/ScanJobs/…`), das Löschen ging ins Leere.
+
 ## [1.2.2] – 2026-12-20
 
 ### Behoben
