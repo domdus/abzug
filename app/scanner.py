@@ -15,6 +15,7 @@ Two behaviours are deliberate:
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -23,6 +24,7 @@ import ssl
 import subprocess
 import threading
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Callable
@@ -37,11 +39,70 @@ SOURCES = {
     "adf-duplex": "ADF Duplex",
 }
 
-# Kein Geraet fest verdrahtet: die Oberflaeche legt Scanner an (SQLite).
-DEFAULT_DEVICE = os.environ.get("ABZUG_DEVICE") or ""
-# eSCL endpoint of the printer, e.g. https://192.168.1.50/eSCL/
-SCANNER_URL = os.environ.get("ABZUG_SCANNER_URL", "")
 WOL_MAC = os.environ.get("ABZUG_WOL_MAC", "").strip()
+AIRSCAN_CONF = Path("/etc/sane.d/airscan.conf")
+
+# Kein Geraet fest verdrahtet: die Oberflaeche legt Scanner an (SQLite).
+# main setzt hier eine Funktion ein, die die gespeicherten Einstellungen
+# liefert. Ohne sie (oder ohne aktives Geraet) gelten ABZUG_DEVICE und
+# ABZUG_SCANNER_URL aus der Umgebung.
+settings_source: Callable[[], dict] | None = None
+
+
+def normalize_url(url: str) -> str:
+    """eSCL-Basisadresse mit abschliessendem Schrägstrich.
+
+    "https://192.168.1.4/eSCL" und ".../eSCL/" meinen dasselbe; ohne Slash
+    wuerde "ScannerStatus" an "eSCL" angeklebt. Fehlt das Schema, gilt https
+    (Epson antwortet nur dort), fehlt der Pfad, gilt /eSCL/.
+    """
+    url = (url or "").strip()
+    if not url:
+        return ""
+    if "://" not in url:
+        url = "https://" + url
+    parts = urllib.parse.urlsplit(url)
+    path = parts.path if parts.path not in ("", "/") else "/eSCL"
+    return urllib.parse.urlunsplit(
+        (parts.scheme, parts.netloc, path.rstrip("/") + "/", "", "")
+    )
+
+
+def active_device() -> dict:
+    """Das gerade aktive Geraet: {"id", "name", "url", "sane"}.
+
+    Wird bei jedem Aufruf frisch gelesen, damit ein Wechsel in der Oberflaeche
+    ohne Neustart greift. Reihenfolge: aktives Geraet aus den Einstellungen,
+    sonst ABZUG_DEVICE / ABZUG_SCANNER_URL. "sane" ist nur bei der Umgebung
+    gesetzt (dort steht die SANE-Adresse direkt).
+    """
+    settings: dict = {}
+    if settings_source is not None:
+        try:
+            settings = settings_source() or {}
+        except Exception:  # noqa: BLE001 - ohne Datenbank bleibt die Umgebung
+            settings = {}
+    act = str(settings.get("active_device") or "")
+    if act:
+        try:
+            items = json.loads(settings.get("devices") or "[]")
+        except (TypeError, ValueError):
+            items = []
+        for dev in items if isinstance(items, list) else []:
+            if isinstance(dev, dict) and str(dev.get("id") or "") == act:
+                return {
+                    "id": act,
+                    "name": str(dev.get("name") or ""),
+                    "url": normalize_url(str(dev.get("url") or "")),
+                    "sane": "",
+                }
+    return {
+        "id": "",
+        "name": "",
+        "url": normalize_url(os.environ.get("ABZUG_SCANNER_URL", "")),
+        "sane": os.environ.get("ABZUG_DEVICE", "").strip(),
+    }
+
 
 _line_re = re.compile(r"Scanned page (\d+)", re.IGNORECASE)
 _dev_re = re.compile(r"device `([^'\n]+)' is a ([^\n]+)$", re.MULTILINE)
@@ -59,8 +120,11 @@ def write_airscan_conf(devices: list[dict]) -> str | None:
         url = str(dev.get("url", "")).strip()
         if name and url:
             lines.append(f'"{name}" = {url}')
+    # scanimage liest die Datei bei jedem Aufruf neu; nur die eigenen
+    # Zwischenspeicher muessen weg, sonst gilt die alte Zuordnung weiter.
+    forget_devices()
     try:
-        Path("/etc/sane.d/airscan.conf").write_text("\n".join(lines) + "\n")
+        AIRSCAN_CONF.write_text("\n".join(lines) + "\n")
         return None
     except OSError as exc:
         return f"{type(exc).__name__}: {exc}"
@@ -74,6 +138,12 @@ def scanimage() -> str:
 
 
 _DEV_CACHE: tuple[float, list[dict]] = (0.0, [])
+
+
+def forget_devices() -> None:
+    """Zwischengespeicherte Geraeteliste und SANE-Zuordnungen verwerfen."""
+    globals()["_DEV_CACHE"] = (0.0, [])
+    _SANE_CACHE.clear()
 
 
 def list_devices(timeout: int = 25, max_age: float = 60.0) -> list[dict]:
@@ -115,61 +185,97 @@ def _list_devices(timeout: int = 25) -> list[dict]:
     return devices
 
 
-_SANE_CACHE: dict[str, tuple[str, float]] = {}
+_SANE_CACHE: dict[tuple[str, str, str], tuple[str, float]] = {}
 
 
-def resolve_sane_id(name: str) -> str:
-    """SANE-Adresse zu einem konfigurierten Geraetenamen ermitteln.
+def resolve_sane_id(name: str, dev_id: str = "", url: str = "") -> str:
+    """SANE-Adresse zu einem konfigurierten Geraet ermitteln.
 
-    sane-airscan haengt an jeden konfigurierten Namen einen Index an, aus
-    "ET-3950" wird also "airscan:e0:ET-3950". Die Zuordnung wird 10 Minuten
-    zwischengespeichert, weil `scanimage -L` hier rund 12 s braucht.
+    sane-airscan haengt an jeden Namen aus airscan.conf einen Index an, aus
+    "EPSON-ET-4850-Series" wird also "airscan:e0:EPSON-ET-4850-Series".
+    Reihenfolge: genau die ID, wie sie in airscan.conf steht; dann der
+    Anzeigename (so meldet mDNS das Geraet); dann die IP aus der eSCL-Adresse
+    (airscan vor escl vor anderen Backends: nur diese kennen die Quellen
+    "ADF"/"ADF Duplex"); zuletzt ABZUG_DEVICE. Die Zuordnung wird 10 Minuten
+    zwischengespeichert, weil `scanimage -L` hier rund 12 s braucht;
+    write_airscan_conf() verwirft sie.
     """
-    name = (name or "").strip()
-    if not name:
-        return ""
-    if name.count(":") >= 2:
-        return name
-    hit = _SANE_CACHE.get(name)
+    name, dev_id, url = (name or "").strip(), (dev_id or "").strip(), (url or "").strip()
+    for given in (dev_id, name):
+        if given.count(":") >= 2:
+            return given
+    env = os.environ.get("ABZUG_DEVICE", "").strip()
+    if not (name or dev_id or url):
+        return env
+    key = (dev_id, name, url)
+    hit = _SANE_CACHE.get(key)
     if hit and time.time() - hit[1] < 600:
         return hit[0]
-    for dev in list_devices():
-        if dev["id"].endswith(":" + name) or dev["id"] == name:
-            _SANE_CACHE[name] = (dev["id"], time.time())
-            return dev["id"]
-    return ""
+    devices = list_devices()
+    ids = [d["id"] for d in devices]
+    found = ""
+    for wanted in (dev_id, name):
+        if found or not wanted:
+            continue
+        found = next((i for i in ids if i.startswith("airscan:") and i.endswith(":" + wanted)), "")
+        found = found or next((i for i in ids if i == wanted or i.endswith(":" + wanted)), "")
+    host = urllib.parse.urlsplit(normalize_url(url)).hostname if url else None
+    if not found and host:
+        # escl/epson2 tragen die IP in der ID, airscan in der Beschreibung (ip=...).
+        pat = re.compile(r"(?<![\w.])" + re.escape(host) + r"(?![\w.])")
+        by_ip = [d["id"] for d in devices if pat.search(d["id"] + " " + d["model"])]
+        by_ip.sort(key=lambda i: 0 if i.startswith("airscan:") else 1 if i.startswith("escl:") else 2)
+        found = by_ip[0] if by_ip else ""
+    if found:
+        _SANE_CACHE[key] = (found, time.time())
+        return found
+    return env
 
 
 def pick_device(preferred: str | None = None) -> str:
-    """Prefer the pinned device, then any airscan device, never a bare escl one.
+    """Prefer the pinned device, then the only airscan device, never a guess.
 
     A pinned id is used without asking SANE first: `scanimage -L` costs about
     12 s on this device (mDNS timeout) and occasionally returns nothing at all
-    while the printer is waking up.
+    while the printer is waking up. Sieht SANE mehrere Geraete, wird nicht
+    geraten: lieber eine klare Meldung als ein Scan am falschen Drucker.
     """
-    wanted = (preferred or DEFAULT_DEVICE).strip()
+    wanted = (preferred or os.environ.get("ABZUG_DEVICE", "")).strip()
     if wanted:
         return wanted
-    raise RuntimeError("Kein Scanner ausgewählt")
     ids = [d["id"] for d in list_devices()]
-    for dev in ids:
-        if dev.startswith("airscan:"):
-            return dev
-    if ids:
+    if not ids:
+        raise RuntimeError("Kein Scanner gefunden (airscan.conf prüfen)")
+    airscan = [dev for dev in ids if dev.startswith("airscan:")]
+    if len(airscan) == 1:
+        return airscan[0]
+    if len(ids) == 1:
         return ids[0]
-    raise RuntimeError("Kein Scanner gefunden (airscan.conf prüfen)")
+    name = active_device()["name"]
+    if name:
+        raise RuntimeError(
+            f"Scanner „{name}“ ist für SANE nicht zu finden (gefunden: "
+            + ", ".join(ids)
+            + "). Adresse in den Einstellungen und airscan.conf prüfen."
+        )
+    raise RuntimeError(
+        "Kein Scanner ausgewählt und mehrere gefunden ("
+        + ", ".join(ids)
+        + "). Scanner in den Einstellungen anlegen und auswählen."
+    )
 
 
 # --------------------------------------------------------------------------
 # wake-up handling
 # --------------------------------------------------------------------------
-def _status_xml(timeout: float = 6.0) -> str | None:
-    if not SCANNER_URL:
+def _status_xml(timeout: float = 6.0, base: str | None = None) -> str | None:
+    base = active_device()["url"] if base is None else base
+    if not base:
         return None
     try:
         ctx = ssl._create_unverified_context()  # noqa: S323 - LAN device, self-signed
         with urllib.request.urlopen(
-            SCANNER_URL + "ScannerStatus", timeout=timeout, context=ctx
+            base + "ScannerStatus", timeout=timeout, context=ctx
         ) as resp:
             return resp.read().decode("utf8", "replace")
     except Exception:  # noqa: BLE001 - unreachable is a normal state here
@@ -207,14 +313,16 @@ def wake_on_lan() -> bool:
 
 def clear_stale_jobs() -> int:
     """Delete job records the device still holds; zombies block the next open."""
-    xml = _status_xml()
+    base = active_device()["url"]
+    xml = _status_xml(base=base)
     if not xml:
         return 0
     removed = 0
     ctx = ssl._create_unverified_context()  # noqa: S323 - LAN device
     for uri in re.findall(r"<pwg:JobUri>([^<]+)", xml):
         try:
-            req = urllib.request.Request(SCANNER_URL.rstrip("/") + uri, method="DELETE")
+            # JobUri ist meist absolut (/eSCL/ScanJobs/...), selten relativ.
+            req = urllib.request.Request(urllib.parse.urljoin(base, uri.strip()), method="DELETE")
             with urllib.request.urlopen(req, timeout=8, context=ctx):
                 removed += 1
         except Exception:  # noqa: BLE001 - 404 means already gone

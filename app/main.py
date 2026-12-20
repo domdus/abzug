@@ -42,6 +42,8 @@ WEB_DIR = Path(__file__).parent.parent / "web"
 
 store = Store(DATA_DIR / "abzug.db", DATA_DIR / "sessions")
 exporters.configure(store.all_settings())
+# Der Scanner liest das aktive Geraet bei jedem Zugriff frisch aus der Datenbank.
+scanner.settings_source = lambda: store.all_settings()
 # Ein Neustart beendet jeden Lauf: alte "running"-Vorgaenge sind Geschichte.
 store.fail_running_sessions("Abgebrochen (Neustart)")
 app = FastAPI(
@@ -311,13 +313,10 @@ _scan_state = {"running": False, "session": None, "handle": None, "stop": None}
 # --------------------------------------------------------------------------
 def _device_arg() -> str | None:
     """Vollstaendige SANE-Adresse des aktiven Geraets (z. B. airscan:e0:ET-3950)."""
-    act = _active_id()
-    if not act:
-        return None
-    dev = next((d for d in _devices() if d["id"] == act), None)
-    if not dev:
-        return None
-    return scanner.resolve_sane_id(dev["name"]) or None
+    dev = scanner.active_device()
+    if not dev["id"]:
+        return dev["sane"] or None
+    return scanner.resolve_sane_id(dev["name"], dev["id"], dev["url"]) or None
 
 
 def _run_scan(
@@ -477,6 +476,17 @@ def add_device(payload: dict = Body(...)) -> dict:
     return {"devices": _devices(), "active": _active_id(), "warn": err}
 
 
+# Muss vor PUT /api/devices/{dev_id} stehen: sonst landet "active" dort als
+# Geraete-ID und der Wechsel scheitert mit "Name und Adresse sind erforderlich".
+@app.put("/api/devices/active")
+def set_active(payload: dict = Body(...)) -> dict:
+    dev_id = str(payload.get("id") or "")
+    if dev_id and not any(d["id"] == dev_id for d in _devices()):
+        raise HTTPException(404, "Geraet nicht gefunden")
+    store.set_settings({"active_device": dev_id})
+    return {"active": dev_id}
+
+
 @app.put("/api/devices/{dev_id}")
 def update_device(dev_id: str, payload: dict = Body(...)) -> dict:
     name = str(payload.get("name") or "").strip()
@@ -500,15 +510,6 @@ def remove_device(dev_id: str) -> dict:
     if _active_id() == dev_id:
         store.set_settings({"active_device": items[0]["id"] if items else ""})
     return {"devices": _devices(), "active": _active_id(), "warn": err}
-
-
-@app.put("/api/devices/active")
-def set_active(payload: dict = Body(...)) -> dict:
-    dev_id = str(payload.get("id") or "")
-    if dev_id and not any(d["id"] == dev_id for d in _devices()):
-        raise HTTPException(404, "Geraet nicht gefunden")
-    store.set_settings({"active_device": dev_id})
-    return {"active": dev_id}
 
 
 @app.post("/api/devices/test")
@@ -550,9 +551,9 @@ def scanner_status() -> dict:
     The device id comes from the configuration, not from `scanimage -L`: a full
     discovery takes about twelve seconds and would leave the header empty.
     """
+    dev = scanner.active_device()
     state = scanner.state()
-    dev = next((d for d in _devices() if d["id"] == _active_id()), None)
-    state["device"] = dev["name"] if dev else ""
+    state["device"] = dev["name"] or dev["sane"]
     return {"scanner": state, "busy": _scan_state["running"], "session": _scan_state["session"]}
 
 
