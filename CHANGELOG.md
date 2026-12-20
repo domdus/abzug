@@ -4,6 +4,45 @@ Alle nennenswerten Änderungen an abzug. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### Neu
+
+- **KI-Trennung (optional, Standard aus).** abzug schlägt vor, wo im Poststapel
+  ein neues Dokument beginnt: Texterkennung (Tesseract) je Seite, dann feste
+  Regeln (Trennblatt, leere Rückseite, „Seite x von y“, Rückseite eines
+  Duplex-Blatts), dann für die offenen Übergänge ein lokales Sprachmodell über
+  Ollama (empfohlen `qwen2.5:14b`). Im Zweifel bleibt zusammen, was
+  zusammenliegt.
+  - Modus „Vorschlagen“: Vorschläge erscheinen an den Trennern mit Sicherheit in
+    Prozent, „prüfen“, „Widerspruch“ oder „veraltet“; Klick bestätigt,
+    Rechtsklick bzw. langer Druck bietet Verwerfen und Verschieben um eine Seite.
+  - Modus „Automatisch“: ist jeder Übergang sicher, setzt abzug die Trenner,
+    legt Trennblätter still und schickt den Vorgang auf Wunsch sofort ans Archiv
+    (ein Upload je Dokument). Sonst bleibt der Vorgang mit „prüfen“ markiert.
+  - Der Scanner ist sofort wieder frei; die Analyse läuft im Hintergrund mit
+    Fortschritt und Abbrechen. Im Drei-Punkte-Menü: „Trennstellen
+    vorschlagen“ und „Alle sicheren übernehmen“.
+  - Jede Übernahme lässt sich rückgängig machen, auch das Stilllegen der
+    Trennblätter. Umsortieren, Drehen, Löschen oder Zusammenfügen machen
+    offene Vorschläge veraltet.
+  - Ohne erreichbares Ollama: nur Regeln, mit Hinweis. Der Seitentext geht
+    ausschließlich an die eingetragene Ollama-Instanz.
+  - Einstellungen in der Oberfläche oder per `ABZUG_AI_*`; Änderungen wirken
+    ohne Neustart. Neue Endpunkte unter `/api/sessions/{id}/ai-split`,
+    `/api/sessions/{id}/suggestions/…` und `/api/ai/test`.
+
+### Behoben
+
+- Rückgängig nach dem Abtrennen einer Einzelseite („Zusammenfügen“ mit einer
+  markierten Seite) endete mit HTTP 500; jetzt werden beide neuen Trenner
+  zurückgenommen, ein schon vorhandener bleibt.
+
+### Intern
+
+- Testgerüst mit pytest und FastAPI-TestClient, GitHub-Action. Die Tests
+  laufen ohne Scanner, Archiv, Netz und Ollama.
+
 ## [1.2.2] – 2026-12-20
 
 ### Behoben

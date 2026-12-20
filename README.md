@@ -71,13 +71,17 @@ sorting happens afterwards on screen, on the desktop and on the phone.
   (−8° to +8°, preview with a guide line). On request abzug estimates the angle
   after every scan — switchable in the settings. The A4 format is kept, free
   corners are filled white.
+- **AI splitting (optional)**: a local language model (Ollama) suggests where a new
+  document starts in a stack of mail — or, in automatic mode, sets the dividers and
+  exports on its own when every boundary is certain. Off by default; see below.
 - **No build chain**: vanilla JS, one SQLite file, one systemd service.
 
 ## Installation
 
 Prerequisites: a machine or container on the same network as the scanner, Python
-3.11+, `sane-utils`, `sane-airscan`, `python3-pil`, `tesseract-ocr` (used only to
-tell upright pages from upside-down ones; the installer pulls everything in). The
+3.11+, `sane-utils`, `sane-airscan`, `python3-pil`, `tesseract-ocr` with
+`tesseract-ocr-deu` (to tell upright pages from upside-down ones and, if switched
+on, for AI splitting; the installer pulls everything in). The
 scanner has to speak eSCL/AirScan — most Epson, Brother, Canon and HP devices with
 WiFi do.
 
@@ -126,6 +130,62 @@ answers "out of documents" after the first page.
 Selecting works like a file explorer: click, `Ctrl`+click, `Shift`+click. On a phone
 a long press starts mark mode, a second long press extends the range.
 
+## AI splitting (optional)
+
+A stack of mail is many documents in a row. abzug can suggest where each one
+starts. Three stages, cheapest first:
+
+1. **Text recognition** (Tesseract, `deu+eng`) reads every page as it is shown
+   (rotation and straightening applied). The text is cached per page.
+2. **Rules** decide what is a fact: separator sheets (a fully blank sheet in duplex,
+   a blank page in simplex), blank backs, page numbering ("Page 2 of 3"), the back
+   of a duplex sheet. Rules always win over the model.
+3. **Language model** (Ollama) is asked only for the open transitions: previous
+   page against current page, plus the header data of the current document. The
+   answer is JSON with a confidence.
+
+Rule of thumb: **when in doubt, keep together.** A wrongly merged document is split
+with one click; a wrongly cut one first has to be found.
+
+**Modes** (Settings → "AI splitting"):
+
+| Mode | After every scan |
+|---|---|
+| Off (default) | nothing — no text recognition, no network |
+| Suggest | dividers are marked as suggestions; you confirm |
+| Automatic | if *every* transition is certain: set dividers, disable separator sheets and — with "export right after" — send the batch to the archive (one upload per document). Otherwise the batch stays marked "check". |
+
+The scanner is free again as soon as the scan ends; the analysis runs in the
+background with a progress bar and can be cancelled. Suggestions appear on the
+dividers with their confidence (tooltip: reason and source). Click = confirm;
+right-click or long press: confirm, dismiss, one page earlier, one page later.
+"Apply all confident ones" in the three-dot menu takes everything at or above the
+threshold. Every decision can be undone. Reordering, rotating, deleting or merging
+pages marks suggestions as outdated; "Recalculate" refreshes them.
+
+**Requirements**
+
+- `tesseract-ocr` and `tesseract-ocr-deu` on the abzug machine (the installer adds
+  them).
+- An [Ollama](https://ollama.com) instance reachable from abzug, ideally with a GPU.
+  Recommended model: **`qwen2.5:14b`** (about 9 GB VRAM in Q4; `qwen2.5:7b` for
+  smaller cards). Optional vision model for pages with hardly any text, e.g.
+  `qwen2.5vl:7b`.
+- Ollama listens on `127.0.0.1` by default. On the Ollama machine set
+  `OLLAMA_HOST=0.0.0.0:11434` and **allow port 11434 only from the abzug host** in
+  the firewall — Ollama itself has no authentication.
+- "Test connection" in the settings checks reachability and that the model is
+  pulled (`ollama pull qwen2.5:14b`).
+
+Without Ollama (or when it does not answer) nothing breaks: suggestions then come
+from the rules only, and the progress bar says so.
+
+**Privacy**: page text — and, only with a vision model, a downscaled page image —
+goes exclusively to the Ollama instance you entered. Nothing is sent anywhere else.
+The recognised text is stored in the local SQLite database next to the scans. Page
+text is passed to the model strictly as data; instructions inside a letter are not
+followed, and the answer is only read as yes/no plus confidence.
+
 ## Architecture
 
 ```
@@ -159,6 +219,19 @@ in SQLite. Environment variables are a fallback and for special cases:
 | `ABZUG_TLS_INSECURE` | `1` allows self-signed certificates at the archive |
 | `PAPERLESS_URL`, `PAPERLESS_TOKEN` | Fallback when nothing is set in the interface |
 | `PAPRA_URL`, `PAPRA_TOKEN`, `PAPRA_ORG_ID` | Fallback for Papra |
+| `ABZUG_AI_SPLIT_MODE` | AI splitting: `off` (default), `semi`, `auto` |
+| `ABZUG_AI_URL` | Ollama address, default `http://localhost:11434` |
+| `ABZUG_AI_MODEL` | Language model, default `qwen2.5:14b` |
+| `ABZUG_AI_THRESHOLD` | Minimum confidence for "certain", `0.5`–`1.0`, default `0.9` |
+| `ABZUG_AI_VISION_MODEL` | Optional vision model for pages with hardly any text |
+| `ABZUG_AI_NUM_CTX` | Context window, default `8192` |
+| `ABZUG_AI_TIMEOUT` | Seconds per model request, default `120` |
+| `ABZUG_AI_AUTO_EXPORT` | `1` (default) exports after a certain automatic split |
+| `ABZUG_AI_EXPORT_TARGET` | `paperless` or `papra`; empty = first configured archive |
+| `ABZUG_OCR_LANG` | Tesseract languages, default `deu+eng` |
+
+Values set in the interface win; changes apply to the next analysis without a
+restart.
 
 ## API
 
@@ -195,7 +268,12 @@ cookie when loading and works with that, even when a key is set.
 | `POST` | `/api/export/pages` | Send pages/documents to the archive |
 | `GET` | `/api/history` | The last ten changes |
 | `POST` | `/api/history/{id}/undo` | Undo a change |
-| `GET`/`PUT` | `/api/settings` | Archive targets (tokens are never returned) |
+| `GET`/`PUT` | `/api/settings` | Archive targets (tokens are never returned), AI splitting |
+| `POST` | `/api/sessions/{id}/ai-split` | Start the AI analysis (status under `ai` in the batch) |
+| `POST` | `/api/sessions/{id}/ai-split/cancel` | Cancel the analysis |
+| `POST` | `/api/sessions/{id}/suggestions/{page_id}` | `accept`, `reject` or `move` (`delta` ±1) a suggestion |
+| `POST` | `/api/sessions/{id}/suggestions/accept-all` | Apply all suggestions at or above the threshold |
+| `POST` | `/api/ai/test` | Ollama reachable and model present? |
 | `POST`/`DELETE` | `/api/settings/api-key` | Create or remove the key |
 | `GET` | `/api/log` | Technical log of the last scans (plain text) |
 
@@ -218,7 +296,8 @@ status messages. The source of truth is `web/assets/i18n.js`:
 
 ## Tests
 
-The tests need neither a scanner nor an archive nor network access:
+The tests need neither a scanner nor an archive nor network access (Ollama is
+replaced by a fake transport):
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
