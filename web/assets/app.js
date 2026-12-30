@@ -2265,14 +2265,18 @@ $("#pl-test").addEventListener("click", () => testTarget("paperless", $("#pl-sta
 $("#pa-test").addEventListener("click", () => testTarget("papra", $("#pa-state")));
 
 async function refreshDevicePill() {
+  const label = $("#device-status-text");
   try {
     const data = await api.call("/api/status");
     const reachable = data?.scanner?.reachable !== false;
-    $("#device-pill").dataset.offline = String(!activeDevice() || !reachable);
-    $("#device-pill").dataset.state = reachable ? "ready" : "offline";
+    const offline = !activeDevice() || !reachable;
+    $("#device-pill").dataset.offline = String(offline);
+    $("#device-pill").dataset.state = offline ? "offline" : "ready";
+    if (label && !live.busy) label.textContent = ABZUG_I18N.t(offline ? "Nicht erreichbar" : "Bereit");
   } catch {
     $("#device-pill").dataset.offline = "true";
     $("#device-pill").dataset.state = "offline";
+    if (label && !live.busy) label.textContent = ABZUG_I18N.t("Nicht erreichbar");
   }
 }
 
@@ -2894,4 +2898,9 @@ $$("dialog").forEach((dlg) => {
   state.booted = true;
   renderPages();
   refreshDevicePill();
+  // Der Scanner schlaeft irgendwann ein: den Punkt oben rechts aktuell halten,
+  // damit jedes Fenster denselben Zustand zeigt (nur sichtbar und ohne Lauf).
+  setInterval(() => {
+    if (!document.hidden && !live.busy) refreshDevicePill();
+  }, 60000);
 })();

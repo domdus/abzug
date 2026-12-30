@@ -1575,6 +1575,8 @@ dialog:not([open]) { display: none; }
 .device-status[data-state="done"] .dot { background: #16a34a; }
 .device-status[data-state="error"] .dot { background: #dc2626; }
 .device-status[data-state="error"] { color: var(--color-destructive); }
+.device-status[data-state="offline"] .dot { background: var(--color-muted-foreground); }
+.device-status[data-state="offline"] { color: var(--color-muted-foreground); }
 @media (max-width: 820px) {
   .device-status { margin-left: 6px; padding-left: 6px; font-size: .74rem; }
 }
