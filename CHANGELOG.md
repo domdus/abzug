@@ -4,7 +4,7 @@ Alle nennenswerten Änderungen an abzug. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
-## [Unveröffentlicht]
+## [1.3.0] – 2026-12-30
 
 ### Neu
 
@@ -19,6 +19,11 @@ Alle nennenswerten Änderungen an abzug. Format nach
 - **Ladeanzeige bei der Gerätesuche.** Während „Geräte im Netz suchen" läuft,
   zeigt das Scanner-Fenster einen drehenden Ring mit Text statt einer nüchternen
   Zeile; der Suchknopf ist so lange gesperrt.
+- **Scanner-Zustand oben rechts.** Der Punkt zeigt „Nicht erreichbar", wenn der
+  Scanner nicht antwortet (etwa ausgeschaltet) — vorher stand dort immer
+  „Bereit". Nachgefragt wird höchstens alle fünf Minuten, damit die Abfrage den
+  Scanner nicht wach hält. Im Scanner-Fenster gibt es dafür ein Feld für die
+  MAC-Adresse zum Aufwecken.
 
 ### Behoben
 
@@ -28,6 +33,21 @@ Alle nennenswerten Änderungen an abzug. Format nach
   ihm ein Aufweckpaket (MAC-Adresse aus der Geräte-ID oder im Scanner-Fenster
   eingetragen) und weckt ihn zusätzlich mit einem kleinen Scanauftrag, wie es
   Brother-Geräte im Standby brauchen.
+- **Scan landete auf dem falschen Gerät.** Die Scan-Adresse wurde über den
+  Anzeigenamen gesucht; steht der Scanner unter seiner Geräte-ID in der Liste,
+  blieb die Suche leer und der Scan lief stillschweigend auf dem in der
+  Konfigurationsdatei hinterlegten Gerät. Jetzt zählt die Geräte-ID, und wenn
+  nichts passt, kommt eine Meldung statt eines fremden Scans.
+- **Seitenlänge im Einzug.** Ohne Seitengröße nahm der Brother seine maximale
+  Scanlänge: jede Seite über einen Meter lang, der Großteil leere graue Fläche.
+  Für den Einzug wird jetzt A4 vorgegeben.
+- **Speicher bei großen Stapeln.** Beim Ausrichten vieler Seiten lief der Dienst
+  in die Speichergrenze (512 MB) und wurde neu gestartet; der Vorgang stand
+  danach auf „Abgebrochen“. Bilder werden jetzt kleiner dekodiert, die Grenze
+  liegt bei 1 GB.
+- **Ausrichtung kopfstehender Seiten.** Der graue Scannrand links und rechts
+  verfälschte die Messung, sodass kopfstehende Briefe als quer erkannt und
+  seitlich gedreht wurden. Der Rand wird jetzt vor der Messung abgeschnitten.
 - **Zweiter Scanner ist auswählbar.** Der Klick auf ein anderes Gerät — im
   Scanner-Fenster wie im Dropdown oben rechts — lief in die falsche Route und
   wurde abgelehnt, sodass immer der erste Scanner aktiv blieb.

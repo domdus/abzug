@@ -49,7 +49,7 @@ exporters.configure(store.all_settings())
 store.fail_running_sessions("Abgebrochen (Neustart)")
 app = FastAPI(
     title="abzug",
-    version="1.2.2",
+    version="1.3.0",
     description=(
         "HTTP-Schnittstelle für abzug: scannen, Seiten verwalten, Dokumente "
         "trennen und in Paperless-ngx oder Papra exportieren.\n\n"
