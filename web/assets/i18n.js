@@ -337,7 +337,7 @@
     "Änderung nicht mehr vorhanden": "Change is no longer available",
     "Unbekannte Quelle": "Unknown source",
     "Unbekanntes Ziel": "Unknown target",
-    "Auflösung muss 100/200/300/600 sein": "Resolution must be 100/200/300/600",
+    "Auflösung muss 150/200/300/600 sein": "Resolution must be 150/200/300/600",
     "HTTP 404 – Adresse oder Organisation falsch": "HTTP 404 – address or organisation is wrong",
     "Token wird abgelehnt": "token is rejected",
     "Antwort ohne Task-ID": "Response without task ID",
@@ -647,7 +647,7 @@
     "Änderung nicht mehr vorhanden": "La modifica non è più disponibile",
     "Unbekannte Quelle": "Sorgente sconosciuta",
     "Unbekanntes Ziel": "Destinazione sconosciuta",
-    "Auflösung muss 100/200/300/600 sein": "La risoluzione deve essere 100/200/300/600",
+    "Auflösung muss 150/200/300/600 sein": "La risoluzione deve essere 150/200/300/600",
     "HTTP 404 – Adresse oder Organisation falsch": "HTTP 404 – indirizzo o organizzazione errati",
     "Token wird abgelehnt": "il token è stato rifiutato",
     "Antwort ohne Task-ID": "Risposta senza ID attività",
@@ -957,7 +957,7 @@
     "Änderung nicht mehr vorhanden": "El cambio ya no está disponible",
     "Unbekannte Quelle": "Origen desconocido",
     "Unbekanntes Ziel": "Destino desconocido",
-    "Auflösung muss 100/200/300/600 sein": "La resolución debe ser 100/200/300/600",
+    "Auflösung muss 150/200/300/600 sein": "La resolución debe ser 150/200/300/600",
     "HTTP 404 – Adresse oder Organisation falsch": "HTTP 404 – dirección u organización incorrectas",
     "Token wird abgelehnt": "el token fue rechazado",
     "Antwort ohne Task-ID": "Respuesta sin ID de tarea",
@@ -1267,7 +1267,7 @@
     "Änderung nicht mehr vorhanden": "La modification n'existe plus",
     "Unbekannte Quelle": "Source inconnue",
     "Unbekanntes Ziel": "Destination inconnue",
-    "Auflösung muss 100/200/300/600 sein": "La résolution doit être 100/200/300/600",
+    "Auflösung muss 150/200/300/600 sein": "La résolution doit être 150/200/300/600",
     "HTTP 404 – Adresse oder Organisation falsch": "HTTP 404 – adresse ou organisation erronée",
     "Token wird abgelehnt": "le jeton est refusé",
     "Antwort ohne Task-ID": "Réponse sans ID de tâche",
@@ -1370,6 +1370,8 @@
     rule(l, "^Keine Seite erhalten \\(scanimage Exit (\\d+)\\)$", { en: "No page received (scanimage exit $1)", it: "Nessuna pagina ricevuta (scanimage exit $1)", es: "No se recibió ninguna página (scanimage salida $1)", fr: "Aucune page reçue (scanimage code $1)" }[l]);
     rule(l, "^(.+) – 1 Seite gescannt$", { en: "$1 – 1 page scanned", it: "$1 – 1 pagina scansionata", es: "$1 – 1 página escaneada", fr: "$1 – 1 page numérisée" }[l]);
     rule(l, "^(.+) – (\\d+) Seiten gescannt$", { en: "$1 – $2 pages scanned", it: "$1 – $2 pagine scansionate", es: "$1 – $2 páginas escaneadas", fr: "$1 – $2 pages numérisées" }[l]);
+    rule(l, "^Farbmodus muss Color oder Gray sein$", { en: "Colour mode must be Color or Gray", it: "La modalità colore deve essere Color o Gray", es: "El modo de color debe ser Color o Gray", fr: "Le mode couleur doit être Color ou Gray" }[l]);
+    rule(l, "^Unbekannte Quelle: (.+)$", { en: "Unknown source: $1", it: "Sorgente sconosciuta: $1", es: "Fuente desconocida: $1", fr: "Source inconnue : $1" }[l]);
     rule(l, "^nicht erreichbar – (.+)$", { en: "not reachable – $1", it: "non raggiungibile – $1", es: "no accesible – $1", fr: "inaccessible – $1" }[l]);
   });
 

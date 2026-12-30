@@ -788,15 +788,46 @@ def targets() -> dict:
     return {"targets": out}
 
 
+def _scan_params(payload: dict) -> tuple[str, int, str]:
+    """Quelle, Aufloesung und Farbmodus aus POST /api/scan; Fehler -> 400."""
+    source = str(payload.get("source") or "flatbed")
+    if source not in scanner.SOURCES:
+        raise HTTPException(400, f"Unbekannte Quelle: {source}")
+    raw = payload.get("resolution", 300)
+    try:
+        if isinstance(raw, bool) or isinstance(raw, float) and not raw.is_integer():
+            raise ValueError(raw)
+        resolution = int(raw)
+    except (TypeError, ValueError):
+        resolution = 0
+    if resolution not in (150, 200, 300, 600):
+        raise HTTPException(400, "Auflösung muss 150/200/300/600 sein")
+    mode = str(payload.get("mode") or "Color")
+    if mode.lower() not in ("color", "gray"):
+        raise HTTPException(400, "Farbmodus muss Color oder Gray sein")
+    return source, resolution, "Gray" if mode.lower() == "gray" else "Color"
+
+
 @app.post("/api/scan")
 def start_scan(payload: dict = Body(...)) -> dict:
     global _scan_state
+    # Eingaben zuerst pruefen - vor Geraetesperre, Statusabfrage und Aufwecken.
+    # Vorher warf eine Aufloesung wie "abc" oder null HTTP 500, ein unbekannter
+    # Farbmodus ging bis zu scanimage durch.
+    source, resolution, mode = _scan_params(payload)
     with _scan_lock:
         if _scan_state["running"]:
             raise HTTPException(409, "Es läuft bereits ein Scanvorgang")
         # Sperrt das Gerät: nicht drauflosscannen, sonst entsteht ein weiterer
         # haengender Auftrag, der nur per Aus/Ein verschwindet.
         _use_active_device()
+        # Schon bekannt, dass das Geraet die Quelle nicht hat: nichts anlegen
+        # und das Geraet nicht erst abfragen. Unbekannt -> der Scan prueft
+        # nach dem Aufwecken selbst.
+        try:
+            scanner.check_source(source, scanner.cached_source_caps())
+        except scanner.UnsupportedSource as exc:
+            raise HTTPException(400, str(exc)) from None
         info = scanner.state()
         if info.get("state") and info["state"] != "Idle":
             raise HTTPException(
@@ -805,19 +836,6 @@ def start_scan(payload: dict = Body(...)) -> dict:
                 f"{info.get('jobs', 0)} Auftrag/Aufträge). Gerät einmal aus- und "
                 "einschalten, dann erneut versuchen.",
             )
-        source = str(payload.get("source", "flatbed"))
-        if source not in scanner.SOURCES:
-            raise HTTPException(400, f"Unbekannte Quelle: {source}")
-        # Schon bekannt, dass das Geraet die Quelle nicht hat: gar nicht erst
-        # anlegen. Unbekannt -> der Scan prueft nach dem Aufwecken selbst.
-        try:
-            scanner.check_source(source, scanner.cached_source_caps())
-        except scanner.UnsupportedSource as exc:
-            raise HTTPException(400, str(exc)) from None
-        resolution = int(payload.get("resolution", 300))
-        if resolution not in (150, 200, 300, 600):
-            raise HTTPException(400, "Auflösung muss 100/200/300/600 sein")
-        mode = str(payload.get("mode", "Color"))
         # Kein Seitenlimit mehr in der Oberflaeche: gescannt wird, bis der
         # Einzug leer meldet. Die Obergrenze ist nur ein Schutz.
         max_pages = 200
