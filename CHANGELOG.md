@@ -6,35 +6,39 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ## [Unveröffentlicht]
 
-### Hinzugefügt
+### Neu
 
-- **Abfrage der vom Scanner angebotenen Quellen.** Unter
-  `/api/devices/active/sources` meldet abzug, welche Quellen (Glas, Einzug,
-  Duplex) das aktive Gerät anbietet; die Oberfläche nutzt das, um nicht
-  unterstützte Quellen zu sperren.
+- **Nur Quellen, die der Scanner kann.** Die gewählte Quelle wird gegen die
+  Fähigkeiten des Scanners geprüft. Quellen, die das Gerät nicht anbietet
+  (z. B. Duplex beim Epson ET-4850), sind in der Auswahl gesperrt. Welche
+  Quellen das aktive Gerät hat, meldet der neue Endpunkt
+  `GET /api/devices/active/sources`.
+
+### Geändert
+
+- **Gescheiterte Versuche klar benannt.** Ein gescheiterter Scanversuch
+  erscheint in der Statusanzeige als „Versuch N von M fehlgeschlagen: Grund“
+  statt als „Scanner arbeitet noch“.
+- **Eingaben werden zuerst geprüft.** Quelle, Auflösung und Farbmodus werden
+  kontrolliert, bevor abzug den Scanner anspricht; ungültige Werte führen
+  sofort zu einer verständlichen Meldung.
 
 ### Behoben
 
-- **Echter Fehler statt „Kein Papier im Einzug".** Liefert ein Scan keine
-  Seiten, zeigt abzug jetzt die tatsächliche Ursache an, statt immer
-  „Kein Papier im Einzug" zu melden.
-- **Keine fünf Wiederholungen bei dauerhaften Fehlern.** Fehler, die sich durch
-  erneutes Versuchen nicht beheben lassen, werden nicht mehr fünfmal
-  wiederholt. Gescheiterte Versuche erscheinen in der Statusanzeige als
-  gescheitert statt als „arbeitet noch".
-- **Nur Quellen, die der Scanner kann.** Die Quellen werden gegen die
-  Fähigkeiten des Scanners geprüft; nicht unterstützte Quellen – etwa Duplex
-  bei einem Gerät ohne Duplex-Einzug – sind gesperrt.
-- **Eingaben werden vor dem Scan geprüft.** Quelle, Auflösung und Farbmodus
-  werden kontrolliert, bevor der Scanner angesprochen wird. Ungültige Werte
-  führen zu einer verständlichen Meldung statt zu einem Serverfehler.
-- **Richtige Liste der erlaubten Auflösungen.** Die Meldung bei einer
-  ungültigen Auflösung nennt jetzt korrekt 150, 200, 300 und 600 dpi.
+- **Echter Fehler statt „Kein Papier im Einzug“.** Liefert ein Scan keine
+  Seiten, zeigt abzug jetzt die tatsächliche Ursache an, statt immer „Kein
+  Papier im Einzug“ zu melden.
+- **Keine fünf Wiederholungen bei dauerhaften Fehlern.** Fehler, die ein
+  weiterer Versuch nicht behebt, werden nicht mehr fünfmal wiederholt.
 - **Scanner-Adresse wird neu ermittelt.** Schlägt das Öffnen des Geräts fehl
-  („open of device … failed"), sucht abzug die Adresse des Scanners neu, statt
-  an der veralteten festzuhalten.
-- **Hängende Scanaufträge werden wieder gelöscht.** abzug räumt festhängende
-  Aufträge wieder unter der richtigen eSCL-Adresse des Scanners ab.
+  („open of device … failed“), ermittelt abzug die SANE-Adresse des Scanners
+  neu, statt an der veralteten festzuhalten.
+- **Alte Scanaufträge werden wieder gelöscht.** Beim Aufräumen hängender
+  Scanaufträge entstand ein doppelter Pfad `/eSCL/eSCL/`, das Löschen schlug
+  fehl. Die Adresse wird jetzt richtig gebildet.
+- **Richtige Liste der erlaubten Auflösungen.** Die Meldung bei einer
+  ungültigen Auflösung nannte veraltet „100/200/300/600“ und nennt jetzt
+  150/200/300/600.
 
 ## [1.3.0] – 2026-12-30
 
