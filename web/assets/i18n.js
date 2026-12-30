@@ -22,6 +22,11 @@
     "Seite wieder aktiv": "Page enabled again",
     "Nicht gespeichert: {msg}": "Not saved: {msg}",
     "Kein Papier im Einzug": "No paper in the feeder",
+    "Scanner wird aufgeweckt": "Waking the scanner",
+    "Scanner antwortet nicht": "Scanner is not responding",
+    "Scanner wird vorbereitet": "Preparing the scanner",
+    "Scanner arbeitet noch": "Scanner is still busy",
+    "Scanner ist blockiert": "Scanner is blocked",
     "Schnittstelle": "Interface",
     "API-Schlüssel erzeugen": "Create API key",
     "API-Schlüssel erzeugt": "API key created",
@@ -346,6 +351,11 @@
     "Seite wieder aktiv": "Pagina di nuovo attiva",
     "Nicht gespeichert: {msg}": "Non salvato: {msg}",
     "Kein Papier im Einzug": "Nessuna carta nell'alimentatore",
+    "Scanner wird aufgeweckt": "Risveglio dello scanner",
+    "Scanner antwortet nicht": "Lo scanner non risponde",
+    "Scanner wird vorbereitet": "Preparazione dello scanner",
+    "Scanner arbeitet noch": "Lo scanner è ancora occupato",
+    "Scanner ist blockiert": "Lo scanner è bloccato",
     "Schnittstelle": "Interfaccia",
     "API-Schlüssel erzeugen": "Crea chiave API",
     "API-Schlüssel erzeugt": "Chiave API creata",
@@ -649,6 +659,11 @@
     "Seite wieder aktiv": "Página activa de nuevo",
     "Nicht gespeichert: {msg}": "No guardado: {msg}",
     "Kein Papier im Einzug": "No hay papel en el alimentador",
+    "Scanner wird aufgeweckt": "Despertando el escáner",
+    "Scanner antwortet nicht": "El escáner no responde",
+    "Scanner wird vorbereitet": "Preparando el escáner",
+    "Scanner arbeitet noch": "El escáner sigue ocupado",
+    "Scanner ist blockiert": "El escáner está bloqueado",
     "Schnittstelle": "Interfaz",
     "API-Schlüssel erzeugen": "Crear clave de API",
     "API-Schlüssel erzeugt": "Clave de API creada",
@@ -952,6 +967,11 @@
     "Seite wieder aktiv": "Page de nouveau active",
     "Nicht gespeichert: {msg}": "Non enregistré : {msg}",
     "Kein Papier im Einzug": "Pas de papier dans le chargeur",
+    "Scanner wird aufgeweckt": "Réveil du scanner",
+    "Scanner antwortet nicht": "Le scanner ne répond pas",
+    "Scanner wird vorbereitet": "Préparation du scanner",
+    "Scanner arbeitet noch": "Le scanner est encore occupé",
+    "Scanner ist blockiert": "Le scanner est bloqué",
     "Schnittstelle": "Interface",
     "API-Schlüssel erzeugen": "Créer une clé d'API",
     "API-Schlüssel erzeugt": "Clé d'API créée",
@@ -1289,6 +1309,9 @@
     rule(l, "^Scanner „(.+)“ gespeichert$", { en: "Scanner “$1” saved", it: "Scanner “$1” salvato", es: "Escáner “$1” guardado", fr: "Scanner « $1 » enregistré" }[l]);
     rule(l, "^„(.+)“ wird bearbeitet$", { en: "Editing “$1”", it: "Modifica di “$1”", es: "Editando “$1”", fr: "Modification de « $1 »" }[l]);
     rule(l, "^1 Seite gescannt$", { en: "1 page scanned", it: "1 pagina scansionata", es: "1 página escaneada", fr: "1 page numérisée" }[l]);
+    rule(l, "^Abgebrochen – 1 Seite$", { en: "Stopped – 1 page", it: "Interrotto – 1 pagina", es: "Detenido – 1 página", fr: "Arrêté – 1 page" }[l]);
+    rule(l, "^Abgebrochen – (\\d+) Seiten$", { en: "Stopped – $1 pages", it: "Interrotto – $1 pagine", es: "Detenido – $1 páginas", fr: "Arrêté – $1 pages" }[l]);
+    rule(l, "^Seite (\\d+) gescannt$", { en: "Page $1 scanned", it: "Pagina $1 scansionata", es: "Página $1 escaneada", fr: "Page $1 numérisée" }[l]);
     rule(l, "^(\\d+) Seiten gescannt$", { en: "$1 pages scanned", it: "$1 pagine scansionate", es: "$1 páginas escaneadas", fr: "$1 pages numérisées" }[l]);
     rule(l, "^Scan fertig – 1 Seite$", { en: "Scan finished – 1 page", it: "Scansione completata – 1 pagina", es: "Escaneo terminado – 1 página", fr: "Numérisation terminée – 1 page" }[l]);
     rule(l, "^Scan fertig – (\\d+) Seiten, (\\d+) leer$",

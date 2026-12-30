@@ -27,7 +27,7 @@ const state = {
   exportTargets: new Set(),
   devices: [],
   activeDevice: "",
-  polling: null,
+  booted: false,
 };
 
 const api = {
@@ -60,7 +60,7 @@ const STATUS_LABEL = { idle: "Bereit", running: "Scan läuft", done: "Fertig", e
 let statusToastEl = null;
 let statusToastTimer = null;
 
-function statusToast(kind, text, sticky = false) {
+function statusToast(kind, text, sticky = false, ms = 0) {
   if (!statusToastEl) {
     statusToastEl = document.createElement("div");
     statusToastEl.className = "toast status-toast";
@@ -90,7 +90,7 @@ function statusToast(kind, text, sticky = false) {
   // Laufende Meldungen bleiben stehen, bis ein Ergebnis kommt - sonst
   // verschwindet der Hinweis, waehrend der Scan noch arbeitet.
   if (!sticky && kind !== "running") {
-    statusToastTimer = setTimeout(() => hideStatusToast(), kind === "done" ? 3500 : 8000);
+    statusToastTimer = setTimeout(() => hideStatusToast(), ms || (kind === "done" ? 3500 : 8000));
   }
 }
 
@@ -109,6 +109,193 @@ function setStatus(kind, text) {
   box.dataset.state = kind;
   // Beim reinen Öffnen der Seite soll noch keine Meldung erscheinen.
   if (text && state.notify) statusToast(kind, text, kind === "error");
+}
+
+/* ------------------------------------------------------------------ Live-Zustand
+   Der Server ist die einzige Quelle: Scan-Zustand (Knopf, Skelett), die eine
+   Statusmeldung unten rechts und der Datenstand. Jedes Fenster liest ihn über
+   /api/events und zeichnet nur nach. Desktop und Handy zeigen dadurch immer
+   dasselbe, egal in welchem Fenster geklickt wurde. */
+const live = {
+  es: null,
+  rev: -1,
+  primed: false,
+  dataRev: -1,
+  settingsRev: -1,
+  busy: false,
+  pill: null,
+  toastId: 0,
+  scan: null,
+  opening: null,
+  refreshTimer: null,
+  refreshing: false,
+  refreshAgain: false,
+  sessionSig: "",
+  afterResync: false,
+};
+let liveReadyResolve = null;
+const liveReady = new Promise((res) => { liveReadyResolve = res; });
+
+function paintPill(kind) {
+  const value = kind || "idle";
+  live.pill = value;
+  const box = $("#device-status");
+  if (box) box.dataset.state = value;
+}
+
+function connectLive() {
+  if (live.es) live.es.close();
+  const es = new EventSource("/api/events");
+  live.es = es;
+  // EventSource verbindet sich nach einem Fehler selbst neu; der Server
+  // schickt beim Wiedersehen sofort den aktuellen Stand.
+  es.onmessage = (ev) => {
+    let snap;
+    try { snap = JSON.parse(ev.data); } catch { return; }
+    applyLive(snap);
+  };
+  es.onopen = () => {
+    if (!live.primed) return;
+    // Nach einer Unterbrechung (Neustart, Netz) alles neu holen - was
+    // inzwischen passiert ist, fehlt sonst.
+    live.rev = -1;
+    live.dataRev = -1;
+    live.settingsRev = -1;
+    live.primed = false;
+    live.afterResync = true;
+  };
+}
+
+function applyLive(snap) {
+  if (!snap || (snap.rev === live.rev && live.primed)) return;
+  live.rev = snap.rev;
+  const scan = snap.scan || {};
+  const busy = Boolean(scan.busy);
+  live.scan = scan;
+
+  // Ein laufender Scan wird in allen Fenstern geöffnet - auch auf einem Handy,
+  // das gerade erst aufgeht. So ist der Inhalt überall derselbe.
+  if (state.booted && busy && scan.session && scan.session !== state.session?.id
+      && live.opening !== scan.session) {
+    live.opening = scan.session;
+    openSession(scan.session, { history: "replace" }).finally(() => { live.opening = null; });
+  }
+
+  if (busy !== live.busy) {
+    live.busy = busy;
+    setScanBusy(busy);
+    if (!busy) refreshDevicePill();
+  }
+  if (scan.kind && scan.kind !== live.pill) paintPill(scan.kind);
+  applyLiveToast(snap.toast);
+
+  if (!live.primed) {
+    live.primed = true;
+    live.dataRev = snap.data_rev;
+    live.settingsRev = snap.settings_rev;
+    if (liveReadyResolve) liveReadyResolve();
+    if (live.afterResync) {
+      live.afterResync = false;
+      scheduleDataRefresh();
+      reloadSettingsLive();
+    }
+    return;
+  }
+  if (snap.settings_rev !== live.settingsRev) {
+    live.settingsRev = snap.settings_rev;
+    reloadSettingsLive();
+  }
+  if (snap.data_rev !== live.dataRev) {
+    live.dataRev = snap.data_rev;
+    scheduleDataRefresh();
+  }
+}
+
+/** Die Statusmeldung kommt vom Server: gleicher Text, gleiche Dauer überall. */
+function applyLiveToast(t) {
+  if (!t) {
+    if (live.toastId) { live.toastId = 0; hideStatusToast(); }
+    return;
+  }
+  if (t.id === live.toastId) return;
+  live.toastId = t.id;
+  const expires = t.expires ? t.expires * 1000 : 0;
+  const left = expires ? expires - Date.now() : 0;
+  if (expires && left <= 0) { hideStatusToast(); return; }
+  statusToast(t.kind, t.text, Boolean(t.sticky), left);
+}
+
+function scheduleDataRefresh() {
+  clearTimeout(live.refreshTimer);
+  live.refreshTimer = setTimeout(refreshLiveData, 120);
+}
+
+async function refreshLiveData() {
+  if (live.refreshing) { live.refreshAgain = true; return; }
+  live.refreshing = true;
+  try {
+    await loadSessions();
+    const known = new Set(state.sessions.map((s) => s.id));
+    for (const id of [...state.sessionsSelected]) if (!known.has(id)) state.sessionsSelected.delete(id);
+    await refreshOpenSession();
+    loadUndoMenu();
+  } finally {
+    live.refreshing = false;
+    if (live.refreshAgain) { live.refreshAgain = false; scheduleDataRefresh(); }
+  }
+}
+
+/** Kurzer Fingerabdruck: nur neu zeichnen, wenn sich wirklich etwas geändert hat. */
+function sessionSignature(data) {
+  const pages = (data.pages || []).map((p) =>
+    [p.id, p.rotation, p.skew, p.disabled, p.blank, p.exported].join(":"));
+  // Die laufende Meldung steuert die Statusmeldung, nicht das Seitenraster:
+  // sie darf kein Neuzeichnen (und damit kein Flackern) auslösen.
+  return [data.status, pages.join("|"), (data.splits || []).join(",")].join("#");
+}
+
+async function refreshOpenSession() {
+  const sid = state.session?.id;
+  if (!sid) return;
+  let data;
+  try {
+    data = await api.call(`/api/sessions/${sid}`);
+  } catch (err) {
+    if (/nicht gefunden|not found/i.test(err?.message || "")) {
+      // In einem anderen Fenster gelöscht (oder leerer Scan verworfen):
+      // hier ebenfalls verschwinden lassen.
+      state.session = null;
+      state.selected.clear();
+      state.splits.clear();
+      state.pages = [];
+      live.sessionSig = "";
+      setUrlSession(null, "replace");
+      renderPages();
+      await loadSessions();
+      if (state.sessions.length) await openSession(state.sessions[0].id, { history: "replace" });
+      return;
+    }
+    return;
+  }
+  if (state.session?.id !== sid) return;
+  const sig = sessionSignature(data);
+  if (sig === live.sessionSig) return;
+  live.sessionSig = sig;
+  state.session = data;
+  state.splits = new Set(data.splits || []);
+  const ids = new Set((data.pages || []).map((p) => p.id));
+  for (const id of [...state.selected]) if (!ids.has(id)) state.selected.delete(id);
+  if (state.pageAnchor != null && !ids.has(state.pageAnchor)) state.pageAnchor = null;
+  renderPages();
+  renderSessions();
+}
+
+/** Einstellungen/Scanner wurden anderswo geändert. */
+async function reloadSettingsLive() {
+  if ($("#settings-dialog")?.open) return; // niemandem die Eingabe überschreiben
+  await loadSettings();
+  await loadDevices();
+  await loadTargets();
 }
 
 /* ------------------------------------------------------------------ Dialog */
@@ -1319,45 +1506,43 @@ function setUrlSession(sid, mode = "push") {
 }
 
 function closeSessionView() {
-  stopPolling();
   state.session = null;
   state.selected.clear();
   state.splits.clear();
   state.pages = [];
   renderPages();
   renderSessions();
-  setStatus("idle", "Bereit");
+  paintPill("idle");
 }
 
 async function openSession(sid, opts = {}) {
   const mode = opts.history || "push";
-  stopPolling();
   try {
     const data = await api.call(`/api/sessions/${sid}`);
     state.session = data;
+    live.sessionSig = sessionSignature(data);
     state.selected.clear();
     state.pageAnchor = null;
     state.splits = new Set(data.splits || []);
     setUrlSession(sid, mode);
     renderSessions();
     renderPages();
-    if (data.busy) {
-      // Nach einem Neuladen muss der Knopf wieder die Stopptaste sein.
-      state.notify = true;
-      setScanBusy(true);
-      state.lastScanMessage = data.message || "Scan läuft …";
-      setStatus("running", state.lastScanMessage);
-      startPolling(sid);
-    } else if (data.status === "error") {
-      const live = await api.call("/api/status").catch(() => null);
-      if (live?.scanner?.reachable && live?.scanner?.state === "Idle") {
-        setStatus("idle", "Bereit – Gerät frei");
+    // Laeuft gerade ein Scan, kommt der Knopf-Zustand aus dem Live-Stand.
+    if (!live.busy) {
+      if (data.status === "error") {
+        // Geraetestatus nebenher holen: ein nicht erreichbarer Scanner
+        // blockiert sonst das Oeffnen des Vorgangs.
+        api.call("/api/status").then((st) => {
+          if (live.busy || state.session?.id !== sid) return;
+          const frei = st?.scanner?.reachable && st?.scanner?.state === "Idle";
+          paintPill(frei ? "idle" : "error");
+          if (!frei && data.message) toast(data.message, "error", 9000);
+        }).catch(() => {
+          if (!live.busy && state.session?.id === sid) paintPill("error");
+        });
       } else {
-        setStatus("error", "Gerät blockiert");
-        if (data.message) toast(data.message, "error", 9000);
+        paintPill("idle");
       }
-    } else {
-      setStatus("idle", "Bereit");
     }
   } catch (err) {
     if (/nicht gefunden|not found/i.test(err.message)) {
@@ -1374,78 +1559,6 @@ async function openSession(sid, opts = {}) {
   }
 }
 
-function stopPolling() {
-  if (state.polling) clearInterval(state.polling);
-  state.polling = null;
-}
-
-function startPolling(sid) {
-  stopPolling();
-  let lastCount = state.session?.pages?.length ?? 0;
-  state.polling = setInterval(async () => {
-    try {
-      const data = await api.call(`/api/sessions/${sid}`);
-      const changed = data.pages.length !== lastCount;
-      state.session = data;
-      if (changed) {
-        lastCount = data.pages.length;
-        renderPages();
-      }
-      if (data.busy && data.message && data.message !== state.lastScanMessage) {
-        state.lastScanMessage = data.message;
-        setStatus("running", data.message.slice(0, 60));
-      }
-      else if (changed) setStatus("running", `${data.pages.length} Seite(n) …`);
-      if (!data.busy) {
-        stopPolling();
-        refreshDevicePill();
-        setScanBusy(false);
-        const aborted = /^Abgebrochen/i.test(data.message || "");
-        if (aborted) {
-          state.aborting = false;
-          setStatus("idle", null);
-          statusToast("info", data.message || "Scan abgebrochen");
-          loadSessions();
-          loadUndoMenu();
-          return;
-        }
-        if (data.status === "error") {
-          setStatus("error", null);
-          statusToast("error", data.message || "Scan fehlgeschlagen", true);
-        } else if (!data.pages.length) {
-          // Kein Blatt erwischt: das ist kein Ergebnis, sondern eine Info.
-          setStatus("idle", null);
-          statusToast("info", "Kein Papier im Einzug");
-        } else {
-          setStatus("idle", null);
-          const blanks = (data.pages || []).filter((p) => p.blank).length;
-          const count = `Scan fertig – ${data.pages.length} Seite${data.pages.length === 1 ? "" : "n"}`;
-          statusToast("done", blanks ? `${count}, ${blanks} leer` : count);
-        }
-        loadSessions();
-        loadUndoMenu();
-      }
-    } catch (err) {
-      stopPolling();
-      const wasStopped = state.aborting === true;
-      setScanBusy(false);
-      state.aborting = false;
-      if (/nicht gefunden|not found/i.test(err?.message || "")) {
-        // Der Lauf hat keine Seite erwischt (oder wurde abgebrochen und der
-        // leere Vorgang verworfen).
-        state.session = null;
-        setUrlSession(null, "replace");
-        renderPages();
-        setStatus("idle", null);
-        statusToast("info", wasStopped ? "Scan abgebrochen" : "Kein Papier im Einzug");
-        loadSessions();
-        return;
-      }
-      setStatus("error", "Verbindung verloren");
-    }
-  }, 700);
-}
-
 /* ------------------------------------------------------------------ Scan starten */
 $("#scan-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -1456,9 +1569,6 @@ $("#scan-form").addEventListener("submit", async (ev) => {
     return;
   }
   state.notify = true;
-  state.lastScanMessage = "Scan wird gestartet …";
-  setScanBusy(true);
-  setStatus("running", "Scan wird gestartet …");
   try {
     const payload = {
       source: state.scan.source,
@@ -1469,11 +1579,11 @@ $("#scan-form").addEventListener("submit", async (ev) => {
     const { session: sid } = await api.call("/api/scan", {
       method: "POST", body: JSON.stringify(payload),
     });
+    // Knopf, Skelett und Meldung kommen aus dem Live-Stand (Server).
     await loadSessions();
-    await openSession(sid);
+    if (state.session?.id !== sid) await openSession(sid, { history: "replace" });
   } catch (err) {
-    setStatus("error", err.message);
-    setScanBusy(false);
+    statusToast("error", err.message, true);
   }
 });
 
@@ -1655,44 +1765,18 @@ function setScanBusy(busy) {
   if (state.session) renderPages();
 }
 
-let foreignWatch = null;
-
-/** Ein Scan laeuft in einem anderen Vorgang: Knopf trotzdem als Stopptaste zeigen. */
-async function watchForeignScan() {
-  if (state.scanning || foreignWatch) return;
-  let st;
-  try { st = await api.call("/api/status"); } catch { return; }
-  if (!st || !st.busy || st.session === state.session?.id) return;
-  state.notify = true;
-  setScanBusy(true);
-  setStatus("running", "Scan läuft …");
-  clearInterval(foreignWatch);
-  foreignWatch = setInterval(async () => {
-    let busy = false;
-    try { busy = Boolean((await api.call("/api/status")).busy); } catch { /* egal */ }
-    if (busy) return;
-    clearInterval(foreignWatch);
-    foreignWatch = null;
-    setScanBusy(false);
-    setStatus("idle", null);
-    statusToast("done", "Scan fertig");
-    await loadSessions();
-    renderSessions();
-    loadUndoMenu();
-  }, 2000);
-}
+/* ------------------------------------------------------------------ Scan laeuft anderswo
+   Frueher fragte die Oberflaeche alle paar Sekunden nach. Jetzt kommt der
+   Zustand ueber /api/events - auch von einem Scan, der in einem anderen
+   Fenster gestartet wurde. */
 
 async function stopScan() {
-  const btn = $("#btn-scan");
-  btn.disabled = true;
-  state.aborting = true;
+  // Die Meldung "Scan wird abgebrochen …" setzt der Server - so sehen sie
+  // alle Fenster, nicht nur das, in dem geklickt wurde.
   try {
     await api.call("/api/scan/stop", { method: "POST" });
-    statusToast("info", "Scan wird abgebrochen …");
   } catch (err) {
     toast(`Abbruch fehlgeschlagen: ${err.message}`, "error");
-  } finally {
-    btn.disabled = false;
   }
 }
 
@@ -2778,6 +2862,11 @@ $$("dialog").forEach((dlg) => {
   initLanguageMenu();
   applyScanMode(localStorage.getItem("abzug-scan-mode") || "new");
   loadUndoMenu();
+  // Erste Beruehrung schaltet die lokalen Meldungen frei (Export, Leerpruefung).
+  // Beim reinen Oeffnen bleibt es still.
+  ["pointerdown", "keydown"].forEach((evt) => {
+    document.addEventListener(evt, () => { state.notify = true; }, { capture: true, once: true });
+  });
   // Ein Wachposten im Verlauf: damit die Zurueck-Taste zuerst hier landet
   // und wir sie abfangen koennen, statt die Seite zu verlassen.
   const fromUrl = sessionFromUrl();
@@ -2788,16 +2877,13 @@ $$("dialog").forEach((dlg) => {
   await loadSettings();
   await loadDevices();
   await loadSessions();
-  const wanted = fromUrl || state.sessions[0]?.id || null;
+  // Erst den Live-Stand holen: laeuft gerade ein Scan (vielleicht von einem
+  // anderen Geraet), ist dessen Vorgang der, den jedes Fenster zeigt.
+  connectLive();
+  await Promise.race([liveReady, new Promise((res) => setTimeout(res, 1500))]);
+  const wanted = fromUrl || live.scan?.session || state.sessions[0]?.id || null;
   if (wanted) await openSession(wanted, { history: "replace" });
-  // Laeuft ein Scan in einem anderen Vorgang, muss der Knopf auch dort
-  // die Stopptaste sein (z. B. nach dem Oeffnen auf einem zweiten Geraet).
-  await watchForeignScan();
-  // Auch waehrend die Seite offen ist: startet ein Scan auf einem anderen
-  // Geraet, wird der Knopf hier ebenfalls zur Stopptaste.
-  setInterval(() => {
-    if (!state.scanning && !state.polling) watchForeignScan();
-  }, 3000);
+  state.booted = true;
   renderPages();
   refreshDevicePill();
 })();

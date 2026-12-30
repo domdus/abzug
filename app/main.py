@@ -6,6 +6,7 @@ at a time (the hardware cannot do more anyway); everything else is plain HTTP.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -18,13 +19,14 @@ import uuid
 import zipfile
 from pathlib import Path
 
-from fastapi import Body, FastAPI, HTTPException
+from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import (
     FileResponse,
     JSONResponse,
     PlainTextResponse,
     RedirectResponse,
     Response,
+    StreamingResponse,
 )
 from starlette.background import BackgroundTask
 from fastapi.staticfiles import StaticFiles
@@ -32,6 +34,7 @@ from fastapi.staticfiles import StaticFiles
 import blank as blankcheck
 import deskew
 import exporters
+import live
 import orient
 import scanner
 from pdf import build_pdf
@@ -57,6 +60,13 @@ app = FastAPI(
     redoc_url="/redoc",
     openapi_url="/openapi.json",
 )
+
+
+@app.on_event("shutdown")
+def _shutdown() -> None:
+    """Offene Live-Leitungen schliessen, damit ein Neustart nicht haengt."""
+    live.close_all()
+
 
 LOG_FILE = DATA_DIR / "scan.log"
 
@@ -299,7 +309,19 @@ async def api_guard(request, call_next):
             return JSONResponse(
                 {"detail": "API-Schlüssel fehlt oder ist falsch"}, status_code=401
             )
-    return await call_next(request)
+    response = await call_next(request)
+    # Jede erfolgreiche Aenderung weckt alle anderen Fenster: sie laden neu,
+    # damit zwei Geraete nie auseinanderlaufen.
+    if (
+        request.method not in ("GET", "HEAD", "OPTIONS")
+        and path.startswith("/api/")
+        and response.status_code < 400
+    ):
+        if path.startswith("/api/settings") or path.startswith("/api/devices"):
+            live.settings_changed()
+        elif not path.startswith("/api/scan") and not path.startswith("/api/events"):
+            live.data_changed()
+    return response
 
 
 _scan_lock = threading.Lock()
@@ -334,6 +356,14 @@ def _run_scan(
         plain = plain_status(msg)
         if plain:
             store.set_session(sid, "running", plain)
+            live.scan_update(message=plain)
+            live.toast("running", plain)
+
+    def step(text: str) -> None:
+        """Arbeitsschritt nach dem Einzug: alle Fenster zeigen ihn."""
+        store.set_session(sid, "running", text)
+        live.scan_update(message=text)
+        live.toast("running", text)
 
     before = len((store.get_session(sid) or {}).get("pages") or [])
 
@@ -363,7 +393,11 @@ def _run_scan(
         if rotate_back and source == "adf-duplex" and counter["n"] % 2 == 0:
             store.update_page(pid, rotation=180)
         store.set_session(sid, "running", f"Seite {counter['n']} gescannt")
+        live.scan_update(message=f"Seite {counter['n']} gescannt")
+        live.toast("running", f"Seite {counter['n']} gescannt")
+        live.data_changed()
 
+    final = {"kind": "idle", "toast": None}
     try:
         result = scanner.scan(
             target_dir=run_dir,
@@ -378,7 +412,9 @@ def _run_scan(
             handle=handle,
         )
     except Exception as exc:  # noqa: BLE001 - surfaced to the UI
-        store.set_session(sid, "error", f"{type(exc).__name__}: {exc}")
+        message = f"{type(exc).__name__}: {exc}"
+        store.set_session(sid, "error", message)
+        final = {"kind": "error", "toast": ("error", message)}
         shutil.rmtree(run_dir, ignore_errors=True)
     else:
         total = before + result["pages"]
@@ -386,45 +422,67 @@ def _run_scan(
             tech_log(f"Scan abgebrochen: {total} Seite(n) behalten")
             has = len((store.get_session(sid) or {}).get("pages") or [])
             if has:
-                store.set_session(sid, "done", f"Abgebrochen – {has} Seite" + ("n" if has != 1 else ""))
+                message = f"Abgebrochen – {has} Seite" + ("n" if has != 1 else "")
+                store.set_session(sid, "done", message)
+                final = {"kind": "idle", "toast": ("info", message)}
             else:
                 store.set_session(sid, "done", "Abgebrochen")
                 store.delete_session_soft(sid)
+                final = {"kind": "idle", "toast": ("info", "Scan abgebrochen")}
             shutil.rmtree(run_dir, ignore_errors=True)
             with _scan_lock:
                 _scan_state.update({"running": False, "session": None, "handle": None, "stop": None})
             return
         tech_log(f"Scan beendet: {result['pages']} Seite(n) in diesem Lauf, {total} gesamt")
         if total and orient_auto():
-            store.set_session(sid, "running", "Ausrichtung wird geprüft")
+            step("Ausrichtung wird geprüft")
             gedreht = detect_session_orient(sid)
             tech_log(f"Ausrichtung nach dem Scan: {len(gedreht)} Seite(n)")
         if total and deskew_auto():
-            store.set_session(sid, "running", "Seiten werden begradigt")
+            step("Seiten werden begradigt")
             gerade = detect_session_skew(sid)
             tech_log(f"Begradigung nach dem Scan: {len(gerade)} Seite(n)")
         if total and blank_auto():
-            store.set_session(sid, "running", "Leere Seiten werden geprüft")
+            step("Leere Seiten werden geprüft")
             found = detect_session_blank(sid)
             tech_log(f"Leerpruefung nach dem Scan: {len(found)} leere Seite(n)")
-        has_pages = len((store.get_session(sid) or {}).get("pages") or [])
+        pages = (store.get_session(sid) or {}).get("pages") or []
+        has_pages = len(pages)
         if has_pages == 0:
             # Nichts gescannt: leeren Vorgang nur ausblenden, nie hart löschen.
             # Ein Zählfehler darf keine echten Seiten vernichten.
             store.delete_session_soft(sid)
             tech_log("Vorgang ohne Seiten ausgeblendet (weich)")
+            final = {"kind": "idle", "toast": ("info", "Kein Papier im Einzug")}
         elif total == 0:
             # Seiten sind da, nur die Zaehlung meldet nichts: Vorgang behalten.
             store.set_session(sid, "done", f"{has_pages} Seiten")
             tech_log(f"Zaehlung unplausibel, {has_pages} Seite(n) im Vorgang")
+            final = {"kind": "idle", "toast": ("done", _done_text(has_pages, pages))}
         elif result["error"]:
             store.set_session(sid, "error", result["error"])
+            final = {"kind": "error", "toast": ("error", result["error"])}
         else:
             store.set_session(sid, "done", "1 Seite" if total == 1 else f"{total} Seiten")
+            final = {"kind": "idle", "toast": ("done", _done_text(total, pages))}
         shutil.rmtree(run_dir, ignore_errors=True)
     finally:
         with _scan_lock:
             _scan_state.update({"running": False, "session": None, "handle": None, "stop": None})
+        # Erst der Datenstand, dann der Endzustand: so sind Seiten und Meldung
+        # in allen Fenstern im selben Moment da.
+        live.data_changed()
+        if final["toast"]:
+            kind, text = final["toast"]
+            live.toast(kind, text)
+        live.scan_finished(final["kind"])
+
+
+def _done_text(count: int, pages: list[dict]) -> str:
+    """Abschlusstext des Scans - derselbe in jedem Fenster."""
+    text = f"Scan fertig – {count} Seite" + ("" if count == 1 else "n")
+    blanks = sum(1 for p in pages if p.get("blank"))
+    return f"{text}, {blanks} leer" if blanks else text
 
 
 # --------------------------------------------------------------------------
@@ -555,7 +613,55 @@ def scanner_status() -> dict:
     state = scanner.state()
     dev = next((d for d in _devices() if d["id"] == _active_id()), None)
     state["device"] = dev["name"] if dev else ""
-    return {"scanner": state, "busy": _scan_state["running"], "session": _scan_state["session"]}
+    scan = live.snapshot()["scan"]
+    return {
+        "scanner": state,
+        "busy": _scan_state["running"],
+        "session": _scan_state["session"],
+        "message": scan["message"],
+        "kind": scan["kind"],
+    }
+
+
+def _sse(snap: dict) -> str:
+    return f"data: {json.dumps(snap, ensure_ascii=False)}\n\n"
+
+
+@app.get("/api/events")
+async def events(request: Request) -> StreamingResponse:
+    """Server-Sent Events: der Live-Zustand fuer jedes offene Fenster.
+
+    Erst der aktuelle Stand, danach jede Aenderung. Ein Ping alle 15 Sekunden
+    haelt die Verbindung offen (Proxys schliessen stille Leitungen).
+    """
+    queue = live.subscribe()
+
+    async def stream():
+        try:
+            yield "retry: 2000\n\n"
+            yield _sse(live.snapshot())
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    snap = await asyncio.wait_for(queue.get(), timeout=15)
+                except asyncio.TimeoutError:
+                    yield ": ping\n\n"
+                    continue
+                if snap is None:  # Dienst faehrt herunter
+                    break
+                yield _sse(snap)
+        finally:
+            live.unsubscribe(queue)
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.get("/api/targets")
@@ -601,6 +707,10 @@ def start_scan(payload: dict = Body(...)) -> dict:
         stop_event = threading.Event()
         handle: dict = {}
         _scan_state = {"running": True, "session": sid, "handle": handle, "stop": stop_event}
+    # Vor dem Thread: so sehen auch andere Fenster den Lauf ab der ersten
+    # Millisekunde (Knopf wird Stopptaste, Skelett erscheint).
+    live.scan_started(sid)
+    live.data_changed()
     threading.Thread(
         target=_run_scan,
         args=(sid, source, resolution, mode, max_pages, stop_event, handle),
@@ -623,6 +733,9 @@ def stop_scan() -> dict:
     if proc is not None and proc.poll() is None:
         scanner._kill(proc)
     tech_log("Scan vom Benutzer abgebrochen")
+    # In jedem Fenster sichtbar, nicht nur dort, wo geklickt wurde.
+    live.scan_update(message="Scan wird abgebrochen …")
+    live.toast("info", "Scan wird abgebrochen …")
     return {"stopped": True}
 
 

@@ -8,6 +8,14 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Neu
 
+- **Ein Scan-Zustand für alle Fenster.** Der Server führt den Scan jetzt selbst
+  und schickt den Zustand live an jedes offene Fenster. Ein auf dem Rechner
+  gestarteter Scan läuft auf dem Server weiter, wenn das Fenster geschlossen
+  wird; öffnet man abzug auf dem Handy, steht dort derselbe Vorgang mit
+  Stopp-Knopf, Platzhalter-Seite und derselben Meldung unten rechts. Ein
+  Abbruch in einem Fenster wirkt sofort im anderen. Auch Änderungen an
+  Vorgängen und Seiten (löschen, drehen, Trenner, Export, Einstellungen)
+  erscheinen ohne Neuladen in allen Fenstern.
 - **Ladeanzeige bei der Gerätesuche.** Während „Geräte im Netz suchen" läuft,
   zeigt das Scanner-Fenster einen drehenden Ring mit Text statt einer nüchternen
   Zeile; der Suchknopf ist so lange gesperrt.
