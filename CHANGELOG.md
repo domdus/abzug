@@ -4,6 +4,38 @@ Alle nennenswerten Änderungen an abzug. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Hinzugefügt
+
+- **Abfrage der vom Scanner angebotenen Quellen.** Unter
+  `/api/devices/active/sources` meldet abzug, welche Quellen (Glas, Einzug,
+  Duplex) das aktive Gerät anbietet; die Oberfläche nutzt das, um nicht
+  unterstützte Quellen zu sperren.
+
+### Behoben
+
+- **Echter Fehler statt „Kein Papier im Einzug".** Liefert ein Scan keine
+  Seiten, zeigt abzug jetzt die tatsächliche Ursache an, statt immer
+  „Kein Papier im Einzug" zu melden.
+- **Keine fünf Wiederholungen bei dauerhaften Fehlern.** Fehler, die sich durch
+  erneutes Versuchen nicht beheben lassen, werden nicht mehr fünfmal
+  wiederholt. Gescheiterte Versuche erscheinen in der Statusanzeige als
+  gescheitert statt als „arbeitet noch".
+- **Nur Quellen, die der Scanner kann.** Die Quellen werden gegen die
+  Fähigkeiten des Scanners geprüft; nicht unterstützte Quellen – etwa Duplex
+  bei einem Gerät ohne Duplex-Einzug – sind gesperrt.
+- **Eingaben werden vor dem Scan geprüft.** Quelle, Auflösung und Farbmodus
+  werden kontrolliert, bevor der Scanner angesprochen wird. Ungültige Werte
+  führen zu einer verständlichen Meldung statt zu einem Serverfehler.
+- **Richtige Liste der erlaubten Auflösungen.** Die Meldung bei einer
+  ungültigen Auflösung nennt jetzt korrekt 150, 200, 300 und 600 dpi.
+- **Scanner-Adresse wird neu ermittelt.** Schlägt das Öffnen des Geräts fehl
+  („open of device … failed"), sucht abzug die Adresse des Scanners neu, statt
+  an der veralteten festzuhalten.
+- **Hängende Scanaufträge werden wieder gelöscht.** abzug räumt festhängende
+  Aufträge wieder unter der richtigen eSCL-Adresse des Scanners ab.
+
 ## [1.3.0] – 2026-12-30
 
 ### Neu
