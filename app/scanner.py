@@ -195,7 +195,7 @@ def pick_device(preferred: str | None = None) -> str:
 # --------------------------------------------------------------------------
 # wake-up handling
 # --------------------------------------------------------------------------
-def _status_xml(timeout: float = 6.0, url: str | None = None) -> str | None:
+def _status_xml(timeout: float = 3.0, url: str | None = None) -> str | None:
     base = _normalize_url(url) if url else device_url()
     if not base:
         return None
