@@ -1363,6 +1363,10 @@
     rule(l, "^Scanner-Adresse wird neu ermittelt$", { en: "Looking up the scanner address again", it: "Nuova ricerca dell'indirizzo dello scanner", es: "Buscando de nuevo la dirección del escáner", fr: "Nouvelle recherche de l'adresse du scanner" }[l]);
     rule(l, "^Versuch (\\d+) von (\\d+) läuft$", { en: "Attempt $1 of $2 running", it: "Tentativo $1 di $2 in corso", es: "Intento $1 de $2 en curso", fr: "Tentative $1 sur $2 en cours" }[l]);
     rule(l, "^Versuch (\\d+) von (\\d+) fehlgeschlagen: (.+)$", { en: "Attempt $1 of $2 failed: $3", it: "Tentativo $1 di $2 non riuscito: $3", es: "Intento $1 de $2 fallido: $3", fr: "Tentative $1 sur $2 échouée : $3" }[l]);
+    rule(l, "^Keine Seite erhalten$", { en: "No page received", it: "Nessuna pagina ricevuta", es: "No se recibió ninguna página", fr: "Aucune page reçue" }[l]);
+    rule(l, "^Keine Seite erhalten \\(scanimage Exit (\\d+)\\)$", { en: "No page received (scanimage exit $1)", it: "Nessuna pagina ricevuta (scanimage exit $1)", es: "No se recibió ninguna página (scanimage salida $1)", fr: "Aucune page reçue (scanimage code $1)" }[l]);
+    rule(l, "^(.+) – 1 Seite gescannt$", { en: "$1 – 1 page scanned", it: "$1 – 1 pagina scansionata", es: "$1 – 1 página escaneada", fr: "$1 – 1 page numérisée" }[l]);
+    rule(l, "^(.+) – (\\d+) Seiten gescannt$", { en: "$1 – $2 pages scanned", it: "$1 – $2 pagine scansionate", es: "$1 – $2 páginas escaneadas", fr: "$1 – $2 pages numérisées" }[l]);
     rule(l, "^nicht erreichbar – (.+)$", { en: "not reachable – $1", it: "non raggiungibile – $1", es: "no accesible – $1", fr: "inaccessible – $1" }[l]);
   });
 

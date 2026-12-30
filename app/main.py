@@ -341,6 +341,12 @@ _scan_state = {"running": False, "session": None, "handle": None, "stop": None}
 # --------------------------------------------------------------------------
 # scan job
 # --------------------------------------------------------------------------
+def _short(text: str, limit: int = 300) -> str:
+    """Meldung fuer die Oberflaeche: eine Zeile, hoechstens `limit` Zeichen."""
+    text = " ".join(str(text or "").split())
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
 def _device_arg() -> str | None:
     """Vollstaendige SANE-Adresse des aktiven Geraets (z. B. airscan:e1:...).
 
@@ -367,7 +373,14 @@ def _run_scan(
     max_pages: int,
     stop: threading.Event | None = None,
     handle: dict | None = None,
+    new_session: bool = True,
 ) -> None:
+    """Scan im Hintergrund; schreibt Ergebnis und Meldung in den Vorgang.
+
+    `new_session` ist False beim Anhaengen an einen bestehenden Vorgang: der
+    wird nie ausgeblendet, auch wenn er (noch) keine Seiten hat.
+    """
+
     def progress(msg: str) -> None:
         tech_log(msg)
         plain = plain_status(msg)
@@ -439,7 +452,10 @@ def _run_scan(
             resolve=_device_arg,
         )
     except Exception as exc:  # noqa: BLE001 - surfaced to the UI
-        message = f"{type(exc).__name__}: {exc}"
+        # RuntimeError traegt bei scanner.* einen fertigen Satz fuer den Nutzer.
+        text = str(exc) if type(exc) is RuntimeError else f"{type(exc).__name__}: {exc}"
+        tech_log(f"Scan fehlgeschlagen: {text}")
+        message = _short(text)
         store.set_session(sid, "error", message)
         final = {"kind": "error", "toast": ("error", message)}
         shutil.rmtree(run_dir, ignore_errors=True)
@@ -454,7 +470,8 @@ def _run_scan(
                 final = {"kind": "idle", "toast": ("info", message)}
             else:
                 store.set_session(sid, "done", "Abgebrochen")
-                store.delete_session_soft(sid)
+                if new_session:
+                    store.delete_session_soft(sid)
                 final = {"kind": "idle", "toast": ("info", "Scan abgebrochen")}
             shutil.rmtree(run_dir, ignore_errors=True)
             with _scan_lock:
@@ -475,20 +492,37 @@ def _run_scan(
             tech_log(f"Leerpruefung nach dem Scan: {len(found)} leere Seite(n)")
         pages = (store.get_session(sid) or {}).get("pages") or []
         has_pages = len(pages)
-        if has_pages == 0:
-            # Nichts gescannt: leeren Vorgang nur ausblenden, nie hart löschen.
-            # Ein Zählfehler darf keine echten Seiten vernichten.
-            store.delete_session_soft(sid)
-            tech_log("Vorgang ohne Seiten ausgeblendet (weich)")
+        error = result.get("error")
+        if not error and has_pages == 0 and not result.get("empty_feeder"):
+            # Weder Seiten noch Fehlertext noch "Einzug leer": dann ist es
+            # auch kein leerer Einzug. Den Exit-Code nennen statt zu raten.
+            code = result.get("returncode")
+            error = "Keine Seite erhalten" + (f" (scanimage Exit {code})" if code else "")
+        if error:
+            # Ein Fehler bleibt sichtbar - auch ohne Seiten. Vorher wurde ein
+            # leerer Vorgang ausgeblendet und die Oberflaeche meldete immer
+            # "Kein Papier im Einzug", die echte Ursache stand nirgends.
+            tech_log(f"Scan fehlgeschlagen: {error}")
+            if result["pages"]:
+                n = result["pages"]
+                error = f"{error} – {n} Seite{'n' if n != 1 else ''} gescannt"
+            message = _short(error)
+            store.set_session(sid, "error", message)
+            final = {"kind": "error", "toast": ("error", message)}
+        elif has_pages == 0:
+            # Einzug leer und kein Fehler: einen eigens angelegten Vorgang nur
+            # ausblenden, nie hart loeschen. Ein bestehender Vorgang, an den
+            # angehaengt werden sollte, bleibt.
+            store.set_session(sid, "done", "Kein Papier im Einzug")
+            if new_session:
+                store.delete_session_soft(sid)
+                tech_log("Vorgang ohne Seiten ausgeblendet (weich)")
             final = {"kind": "idle", "toast": ("info", "Kein Papier im Einzug")}
         elif total == 0:
             # Seiten sind da, nur die Zaehlung meldet nichts: Vorgang behalten.
             store.set_session(sid, "done", f"{has_pages} Seiten")
             tech_log(f"Zaehlung unplausibel, {has_pages} Seite(n) im Vorgang")
             final = {"kind": "idle", "toast": ("done", _done_text(has_pages, pages))}
-        elif result["error"]:
-            store.set_session(sid, "error", result["error"])
-            final = {"kind": "error", "toast": ("error", result["error"])}
         else:
             store.set_session(sid, "done", "1 Seite" if total == 1 else f"{total} Seiten")
             final = {"kind": "idle", "toast": ("done", _done_text(total, pages))}
@@ -763,7 +797,8 @@ def start_scan(payload: dict = Body(...)) -> dict:
         # Einzug leer meldet. Die Obergrenze ist nur ein Schutz.
         max_pages = 200
         target_sid = str(payload.get("session_id") or "").strip()
-        if target_sid and store.get_session(target_sid):
+        appended = bool(target_sid and store.get_session(target_sid))
+        if appended:
             sid = target_sid
             store.set_session(sid, "running", None)
         else:
@@ -778,6 +813,7 @@ def start_scan(payload: dict = Body(...)) -> dict:
     threading.Thread(
         target=_run_scan,
         args=(sid, source, resolution, mode, max_pages, stop_event, handle),
+        kwargs={"new_session": not appended},
         daemon=True,
     ).start()
     return {"session": sid}
