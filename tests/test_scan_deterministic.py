@@ -8,8 +8,8 @@ versuchte es fuenfmal.
 from __future__ import annotations
 
 import pytest
-
 import scanner
+
 from tests.scanfakes import install
 
 SOURCE_FAIL = "scanimage: setting of option --source failed (Invalid argument)"
