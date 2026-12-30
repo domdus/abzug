@@ -4,6 +4,24 @@ Alle nennenswerten Änderungen an abzug. Format nach
 [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach
 [SemVer](https://semver.org/lang/de/).
 
+## [Unveröffentlicht]
+
+### Behoben
+
+- **Rückgängig nach Zusammenführen einer Seite.** Rückgängig nach dem
+  Zusammenführen einer einzelnen Seite endete in einem Serverfehler
+  (HTTP 500).
+- **Trenner nach Rückgängig.** Rückgängig nach dem Zusammenführen mehrerer
+  Seiten stellte die Trenner nicht wieder her.
+- **Trenner nur im eigenen Vorgang.** Trenner ließen sich mit Seiten fremder
+  Vorgänge setzen und vorgangsübergreifend entfernen.
+- **Dokument-PDF wie Auswahl und Export.** Das Dokument-PDF enthielt
+  stillgelegte Seiten, ignorierte die Begradigung und wurde nach Drehen,
+  Begradigen oder Stilllegen nicht neu gebaut.
+- **Auswahl-PDF und Zusammenführen.** Ein Auswahl-PDF mit nur stillgelegten
+  Seiten war leer; Zusammenführen mit nur gelöschten Seiten endete in
+  HTTP 500; die Antwort „reordered“ war immer false.
+
 ## [1.3.0] – 2026-12-30
 
 ### Neu

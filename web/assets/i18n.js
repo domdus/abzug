@@ -1342,6 +1342,7 @@
     rule(l, "^Vorgang nicht ladbar: (.+)$", { en: "Batch could not be loaded: $1", it: "Lotto non caricabile: $1", es: "No se pudo cargar el lote: $1", fr: "Lot illisible : $1" }[l]);
     rule(l, "^Name nicht gespeichert: (.+)$", { en: "Name not saved: $1", it: "Nome non salvato: $1", es: "Nombre no guardado: $1", fr: "Nom non enregistré : $1" }[l]);
     rule(l, "^(\\d+) leere Seiten stillgelegt$", { en: "$1 blank pages disabled", it: "$1 pagine vuote disattivate", es: "$1 páginas vacías desactivadas", fr: "$1 pages vides désactivées" }[l]);
+    rule(l, "^Alle ausgewählten Seiten sind stillgelegt$", { en: "All selected pages are disabled", it: "Tutte le pagine selezionate sono disattivate", es: "Todas las páginas seleccionadas están desactivadas", fr: "Toutes les pages sélectionnées sont désactivées" }[l]);
     rule(l, "^Vorgang nicht angelegt: (.+)$", { en: "Batch not created: $1", it: "Lotto non creato: $1", es: "Lote no creado: $1", fr: "Lot non créé : $1" }[l]);
     rule(l, "^Prüfung fehlgeschlagen: (.+)$", { en: "Check failed: $1", it: "Controllo non riuscito: $1", es: "Comprobación fallida: $1", fr: "Vérification échouée : $1" }[l]);
     rule(l, "^Trenner nicht gespeichert: (.+)$", { en: "Divider not saved: $1", it: "Separatore non salvato: $1", es: "Separador no guardado: $1", fr: "Séparateur non enregistré : $1" }[l]);
