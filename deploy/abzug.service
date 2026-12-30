@@ -29,7 +29,10 @@ ProtectControlGroups=yes
 # Zeroconf/eSCL. Ohne AF_NETLINK scheitert jeder Scan mit
 # "Error during device I/O" - aber nur im Dienst, nie auf der Kommandozeile.
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
-MemoryMax=512M
+# Ausrichten/Begradigen laeuft mit drei Tesseract-Prozessen parallel; bei
+# 600 dpi und langen Seiten reichten 512 MB nicht (Dienst wurde vom
+# Speichergrenzer neu gestartet, Vorgang gilt dann als "Abgebrochen").
+MemoryMax=1G
 
 [Install]
 WantedBy=multi-user.target

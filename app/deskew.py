@@ -33,6 +33,7 @@ def _profile_score(img: Image.Image, angle: float) -> float:
 def estimate(path: Path, limit: float = MAX_ANGLE) -> float:
     """Winkel in Grad (positiv = gegen den Uhrzeigersinn), der die Seite gerade zieht."""
     with Image.open(path) as raw:
+        raw.draft("L", (900, 900))  # JPEG kleiner dekodieren, spart Speicher
         img = raw.convert("L")
     # Kleine Arbeitskopie: reicht fuer die Zeilenlage und ist um ein Vielfaches schneller.
     factor = 700 / max(img.size)

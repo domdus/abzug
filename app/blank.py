@@ -55,6 +55,7 @@ def analyse(path: Path, level: int = DEFAULT_LEVEL) -> dict:
 
     try:
         with Image.open(path) as img:
+            img.draft("L", (600, 600))
             grey = img.convert("L")
             grey.thumbnail((400, 400))
             hist = grey.histogram()

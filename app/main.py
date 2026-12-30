@@ -332,14 +332,21 @@ _scan_state = {"running": False, "session": None, "handle": None, "stop": None}
 # scan job
 # --------------------------------------------------------------------------
 def _device_arg() -> str | None:
-    """Vollstaendige SANE-Adresse des aktiven Geraets (z. B. airscan:e0:ET-3950)."""
-    act = _active_id()
-    if not act:
-        return None
-    dev = next((d for d in _devices() if d["id"] == act), None)
+    """Vollstaendige SANE-Adresse des aktiven Geraets (z. B. airscan:e1:...).
+
+    Zuerst ueber die Geraete-ID (so steht der Scanner auch in airscan.conf),
+    dann ueber den Anzeigenamen. Vorher wurde nur der Name gesucht - beim
+    Brother (ID mit MAC, Name ohne) kam nichts heraus und der Scan landete
+    stillschweigend auf dem in der Konfigurationsdatei hinterlegten Epson.
+    """
+    dev = _active_device()
     if not dev:
         return None
-    return scanner.resolve_sane_id(dev["name"]) or None
+    return (
+        scanner.resolve_sane_id(str(dev.get("id") or ""))
+        or scanner.resolve_sane_id(str(dev.get("name") or ""))
+        or None
+    )
 
 
 def _run_scan(
@@ -401,13 +408,20 @@ def _run_scan(
     try:
         # Aufwecken und Statusabfrage beziehen sich auf das aktive Geraet.
         _use_active_device()
+        sane_dev = _device_arg()
+        if not sane_dev:
+            # Nie stillschweigend ein anderes Geraet scannen.
+            raise RuntimeError(
+                "Scanner nicht gefunden. Im Scanner-Fenster „Geräte im Netz suchen“ "
+                "und den Scanner auswählen."
+            )
         result = scanner.scan(
             target_dir=run_dir,
             source=source,
             resolution=resolution,
             mode=mode,
             max_pages=max_pages,
-            device=_device_arg(),
+            device=sane_dev,
             on_page=on_page,
             log=progress,
             stop=stop,

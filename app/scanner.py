@@ -37,6 +37,10 @@ SOURCES = {
     "adf-duplex": "ADF Duplex",
 }
 
+# Standardgroesse des Einzugs (A4, in Millimetern fuer scanimage -x/-y).
+ADF_WIDTH_MM = 210
+ADF_HEIGHT_MM = 297
+
 # Kein Geraet fest verdrahtet: die Oberflaeche legt Scanner an (SQLite).
 DEFAULT_DEVICE = os.environ.get("ABZUG_DEVICE") or ""
 # eSCL endpoint of the printer, e.g. https://192.168.1.50/eSCL/
@@ -154,8 +158,11 @@ def resolve_sane_id(name: str) -> str:
     """SANE-Adresse zu einem konfigurierten Geraetenamen ermitteln.
 
     sane-airscan haengt an jeden konfigurierten Namen einen Index an, aus
-    "ET-3950" wird also "airscan:e0:ET-3950". Die Zuordnung wird 10 Minuten
-    zwischengespeichert, weil `scanimage -L` hier rund 12 s braucht.
+    "Brother-ADS-4300N-9C69D3C8BB0E" wird also
+    "airscan:e1:Brother-ADS-4300N-9C69D3C8BB0E". Der Index kann sich
+    verschieben (mDNS-Funde kommen dazu), deshalb zaehlt nur die Endung.
+    Die Zuordnung wird 10 Minuten zwischengespeichert, weil `scanimage -L`
+    hier rund 12 s braucht.
     """
     name = (name or "").strip()
     if not name:
@@ -165,8 +172,10 @@ def resolve_sane_id(name: str) -> str:
     hit = _SANE_CACHE.get(name)
     if hit and time.time() - hit[1] < 600:
         return hit[0]
+    low = name.lower()
     for dev in list_devices():
-        if dev["id"].endswith(":" + name) or dev["id"] == name:
+        tail = dev["id"].split(":")[-1].lower()
+        if tail == low or dev["id"].lower() == low:
             _SANE_CACHE[name] = (dev["id"], time.time())
             return dev["id"]
     return ""
@@ -426,6 +435,13 @@ def _scan_once(
         f"--batch={target_dir}/p-%04d.jpg",
         f"--batch-count={max_pages}",
     ]
+    if source in ("adf", "adf-duplex"):
+        # Ohne Groessenangabe nimmt der Scanner seine eigene Standardlaenge.
+        # Der Brother liefert dann seine maximale Scanlaenge (ueber einen
+        # Meter), der Grossteil des Bildes ist leere graue Flaeche - und beim
+        # Ausrichten (23 Megapixel pro Seite) laeuft der Dienst in den
+        # Speichergrenzer. A4 als Standardgroesse des Einzugs.
+        cmd += ["-x", str(ADF_WIDTH_MM), "-y", str(ADF_HEIGHT_MM)]
 
     log_path = os.environ.get("ABZUG_DEBUG_LOG", "/var/lib/abzug/last-scan.log")
     dbg = open(log_path, "a", buffering=1)  # noqa: SIM115 - closed in finally below

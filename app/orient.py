@@ -37,6 +37,9 @@ FLIP_RATIO = 1.5       # so viel besser muss die kopfstehende Lage lesen
 
 def _small(path: Path) -> Image.Image:
     with Image.open(path) as raw:
+        # JPEG im kleineren Massstab dekodieren (1/2, 1/4, 1/8): bei 600 dpi
+        # sonst 35 Megapixel im Speicher, obwohl nur 900 px gebraucht werden.
+        raw.draft("L", (1400, 1400))
         img = raw.convert("L")
     factor = 900 / max(img.size)
     if factor < 1:
@@ -81,13 +84,17 @@ def _ocr_confidence(source: Path, axis: int, flip: bool) -> float | None:
         path = Path(tmp.name)
     try:
         with Image.open(source) as raw:
+            # Erst verkleinern, dann drehen: ein 600-dpi-Bild braucht im
+            # Speicher sonst ein Vielfaches dessen, was Tesseract bekommt.
+            raw.draft("RGB", (1400, 1400))
+            factor = 1200 / max(raw.size)
             copy = raw.convert("RGB")
+            if factor < 1:
+                copy = copy.resize((max(1, int(copy.width * factor)), max(1, int(copy.height * factor))),
+                                   RESAMPLING.BILINEAR)
         turn = axis + (180 if flip else 0)
         if turn:
             copy = copy.rotate(-turn, expand=True, fillcolor=(255, 255, 255))
-        factor = 1200 / max(copy.size)
-        if factor < 1:
-            copy = copy.resize((int(copy.width * factor), int(copy.height * factor)), RESAMPLING.BILINEAR)
         copy.save(path, "JPEG", quality=85)
         res = subprocess.run(
             [exe, str(path), "-", "-l", "eng", "--psm", "3", "tsv"],
