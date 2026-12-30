@@ -2898,9 +2898,10 @@ $$("dialog").forEach((dlg) => {
   state.booted = true;
   renderPages();
   refreshDevicePill();
-  // Der Scanner schlaeft irgendwann ein: den Punkt oben rechts aktuell halten,
-  // damit jedes Fenster denselben Zustand zeigt (nur sichtbar und ohne Lauf).
+  // Der Scanner schlaeft irgendwann ein: den Punkt oben rechts aktuell halten.
+  // Nicht zu oft fragen - jede Statusabfrage weckt den Scanner und haelt ihn
+  // damit wach (also nur jedes 5. Minute und nur im sichtbaren Fenster).
   setInterval(() => {
     if (!document.hidden && !live.busy) refreshDevicePill();
-  }, 60000);
+  }, 300000);
 })();
