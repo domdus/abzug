@@ -44,6 +44,9 @@ def install(monkeypatch, tmp_path, script):
         scanner, "state", lambda: {"reachable": True, "state": "Idle", "adf": None, "jobs": 0}
     )
     monkeypatch.setattr(scanner.time, "sleep", lambda s: None)
+    # Faehigkeiten unbekannt, solange ein Test nichts anderes vorgibt.
+    monkeypatch.setattr(scanner, "_escl_sources", lambda base, timeout: None)
+    monkeypatch.setattr(scanner, "_sane_sources", lambda dev, timeout=40: None)
     return calls
 
 
