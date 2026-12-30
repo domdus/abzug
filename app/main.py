@@ -477,6 +477,17 @@ def add_device(payload: dict = Body(...)) -> dict:
     return {"devices": _devices(), "active": _active_id(), "warn": err}
 
 
+@app.put("/api/devices/active")
+def set_active(payload: dict = Body(...)) -> dict:
+    """Muss VOR /api/devices/{dev_id} stehen, sonst faengt die generische Route
+    den Pfad 'active' ab und verlangt Name und Adresse."""
+    dev_id = str(payload.get("id") or "")
+    if dev_id and not any(d["id"] == dev_id for d in _devices()):
+        raise HTTPException(404, "Geraet nicht gefunden")
+    store.set_settings({"active_device": dev_id})
+    return {"active": dev_id}
+
+
 @app.put("/api/devices/{dev_id}")
 def update_device(dev_id: str, payload: dict = Body(...)) -> dict:
     name = str(payload.get("name") or "").strip()
@@ -500,15 +511,6 @@ def remove_device(dev_id: str) -> dict:
     if _active_id() == dev_id:
         store.set_settings({"active_device": items[0]["id"] if items else ""})
     return {"devices": _devices(), "active": _active_id(), "warn": err}
-
-
-@app.put("/api/devices/active")
-def set_active(payload: dict = Body(...)) -> dict:
-    dev_id = str(payload.get("id") or "")
-    if dev_id and not any(d["id"] == dev_id for d in _devices()):
-        raise HTTPException(404, "Geraet nicht gefunden")
-    store.set_settings({"active_device": dev_id})
-    return {"active": dev_id}
 
 
 @app.post("/api/devices/test")

@@ -6,8 +6,19 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Ladeanzeige bei der Gerätesuche.** Während „Geräte im Netz suchen" läuft,
+  zeigt das Scanner-Fenster einen drehenden Ring mit Text statt einer nüchternen
+  Zeile; der Suchknopf ist so lange gesperrt.
+
 ### Behoben
 
+- **Zweiter Scanner ist auswählbar.** Der Klick auf ein anderes Gerät — im
+  Scanner-Fenster wie im Dropdown oben rechts — lief in die falsche Route und
+  wurde abgelehnt, sodass immer der erste Scanner aktiv blieb.
+- **Mauszeiger über Textfeldern.** Eingabefelder zeigten eine Hand statt des
+  Schreibzeigers; nur echte Knöpfe und Auswahlfelder zeigen jetzt die Hand.
 - **Netzsuche nach Scannern.** Die Suche braucht kalt etwa zehn Sekunden und
   kam gelegentlich leer zurück; dieses leere Ergebnis wurde eine Minute lang
   gemerkt, sodass jeder weitere Klick sofort „Kein Gerät gefunden" meldete,

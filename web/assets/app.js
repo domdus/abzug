@@ -1820,8 +1820,16 @@ function openDeviceDialog() {
 
 $("#dev-discover").addEventListener("click", async () => {
   const out = $("#dev-found");
+  const discoverBtn = $("#dev-discover");
+  discoverBtn.disabled = true;
   out.hidden = false;
-  out.innerHTML = '<p class="muted">Suche läuft … das dauert ein paar Sekunden.</p>';
+  out.innerHTML =
+    '<div class="discover-loading" role="status" aria-live="polite">' +
+    '<span class="load-ring" aria-hidden="true"></span>' +
+    '<p>Suche läuft … das dauert ein paar Sekunden.</p></div>';
+  // Bei kleinem Fenster liegt der Bereich unter dem Formular: hinscrollen,
+  // damit die Ladeanzeige auch wirklich gesehen wird.
+  out.scrollIntoView({ block: "nearest" });
   try {
     const { discovered } = await api.call("/api/devices?discover=1");
     const seen = new Set();
@@ -1862,6 +1870,8 @@ $("#dev-discover").addEventListener("click", async () => {
     });
   } catch (err) {
     out.innerHTML = `<p class="muted">Suche fehlgeschlagen: ${err.message}</p>`;
+  } finally {
+    discoverBtn.disabled = false;
   }
 });
 

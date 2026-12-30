@@ -184,8 +184,10 @@ kbd {
   border: 1px solid color-mix(in srgb, var(--color-border) 40%, var(--color-muted-foreground));
   border-radius: var(--radius);
   transition: border-color var(--speed), box-shadow var(--speed);
-  cursor: pointer;
+  cursor: text;
 }
+/* Nur echte Knopf-/Auswahlfelder zeigen die Hand, Textfelder den Schreibzeiger. */
+.control.control-button, select.control { cursor: pointer; }
 .control:hover { border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border)); }
 .control:focus-visible { border-color: var(--color-accent); }
 select.control { appearance: none; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 16px) 50%, calc(100% - 11px) 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; padding-right: 30px; }
@@ -2385,4 +2387,35 @@ body.is-reordering .page { cursor: grabbing; }
 #scan-split.is-busy #btn-scan-mode:hover {
   background: color-mix(in srgb, #ba4a4c 90%, #000);
   border-color: color-mix(in srgb, #ba4a4c 90%, #000);
+}
+
+/* ============================================================ Gerätesuche */
+/* Ladeanzeige, während "Geräte im Netz suchen" läuft. */
+.discover-loading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-hairline, var(--color-border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-muted) 60%, transparent);
+  color: var(--color-muted-foreground);
+  animation: discoverIn .2s ease both;
+}
+.discover-loading p { margin: 0; font-size: 13px; line-height: 1.4; }
+.discover-loading .load-ring {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  border-radius: 50%;
+  border: 2.5px solid color-mix(in srgb, var(--color-accent) 24%, transparent);
+  border-top-color: var(--color-accent);
+  animation: spin .75s linear infinite;
+}
+@keyframes discoverIn {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .discover-loading .load-ring { animation-duration: 1.6s !important; }
 }
