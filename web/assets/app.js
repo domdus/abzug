@@ -1546,13 +1546,18 @@ async function openSession(sid, opts = {}) {
     }
   } catch (err) {
     if (/nicht gefunden|not found/i.test(err.message)) {
-      // Scan ohne Seiten: der leere Vorgang wurde verworfen.
+      // Scan ohne Seiten oder in einem anderen Fenster geloescht: der
+      // Vorgang ist weg. Statt einer leeren Flaeche den neuesten zeigen.
       state.session = null;
       setUrlSession(null, "replace");
       renderPages();
       toast("Vorgang nicht gefunden", "info");
       await loadSessions();
       renderSessions();
+      const next = state.sessions[0]?.id;
+      if (next && next !== sid && !opts.fallback) {
+        await openSession(next, { history: "replace", fallback: true });
+      }
       return;
     }
     toast(`Vorgang nicht ladbar: ${err.message}`, "error");
