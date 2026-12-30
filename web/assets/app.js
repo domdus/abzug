@@ -1985,6 +1985,7 @@ function startEditDevice(dev) {
   editingDevice = dev;
   $("#dev-name").value = dev.name;
   $("#dev-url").value = dev.url;
+  $("#dev-mac").value = dev.mac || "";
   $("#dev-add").textContent = "Speichern";
   $("#dev-cancel").hidden = false;
   $("#dev-state").textContent = `„${dev.name}“ wird bearbeitet`;
@@ -1995,6 +1996,7 @@ function stopEditDevice() {
   editingDevice = null;
   $("#dev-name").value = "";
   $("#dev-url").value = "";
+  $("#dev-mac").value = "";
   $("#dev-add").textContent = "Hinzufügen";
   $("#dev-cancel").hidden = true;
   $("#dev-state").textContent = "";
@@ -2005,14 +2007,15 @@ $("#dev-cancel").addEventListener("click", stopEditDevice);
 $("#dev-add").addEventListener("click", async () => {
   const name = $("#dev-name").value.trim();
   const url = $("#dev-url").value.trim();
+  const mac = $("#dev-mac").value.trim();
   if (!name || !url) {
     toast("Name und Adresse eintragen", "info");
     return;
   }
   try {
     const res = editingDevice
-      ? await api.call(`/api/devices/${editingDevice.id}`, { method: "PUT", body: JSON.stringify({ name, url }) })
-      : await api.call("/api/devices", { method: "POST", body: JSON.stringify({ name, url }) });
+      ? await api.call(`/api/devices/${editingDevice.id}`, { method: "PUT", body: JSON.stringify({ name, url, mac }) })
+      : await api.call("/api/devices", { method: "POST", body: JSON.stringify({ name, url, mac }) });
     state.devices = res.devices;
     state.activeDevice = res.active;
     renderDevicePill();

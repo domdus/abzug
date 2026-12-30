@@ -399,6 +399,8 @@ def _run_scan(
 
     final = {"kind": "idle", "toast": None}
     try:
+        # Aufwecken und Statusabfrage beziehen sich auf das aktive Geraet.
+        _use_active_device()
         result = scanner.scan(
             target_dir=run_dir,
             source=source,
@@ -510,6 +512,33 @@ def _active_id() -> str:
     return store.all_settings().get("active_device") or ""
 
 
+def _active_device() -> dict | None:
+    act = _active_id()
+    return next((d for d in _devices() if d["id"] == act), None)
+
+
+def _device_mac(dev: dict | None) -> str:
+    """MAC fuer das Aufweckpaket: eingetragen oder aus der Geraete-ID.
+
+    Die eSCL-IDs der Brother-Scanner enden auf die MAC ohne Doppelpunkte
+    (z. B. ``Brother-ADS-4300N-9C69D3C8BB0E``), die der Epson nicht.
+    """
+    if not dev:
+        return ""
+    mac = re.sub(r"[^0-9a-fA-F]", "", str(dev.get("mac") or ""))
+    if len(mac) == 12:
+        return mac
+    tail = re.search(r"([0-9A-Fa-f]{12})$", str(dev.get("id") or ""))
+    return tail.group(1) if tail else ""
+
+
+def _use_active_device() -> dict | None:
+    """Statusabfrage und Aufwecken auf den aktiven Scanner richten."""
+    dev = _active_device()
+    scanner.set_device(url=(dev or {}).get("url") or "", mac=_device_mac(dev))
+    return dev
+
+
 @app.get("/api/devices")
 def devices(discover: int = 0) -> dict:
     """Konfigurierte Geraete plus, was SANE gerade zusaetzlich sieht."""
@@ -524,11 +553,15 @@ def devices(discover: int = 0) -> dict:
 def add_device(payload: dict = Body(...)) -> dict:
     name = str(payload.get("name") or "").strip()
     url = str(payload.get("url") or "").strip().rstrip("/")
+    mac = str(payload.get("mac") or "").strip()
     if not name or not url:
         raise HTTPException(400, "Name und Adresse sind erforderlich")
     dev_id = re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-") or "scanner"
     items = [d for d in _devices() if d["id"] != dev_id]
-    items.append({"id": dev_id, "name": name, "url": url})
+    entry = {"id": dev_id, "name": name, "url": url}
+    if mac:
+        entry["mac"] = mac
+    items.append(entry)
     err = _save_devices(items)
     if not _active_id():
         store.set_settings({"active_device": dev_id})
@@ -550,6 +583,7 @@ def set_active(payload: dict = Body(...)) -> dict:
 def update_device(dev_id: str, payload: dict = Body(...)) -> dict:
     name = str(payload.get("name") or "").strip()
     url = str(payload.get("url") or "").strip().rstrip("/")
+    mac = str(payload.get("mac") or "").strip()
     if not name or not url:
         raise HTTPException(400, "Name und Adresse sind erforderlich")
     items = _devices()
@@ -558,6 +592,10 @@ def update_device(dev_id: str, payload: dict = Body(...)) -> dict:
     for dev in items:
         if dev["id"] == dev_id:
             dev["name"], dev["url"] = name, url
+            if mac:
+                dev["mac"] = mac
+            else:
+                dev.pop("mac", None)
     err = _save_devices(items)
     return {"devices": _devices(), "active": _active_id(), "warn": err}
 
@@ -610,8 +648,8 @@ def scanner_status() -> dict:
     The device id comes from the configuration, not from `scanimage -L`: a full
     discovery takes about twelve seconds and would leave the header empty.
     """
+    dev = _use_active_device()
     state = scanner.state()
-    dev = next((d for d in _devices() if d["id"] == _active_id()), None)
     state["device"] = dev["name"] if dev else ""
     scan = live.snapshot()["scan"]
     return {
@@ -680,6 +718,7 @@ def start_scan(payload: dict = Body(...)) -> dict:
             raise HTTPException(409, "Es läuft bereits ein Scanvorgang")
         # Sperrt das Gerät: nicht drauflosscannen, sonst entsteht ein weiterer
         # haengender Auftrag, der nur per Aus/Ein verschwindet.
+        _use_active_device()
         info = scanner.state()
         if info.get("state") and info["state"] != "Idle":
             raise HTTPException(

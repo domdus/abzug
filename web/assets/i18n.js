@@ -27,6 +27,7 @@
     "Scanner wird vorbereitet": "Preparing the scanner",
     "Scanner arbeitet noch": "Scanner is still busy",
     "Scanner ist blockiert": "Scanner is blocked",
+    "MAC-Adresse (optional, zum Aufwecken)": "MAC address (optional, for waking)",
     "Schnittstelle": "Interface",
     "API-Schlüssel erzeugen": "Create API key",
     "API-Schlüssel erzeugt": "API key created",
@@ -305,8 +306,8 @@
     "XL": "XL",
 
     // Servermeldungen
-    "Scanner ist nicht erreichbar. Am Gerät einschalten oder Netzwerk prüfen.":
-      "The scanner is not reachable. Switch it on or check the network.",
+    "Scanner ist nicht erreichbar. Am Gerät die Einschalttaste drücken (nach langem Standby schaltet es sich aus) oder Netzwerk prüfen.":
+      "The scanner is not reachable. Press the power button on the device (it switches itself off after a long standby) or check the network.",
     "Scanner ist wieder erreichbar": "Scanner is reachable again",
     "Scanner antwortet nicht – Aufwachversuch läuft": "Scanner not responding – waking it up",
     "Einzug meldet leer - Scanner wird initialisiert": "Feeder is empty – initialising the scanner",
@@ -356,6 +357,7 @@
     "Scanner wird vorbereitet": "Preparazione dello scanner",
     "Scanner arbeitet noch": "Lo scanner è ancora occupato",
     "Scanner ist blockiert": "Lo scanner è bloccato",
+    "MAC-Adresse (optional, zum Aufwecken)": "Indirizzo MAC (facoltativo, per il risveglio)",
     "Schnittstelle": "Interfaccia",
     "API-Schlüssel erzeugen": "Crea chiave API",
     "API-Schlüssel erzeugt": "Chiave API creata",
@@ -613,8 +615,8 @@
     "alle Seiten": "tutte le pagine",
     "Gerät": "Dispositivo",
     "Drucker": "Stampante",
-    "Scanner ist nicht erreichbar. Am Gerät einschalten oder Netzwerk prüfen.":
-      "Lo scanner non è raggiungibile. Accendilo o controlla la rete.",
+    "Scanner ist nicht erreichbar. Am Gerät die Einschalttaste drücken (nach langem Standby schaltet es sich aus) oder Netzwerk prüfen.":
+      "Lo scanner non è raggiungibile. Premi il pulsante di accensione sul dispositivo (dopo un lungo standby si spegne) o controlla la rete.",
     "Scanner ist wieder erreichbar": "Lo scanner è di nuovo raggiungibile",
     "Scanner antwortet nicht – Aufwachversuch läuft": "Lo scanner non risponde – tentativo di risveglio",
     "Einzug meldet leer - Scanner wird initialisiert": "Alimentatore vuoto – inizializzazione dello scanner",
@@ -664,6 +666,7 @@
     "Scanner wird vorbereitet": "Preparando el escáner",
     "Scanner arbeitet noch": "El escáner sigue ocupado",
     "Scanner ist blockiert": "El escáner está bloqueado",
+    "MAC-Adresse (optional, zum Aufwecken)": "Dirección MAC (opcional, para despertar)",
     "Schnittstelle": "Interfaz",
     "API-Schlüssel erzeugen": "Crear clave de API",
     "API-Schlüssel erzeugt": "Clave de API creada",
@@ -921,8 +924,8 @@
     "alle Seiten": "todas las páginas",
     "Gerät": "Dispositivo",
     "Drucker": "Impresora",
-    "Scanner ist nicht erreichbar. Am Gerät einschalten oder Netzwerk prüfen.":
-      "El escáner no está disponible. Enciéndelo o revisa la red.",
+    "Scanner ist nicht erreichbar. Am Gerät die Einschalttaste drücken (nach langem Standby schaltet es sich aus) oder Netzwerk prüfen.":
+      "El escáner no está disponible. Pulsa el botón de encendido en el dispositivo (tras un largo reposo se apaga) o revisa la red.",
     "Scanner ist wieder erreichbar": "El escáner vuelve a estar disponible",
     "Scanner antwortet nicht – Aufwachversuch läuft": "El escáner no responde – intentando despertarlo",
     "Einzug meldet leer - Scanner wird initialisiert": "Alimentador vacío – inicializando el escáner",
@@ -972,6 +975,7 @@
     "Scanner wird vorbereitet": "Préparation du scanner",
     "Scanner arbeitet noch": "Le scanner est encore occupé",
     "Scanner ist blockiert": "Le scanner est bloqué",
+    "MAC-Adresse (optional, zum Aufwecken)": "Adresse MAC (facultatif, pour le réveil)",
     "Schnittstelle": "Interface",
     "API-Schlüssel erzeugen": "Créer une clé d'API",
     "API-Schlüssel erzeugt": "Clé d'API créée",
@@ -1229,8 +1233,8 @@
     "alle Seiten": "toutes les pages",
     "Gerät": "Appareil",
     "Drucker": "Imprimante",
-    "Scanner ist nicht erreichbar. Am Gerät einschalten oder Netzwerk prüfen.":
-      "Le scanner est injoignable. Allumez-le ou vérifiez le réseau.",
+    "Scanner ist nicht erreichbar. Am Gerät die Einschalttaste drücken (nach langem Standby schaltet es sich aus) oder Netzwerk prüfen.":
+      "Le scanner est injoignable. Appuyez sur le bouton d'alimentation de l'appareil (il s'éteint après une longue veille) ou vérifiez le réseau.",
     "Scanner ist wieder erreichbar": "Le scanner répond de nouveau",
     "Scanner antwortet nicht – Aufwachversuch läuft": "Le scanner ne répond pas – tentative de réveil",
     "Einzug meldet leer - Scanner wird initialisiert": "Chargeur vide – initialisation du scanner",

@@ -888,6 +888,7 @@ html[data-theme="dark"] .btn-primary:hover:not(:disabled) { background: #e8edf5;
   overflow: hidden; text-overflow: ellipsis;
 }
 .device-form { border-top: 1px solid var(--color-border); padding-top: 16px; }
+.device-mac-field { margin-top: 12px; }
 
 /* ============================================================ Spalte scrollt */
 .layout { height: calc(100dvh - var(--bar-h) - 46px); }

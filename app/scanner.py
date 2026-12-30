@@ -43,6 +43,33 @@ DEFAULT_DEVICE = os.environ.get("ABZUG_DEVICE") or ""
 SCANNER_URL = os.environ.get("ABZUG_SCANNER_URL", "")
 WOL_MAC = os.environ.get("ABZUG_WOL_MAC", "").strip()
 
+# Das gerade aktive Geraet: Adresse und MAC kommen aus der Geraeteliste der
+# Oberflaeche. Ohne sie fragte die Statusabfrage immer den fest verdrahteten
+# Scanner aus der Umgebungsdatei - ein zweites Geraet (Brother) wurde deshalb
+# nie geweckt und nie gefunden.
+_ACTIVE = {"url": "", "mac": ""}
+
+
+def _normalize_url(url: str) -> str:
+    url = (url or "").strip()
+    if not url:
+        return ""
+    return url if url.endswith("/") else url + "/"
+
+
+def set_device(url: str = "", mac: str = "") -> None:
+    """Adresse und MAC des aktiven Geraets merken (leer = Umgebungsdatei)."""
+    _ACTIVE["url"] = _normalize_url(url)
+    _ACTIVE["mac"] = re.sub(r"[^0-9a-fA-F]", "", mac or "")
+
+
+def device_url() -> str:
+    return _ACTIVE["url"] or _normalize_url(SCANNER_URL)
+
+
+def device_mac() -> str:
+    return _ACTIVE["mac"] or re.sub(r"[^0-9a-fA-F]", "", WOL_MAC)
+
 _line_re = re.compile(r"Scanned page (\d+)", re.IGNORECASE)
 _dev_re = re.compile(r"device `([^'\n]+)' is a ([^\n]+)$", re.MULTILINE)
 
@@ -168,21 +195,22 @@ def pick_device(preferred: str | None = None) -> str:
 # --------------------------------------------------------------------------
 # wake-up handling
 # --------------------------------------------------------------------------
-def _status_xml(timeout: float = 6.0) -> str | None:
-    if not SCANNER_URL:
+def _status_xml(timeout: float = 6.0, url: str | None = None) -> str | None:
+    base = _normalize_url(url) if url else device_url()
+    if not base:
         return None
     try:
         ctx = ssl._create_unverified_context()  # noqa: S323 - LAN device, self-signed
         with urllib.request.urlopen(
-            SCANNER_URL + "ScannerStatus", timeout=timeout, context=ctx
+            base + "ScannerStatus", timeout=timeout, context=ctx
         ) as resp:
             return resp.read().decode("utf8", "replace")
     except Exception:  # noqa: BLE001 - unreachable is a normal state here
         return None
 
 
-def state() -> dict:
-    xml = _status_xml()
+def state(url: str | None = None) -> dict:
+    xml = _status_xml(url=url)
     if xml is None:
         return {"reachable": False, "state": None, "adf": None, "jobs": 0}
     return {
@@ -194,20 +222,29 @@ def state() -> dict:
 
 
 def wake_on_lan() -> bool:
-    """Send a magic packet if a MAC address is configured."""
-    if not WOL_MAC:
-        return False
-    mac = re.sub(r"[^0-9a-fA-F]", "", WOL_MAC)
+    """Send a magic packet if a MAC address is known."""
+    mac = device_mac()
     if len(mac) != 12:
         return False
     packet = bytes.fromhex("ff" * 6 + mac * 16)
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-            sock.sendto(packet, ("255.255.255.255", 9))
-        return True
-    except OSError:
-        return False
+    base = device_url()
+    host = re.sub(r"^[a-z]+://", "", base).split("/")[0].split(":")[0]
+    targets = ["255.255.255.255"]
+    if re.fullmatch(r"\d+\.\d+\.\d+\.\d+", host):
+        # Gerichtete Broadcast-Adresse des /24-Netzes plus das Geraet selbst:
+        # manche Geraete nehmen im Standby nur Unicast-Pakete an.
+        targets.append(".".join(host.split(".")[:3] + ["255"]))
+        targets.append(host)
+    sent = False
+    for target in targets:
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+                sock.sendto(packet, (target, 9))
+                sent = True
+        except OSError:
+            continue
+    return sent
 
 
 def clear_stale_jobs() -> int:
@@ -219,7 +256,7 @@ def clear_stale_jobs() -> int:
     ctx = ssl._create_unverified_context()  # noqa: S323 - LAN device
     for uri in re.findall(r"<pwg:JobUri>([^<]+)", xml):
         try:
-            req = urllib.request.Request(SCANNER_URL.rstrip("/") + uri, method="DELETE")
+            req = urllib.request.Request(device_url().rstrip("/") + uri, method="DELETE")
             with urllib.request.urlopen(req, timeout=8, context=ctx):
                 removed += 1
         except Exception:  # noqa: BLE001 - 404 means already gone
@@ -227,7 +264,8 @@ def clear_stale_jobs() -> int:
     return removed
 
 
-def _dummy_flatbed_scan(device: str, stop: threading.Event | None = None) -> None:
+def _dummy_flatbed_scan(device: str, stop: threading.Event | None = None,
+                        timeout: float = 60.0) -> None:
     """One tiny flatbed scan: initialises the scanner so the ADF state is correct."""
     cmd = [
         scanimage(),
@@ -243,7 +281,7 @@ def _dummy_flatbed_scan(device: str, stop: threading.Event | None = None) -> Non
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                             start_new_session=True)
     # Auch dieses Vorab-Bild muss sich abbrechen lassen: es dauert ~15 s.
-    for _ in range(600):
+    for _ in range(int(timeout / 0.1)):
         if proc.poll() is not None:
             return
         if stop is not None and stop.is_set():
@@ -251,6 +289,18 @@ def _dummy_flatbed_scan(device: str, stop: threading.Event | None = None) -> Non
             raise ScanAborted
         time.sleep(0.1)
     _kill(proc)
+
+
+def _wait_reachable(check: Callable[[], None], rounds: int, pause: float) -> dict:
+    """Status abfragen, bis das Geraet antwortet oder die Runden aufgebraucht sind."""
+    info = state()
+    for _ in range(rounds):
+        check()
+        if info["reachable"]:
+            return info
+        time.sleep(pause)
+        info = state()
+    return info
 
 
 def ensure_ready(
@@ -274,15 +324,22 @@ def ensure_ready(
         say("Scanner antwortet nicht – Aufwachversuch läuft")
         if wake_on_lan():
             say("Magic Packet gesendet")
-        for _ in range(12):  # up to ~60 s
-            check()
-            time.sleep(5)
-            info = state()
-            if info["reachable"]:
-                break
+        info = _wait_reachable(check, 15, 3)  # bis ~45 s, alle 3 s fragen
+        if not info["reachable"]:
+            # Manche Geraete (Brother) halten im Standby nur die Netzwerkbuchse
+            # wach und wachen erst bei einem echten Auftrag auf.
+            say("Scanner wird aufgeweckt – Weckauftrag")
+            try:
+                _dummy_flatbed_scan(device, stop, timeout=25)
+            except ScanAborted:
+                raise
+            except Exception:  # noqa: BLE001 - der Auftrag darf scheitern
+                pass
+            info = _wait_reachable(check, 10, 3)
         if not info["reachable"]:
             raise RuntimeError(
-                "Scanner ist nicht erreichbar. Am Gerät einschalten oder Netzwerk prüfen."
+                "Scanner ist nicht erreichbar. Am Gerät die Einschalttaste drücken "
+                "(nach langem Standby schaltet es sich aus) oder Netzwerk prüfen."
             )
         say("Scanner ist wieder erreichbar")
 

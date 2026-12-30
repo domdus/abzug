@@ -22,6 +22,12 @@ Alle nennenswerten Änderungen an abzug. Format nach
 
 ### Behoben
 
+- **Schlafender Scanner wird geweckt.** Statusabfrage und Aufweckpaket gingen
+  bisher immer an den in der Konfigurationsdatei hinterlegten Scanner, nicht an
+  den gerade ausgewählten. Jetzt fragt abzug den aktiven Scanner direkt, schickt
+  ihm ein Aufweckpaket (MAC-Adresse aus der Geräte-ID oder im Scanner-Fenster
+  eingetragen) und weckt ihn zusätzlich mit einem kleinen Scanauftrag, wie es
+  Brother-Geräte im Standby brauchen.
 - **Zweiter Scanner ist auswählbar.** Der Klick auf ein anderes Gerät — im
   Scanner-Fenster wie im Dropdown oben rechts — lief in die falsche Route und
   wurde abgelehnt, sodass immer der erste Scanner aktiv blieb.
