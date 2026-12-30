@@ -61,8 +61,13 @@ def _profile_variance(img: Image.Image) -> float:
 
 def _axis(img: Image.Image) -> int | None:
     """0 = Text laeuft waagerecht, 90 = muss um 90 Grad (im Uhrzeigersinn) gedreht werden."""
-    rows = _profile_variance(img)
-    cols = _profile_variance(img.transpose(Image.Transpose.ROTATE_90))
+    # Randstreifen abschneiden: der graue Scannrand links und rechts erzeugt
+    # ein starkes Spaltenprofil. Gemessen ueber das ganze Bild kippte dadurch
+    # eine kopfstehende Briefseite auf "quer" (Verhaeltnis 1,52 statt 11).
+    w, h = img.size
+    inner = img.crop((int(w * 0.08), int(h * 0.03), max(2, int(w * 0.92)), max(2, int(h * 0.97))))
+    rows = _profile_variance(inner)
+    cols = _profile_variance(inner.transpose(Image.Transpose.ROTATE_90))
     if rows >= cols * MIN_RATIO:
         return 0
     if cols >= rows * MIN_RATIO:
