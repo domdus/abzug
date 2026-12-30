@@ -23,6 +23,7 @@ import ssl
 import subprocess
 import threading
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Callable
@@ -274,7 +275,10 @@ def clear_stale_jobs() -> int:
     ctx = ssl._create_unverified_context()  # noqa: S323 - LAN device
     for uri in re.findall(r"<pwg:JobUri>([^<]+)", xml):
         try:
-            req = urllib.request.Request(device_url().rstrip("/") + uri, method="DELETE")
+            # JobUri ist absolut ("/eSCL/ScanJobs/..."): gegen die Basis
+            # aufloesen, sonst entsteht ".../eSCL/eSCL/ScanJobs/..." (404).
+            target = urllib.parse.urljoin(device_url(), uri)
+            req = urllib.request.Request(target, method="DELETE")
             with urllib.request.urlopen(req, timeout=8, context=ctx):
                 removed += 1
         except Exception:  # noqa: BLE001 - 404 means already gone
